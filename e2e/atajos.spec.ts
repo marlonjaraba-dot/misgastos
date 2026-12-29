@@ -197,3 +197,10 @@ test('pegar movimientos copiados', async ({ page, context, browserName }) => {
   await page.getByRole('button', { name: 'Pegar' }).click();
   await expect(page.getByRole('button', { name: 'Importar 7 movimientos' })).toBeVisible();
 });
+
+test('entiende las líneas que el atajo escribió como texto', async ({ page }) => {
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, '{{"v": 1, "tipo": "sms", "id": "texto-1", "fecha": "2026-01-15T16:49:48-05:00", "texto": "PRUEBA MISGASTOS: Recibiste $50.000 de "María Ñáñez" en tu cuenta ***"}}\n');
+  await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
+  await expect(tarjeta(page, 'Recibiste $50.000 de María Ñáñez. ¿A qué ingreso corresponde?')).not.toContainText('Hay datos por revisar');
+});

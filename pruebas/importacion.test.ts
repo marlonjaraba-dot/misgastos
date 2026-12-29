@@ -4,7 +4,7 @@ import {
   borradorDetectado, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, pendientes, pregunta,
   releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
-import { cambiosImportacion, categoriasParaAtajos, leerLineas, prepararImportacion } from '../src/dominio/importacion';
+import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion } from '../src/dominio/importacion';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
 import { aplicar, datosPrueba, registrar } from './ayudas';
@@ -149,6 +149,56 @@ describe('importación', () => {
   it('un archivo de prueba de la fase 0 también sirve', () => {
     const linea = '{"v":"1","tipo":"sms","id":"20260310183012345-482913","fecha":"2026-03-10T18:30:12-05:00","texto":"PRUEBA MISGASTOS: Recibiste $50.000 de \\"María Ñáñez\\"\\nen tu cuenta ***"}';
     expect(importar(datosPrueba(), linea).previa.nuevos[0]).toMatchObject({ operacion: 'recibo', monto: 50_000, contraparte: 'María Ñáñez', fecha: '2026-03-10', hora: '18:30' });
+  });
+});
+
+describe('líneas que el atajo escribió como texto', () => {
+  // Llaves dobles, "v" sin comillas y comillas del mensaje sin proteger.
+  const smsTexto = (id: string, texto: string) => `{{"v": 1, "tipo": "sms", "id": "${id}", "fecha": "2026-03-10T16:49:48-05:00", "texto": "${texto}"}}`;
+  const PRUEBA = 'PRUEBA MISGASTOS: Recibiste $50.000 de "María Ñáñez" en tu cuenta ***';
+  const RECIBIDO = { origen: 'sms', operacion: 'recibo', monto: 50_000, contraparte: 'María Ñáñez', fecha: '2026-03-10', hora: '16:49', dudas: [] };
+
+  it('se entienden sin marcarlas como dudosas', () => {
+    expect(importar(datosPrueba(), smsTexto('20260310164948001-292645', PRUEBA)).previa.nuevos).toMatchObject([{ id: '20260310164948001-292645', ...RECIBIDO }]);
+  });
+
+  it('también con un salto de línea en el mensaje, pegadas o junto a una cortada', () => {
+    const conSalto = smsTexto('t1', PRUEBA.replace(' en tu', '\nen tu'));
+    const { nuevos } = importar(datosPrueba(), conSalto, `${smsTexto('t2', ENVIO)}${smsTexto('t3', RECIBO)}`, smsTexto('t4', ENVIO).slice(0, 70), sms('t5', RECIBO)).previa;
+    expect(nuevos.map((d) => [d.origen === 'otro' ? 'cortada' : d.id, d.monto])).toEqual([['t1', 50_000], ['t2', 50_000], ['t3', 200_000], ['cortada', null], ['t5', 200_000]]);
+  });
+
+  it('Apple Pay y la respuesta, con comillas en el comercio y montos sin comillas', () => {
+    const apple = (id: string, monto: string) => `{{"v": 1, "tipo": "applepay", "id": "${id}", "fecha": "2026-03-10T12:30:00-05:00", "monto": ${monto}, "comercio": "Asadero "El Falso", local 2", "tarjeta": "Tarjeta Prueba"}}`;
+    const { nuevos } = importar(datosPrueba(), apple('p1', '"$ 45.900,00"'), apple('p2', '$100.000'), apple('p3', '100.000'),
+      '{{"v": 1, "tipo": "respuesta", "id": "p1", "categoria": "Mercado"}}').previa;
+    expect(nuevos.map((d) => [d.id, d.monto, d.contraparte, d.fuente, d.respuesta])).toEqual([
+      ['p1', 45_900, 'Asadero "El Falso", local 2', 'Tarjeta Prueba', 'Mercado'],
+      ['p2', 100_000, 'Asadero "El Falso", local 2', 'Tarjeta Prueba', null],
+      ['p3', 100_000, 'Asadero "El Falso", local 2', 'Tarjeta Prueba', null],
+    ]);
+    // Aunque el JSON sea válido, 100.000 sin comillas no se lee como 100.
+    expect(importar(datosPrueba(), pago('p4').replace('"$ 45.900,00"', '100.000')).previa.nuevos[0]).toMatchObject({ monto: 100_000 });
+  });
+
+  it('al importar otra vez reemplaza la línea que no se entendía, y se puede deshacer', () => {
+    const linea = smsTexto('t1', PRUEBA);
+    const vieja: Detectado = {
+      id: huella(linea), origen: 'otro', estado: 'pendiente', operacion: null, monto: null, fecha: '2026-03-10', hora: '17:40', contraparte: '', banco: '',
+      fuente: '', texto: linea, dudas: ['linea', 'fecha'], respuesta: null, distintoDe: [], duplicadoDe: null, movimientoIds: [], recibido: AHORA.toISOString(),
+    };
+    const antes: Datos = { ...datosPrueba(), detectados: [vieja] };
+    const { previa, datos } = importar(antes, linea);
+    expect(pendientes(datos)).toMatchObject([{ id: 't1', ...RECIBIDO }]);
+    expect(aplicar(datos, invertir(cambiosImportacion(previa))).detectados).toEqual([vieja]);
+    expect(importar(datos, linea).previa).toMatchObject({ nuevos: [], repetidos: 1, arreglados: [] });
+    // Si ya la habías descartado o clasificado, no vuelve a aparecer.
+    expect(importar({ ...antes, detectados: [{ ...vieja, estado: 'descartado' }] }, linea).previa).toMatchObject({ nuevos: [], repetidos: 1 });
+  });
+
+  it('lo que no tiene claves claras sigue señalado', () => {
+    const { nuevos } = importar(datosPrueba(), '{{"texto": "sin tipo"}}', '{{"tipo": "sms", "id": "x", "tipo": "sms", "texto": "repetida"}}', '{hola}').previa;
+    expect(nuevos.map((d) => [d.origen, d.dudas.includes('linea')])).toEqual([['otro', true], ['otro', true], ['otro', true]]);
   });
 });
 

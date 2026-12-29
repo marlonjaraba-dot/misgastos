@@ -18,7 +18,8 @@ export function categoriasParaAtajos(datos: Datos): string {
 }
 
 type Objeto = Record<string, unknown>;
-type Linea = { ok: true; objeto: Objeto; original: string } | { ok: false; original: string };
+/** `recuperada`: no era JSON válido, pero se reconoció por sus claves. */
+type Linea = { ok: true; objeto: Objeto; original: string; recuperada?: boolean } | { ok: false; original: string };
 
 function comoObjeto(texto: string): Objeto | null {
   try {
@@ -27,6 +28,31 @@ function comoObjeto(texto: string): Objeto | null {
   } catch {
     return null;
   }
+}
+
+const CLAVE = /(?:^|,)\s*["“”](v|tipo|id|fecha|texto|monto|comercio|tarjeta|categoria)["“”]\s*:\s*/g;
+
+/** El valor tal como venía escrito, sin sus comillas de los extremos. */
+function valorEscrito(t: string): string {
+  if (t.startsWith('"')) {
+    try { return String(JSON.parse(t)); } catch { /* tiene comillas o saltos sin proteger */ }
+  }
+  return t.replace(/^["“”]|["“”]$/g, '').replace(/\\n/g, '\n').replace(/\\(["\\/])/g, '$1');
+}
+
+/**
+ * Un atajo puede armar la línea como texto en lugar de usar un diccionario:
+ * quedan llaves dobles y comillas sin proteger. Cada dato se reconoce por su clave.
+ */
+function recuperar(texto: string): Objeto | null {
+  const cuerpo = /^\{+([\s\S]+?)\}+$/.exec(texto.trim())?.[1]?.trim();
+  if (!cuerpo) return null;
+  const claves = [...cuerpo.matchAll(CLAVE)];
+  const nombres = claves.map((c) => c[1]!);
+  // Sin tipo o con claves repetidas no se puede saber qué es cada parte.
+  if (claves[0]?.index !== 0 || !nombres.includes('tipo') || new Set(nombres).size !== nombres.length) return null;
+  return Object.fromEntries(claves.map((c, i) =>
+    [nombres[i]!, valorEscrito(cuerpo.slice(c.index + c[0].length, claves[i + 1]?.index).trim())]));
 }
 
 /**
@@ -45,20 +71,26 @@ export function leerLineas(texto: string): Linea[] {
       eventos.push({ ok: true, objeto, original: linea });
       continue;
     }
-    const pegados = linea.replace(/\}\s*(?=\{\s*")/g, '}\n').split('\n');
-    if (pegados.length > 1 && pegados.every(comoObjeto)) {
-      for (const p of pegados) eventos.push({ ok: true, objeto: comoObjeto(p)!, original: p });
+    const pegados = linea.replace(/\}\s*(?=\{+\s*")/g, '}\n').split('\n');
+    if (pegados.length > 1 && pegados.every((p) => comoObjeto(p) ?? recuperar(p))) {
+      for (const p of pegados) eventos.push({ ok: true, objeto: (comoObjeto(p) ?? recuperar(p))!, original: p, recuperada: !comoObjeto(p) });
+      continue;
+    }
+    const recuperado = recuperar(linea);
+    if (recuperado) {
+      eventos.push({ ok: true, objeto: recuperado, original: linea, recuperada: true });
       continue;
     }
     let completo = false;
     if (linea.startsWith('{')) {
       for (let j = i + 1; j < Math.min(lineas.length, i + 40); j++) {
         // Otra línea completa significa que esta quedó cortada.
-        if (comoObjeto(lineas[j]!.trim())) break;
+        if (comoObjeto(lineas[j]!.trim()) ?? recuperar(lineas[j]!)) break;
         const bloque = lineas.slice(i, j + 1);
         const unido = comoObjeto(bloque.join('\n')) ?? comoObjeto(bloque.map((l) => l.trimEnd()).join('\\n'));
-        if (unido) {
-          eventos.push({ ok: true, objeto: unido, original: bloque.join('\n') });
+        const objeto = unido ?? recuperar(bloque.join('\n'));
+        if (objeto) {
+          eventos.push({ ok: true, objeto, original: bloque.join('\n'), recuperada: !unido });
           i = j;
           completo = true;
           break;
@@ -71,7 +103,7 @@ export function leerLineas(texto: string): Linea[] {
 }
 
 /** Huella corta y estable, para reconocer una línea sin ID si se vuelve a importar. */
-function huella(texto: string): string {
+export function huella(texto: string): string {
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
   for (let i = 0; i < texto.length; i++) {
@@ -115,7 +147,9 @@ function crearDetectado(linea: Linea, ahora: Date): Detectado {
   if (conocido && tipo === 'sms') {
     base.origen = 'sms';
   } else if (conocido) {
-    const leido = interpretarMonto(texto(o.monto));
+    // Un número sin comillas perdería los ceros: 100.000 se leería como 100. Se usa como venía escrito.
+    const escrito = typeof o.monto === 'number' ? /"monto"\s*:\s*([\d.]+)/.exec(linea.original)?.[1] : undefined;
+    const leido = interpretarMonto(escrito ?? texto(o.monto));
     const extranjera = /usd|us\$|eur|€|dólar|dolar/i.test(texto(o.monto));
     if (leido.estado !== 'seguro') dudas.add(extranjera ? 'moneda' : 'monto');
     base = {
@@ -144,10 +178,12 @@ export interface Previa {
   /** Pendientes que ya estaban en la app y ahora traen respuesta. */
   respondidos: Array<{ antes: Detectado; despues: Detectado }>;
   repetidos: number;
+  /** Líneas que antes no se entendían y ahora sí: las reemplaza su movimiento. */
+  arreglados: Detectado[];
 }
 
 export function prepararImportacion(contenido: string, datos: Datos, ahora: Date = new Date()): Previa {
-  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], repetidos: 0 };
+  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], repetidos: 0, arreglados: [] };
   const guardados = new Map(datos.detectados.map((d) => [d.id, d]));
   const leidos = new Map<string, { detectado: Detectado; ignorar: Motivo | null; original: string }>();
   const respuestas = new Map<string, { categoria: string; linea: Linea }>();
@@ -162,6 +198,15 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
     if (guardados.has(final.id) || previo?.original === linea.original) {
       previa.repetidos++;
       continue;
+    }
+    if (linea.ok && linea.recuperada) {
+      const antes = [...new Set([linea.original, ...linea.original.split('\n')].map((l) => huella(l.trim())))]
+        .flatMap((id) => guardados.get(id) ?? []);
+      if (antes.some((d) => d.estado !== 'pendiente')) {
+        previa.repetidos++;
+        continue;
+      }
+      previa.arreglados.push(...antes);
     }
     let ignorar: Motivo | null = null;
     if (final.origen === 'sms' && linea.ok) {
@@ -232,5 +277,6 @@ export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<strin
     ...previa.ignorados.map(({ detectado: d }) =>
       crear(rescatados.has(d.id) ? d : { ...d, estado: 'ignorado', texto: '', contraparte: '', monto: null })),
     ...previa.respondidos.map((r): Cambio => ({ almacen: 'detectados', ...r })),
+    ...previa.arreglados.map((antes): Cambio => ({ almacen: 'detectados', antes, despues: null })),
   ];
 }

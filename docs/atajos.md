@@ -202,7 +202,7 @@ Cuando reciba un mensaje que contenga "recibiste", "transferiste", "transferenci
 1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-4. Crea un diccionario de textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
+4. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
 5. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 6. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
 7. Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.
@@ -217,7 +217,7 @@ Cuando reciba un mensaje que contenga "recibiste", "transferiste", "transferenci
 Cuando haga un pago con mis tarjetas de Apple Pay:
 1. Genera un número aleatorio entre 100000 y 999999.
 2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-3. Crea un diccionario de textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = importe de la transacción; comercio = comercio de la transacción; tarjeta = tarjeta de la transacción.
+3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = importe de la transacción; comercio = comercio de la transacción; tarjeta = tarjeta de la transacción.
 4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 5. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
 6. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
@@ -233,7 +233,7 @@ Cuando haga un pago con mis tarjetas de Apple Pay:
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
 | Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
 | «No entendí este mensaje» | Pega el SMS en **Más → Atajos y SMS → Probar un SMS** y ajusta la frase |
-| Una línea no se entiende | El archivo quedó cortado o con otro texto. La app te la muestra para que decidas |
+| Una línea no se entiende | El archivo quedó cortado o con otro texto. Actualiza la app e importa otra vez: si ahora la entiende, reemplaza la anterior. Si no, decide tú |
 | Un pago rechazado aparece | Atajos también avisa de esos ⚠️. Descártalo |
 
 ## Formato del archivo
