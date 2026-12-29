@@ -10,7 +10,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 20_000,
   use: { baseURL: 'http://localhost:4179', locale: 'es-CO', timezoneId: 'America/Bogota', ...iphone, trace: 'off' },
-  webServer: { command: 'node e2e/servidor.mjs', port: 4179, reuseExistingServer: !process.env.CI },
+  // Con SITIO se prueba la app ya publicada y no hace falta servidor local.
+  webServer: process.env.SITIO ? undefined : { command: 'node e2e/servidor.mjs', port: 4179, reuseExistingServer: !process.env.CI },
   // WebKit es el motor del iPhone; en GitHub Actions se instala y se prueba también.
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },

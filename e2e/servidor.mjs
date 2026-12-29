@@ -1,5 +1,6 @@
 // Servidor de prueba: imita GitHub Pages sirviendo la app en una subcarpeta.
 // Cada carpeta /app-xxx/ puede cambiar de versión con POST /__version?app=app-xxx&carpeta=dist-nueva
+// Con carpeta=caida deja de responder, como si no hubiera conexión.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -17,6 +18,7 @@ createServer(async (req, res) => {
     return res.end('ok');
   }
   const [, app, ...resto] = url.pathname.split('/');
+  if (versiones.get(app) === 'caida') return req.socket.destroy();
   const ruta = normalize(resto.join('/') || 'index.html');
   if (ruta.startsWith('..')) return res.writeHead(400).end();
   try {

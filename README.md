@@ -13,7 +13,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 ## Instalar en el iPhone
 
-1. Abre la dirección de la app en **Safari**.
+1. Abre <https://marlonjaraba-dot.github.io/misgastos/> en **Safari**.
 2. Toca **Compartir** (cuadro con flecha hacia arriba). Si no lo ves, toca primero **•••**.
 3. Elige **Agregar a inicio**.
 4. Si aparece **Abrir como app web**, déjalo activado y toca **Agregar**.

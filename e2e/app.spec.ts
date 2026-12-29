@@ -226,11 +226,15 @@ test('restaurar avisa qué se pierde, se puede cancelar y deshacer', async ({ pa
   await expect(tiquete(page)).toContainText('$12.000');
 });
 
-test('funciona sin conexión después de la primera carga', async ({ page, context }) => {
-  await page.goto('/misgastos/');
+test('funciona sin conexión después de la primera carga', async ({ page, context, request, browserName }, info) => {
+  const app = `sin-red-${info.project.name}-${info.workerIndex}-${Date.now()}`;
+  await page.goto(`/${app}/`);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await context.setOffline(true);
+  await request.post(`/__version?app=${app}&carpeta=caida`);
+  await expect(request.get(`/${app}/`)).rejects.toThrow();
+  // En WebKit, Playwright simula la desconexión de forma que tampoco deja usar el service worker.
+  if (browserName === 'chromium') await context.setOffline(true);
   await page.reload();
   await registrarGasto(page, ['7', '000'], 'Tienda Ficticia', 'Mercado');
   await page.reload();
