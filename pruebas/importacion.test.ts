@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest';
+import type { Datos, Detectado, ReglaBanco } from '../src/dominio/tipos';
+import {
+  borradorDetectado, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, pendientes, pregunta,
+  releerPendientes, sonDistintos, sonElMismo,
+} from '../src/dominio/bandeja';
+import { cambiosImportacion, categoriasParaAtajos, leerLineas, prepararImportacion } from '../src/dominio/importacion';
+import { calcularSaldos, resumir } from '../src/dominio/calculos';
+import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
+import { aplicar, datosPrueba, registrar } from './ayudas';
+
+// Datos inventados: ningún mensaje, tarjeta ni comercio es real.
+const AHORA = new Date('2026-03-10T20:00:00-05:00');
+const pago = (id: string, extra: object = {}) =>
+  JSON.stringify({ v: '1', tipo: 'applepay', id, fecha: '2026-03-10T12:30:00-05:00', monto: '$ 45.900,00', comercio: 'Tienda Ejemplo', tarjeta: 'Tarjeta Prueba', ...extra });
+const sms = (id: string, texto: string, extra: object = {}) =>
+  JSON.stringify({ v: '1', tipo: 'sms', id, fecha: '2026-03-10T12:32:00-05:00', texto, ...extra });
+const respuesta = (id: string, categoria: string) => JSON.stringify({ v: '1', tipo: 'respuesta', id, categoria });
+const RECIBO = 'Nequi: Recibiste $200.000 de PERSONA PRUEBA';
+const ENVIO = 'Banco Ficticio: Transferiste $50.000 a PERSONA PRUEBA desde tu cuenta *0000';
+
+const importar = (datos: Datos, ...lineas: string[]) => {
+  const previa = prepararImportacion(lineas.join('\n'), datos, AHORA);
+  return { previa, datos: aplicar(datos, cambiosImportacion(previa)) };
+};
+const guardarComo = (datos: Datos, d: Detectado, parcial: object) => {
+  const r = clasificar(d, guardarMovimiento({ ...borradorDetectado(d, datos), ...parcial }, datos));
+  if (!r.ok) throw new Error(JSON.stringify(r.errores));
+  return { datos: aplicar(datos, r.cambios), cambios: r.cambios };
+};
+const RANGO = { desde: '2026-03-01', hasta: '2026-03-31' };
+
+describe('lectura del archivo', () => {
+  it('soporta comillas, tildes, saltos de línea, BOM y CRLF', () => {
+    const texto = 'Recibiste $5.000 de "Ana Ñáñez"\nGracias';
+    const [a, b] = leerLineas(`\uFEFF${sms('1', texto)}\r\n\r\n${pago('2')}\r\n`);
+    expect(a).toMatchObject({ ok: true, objeto: { texto } });
+    expect(b).toMatchObject({ ok: true, objeto: { id: '2' } });
+  });
+
+  it('acepta un JSON en varias líneas y dos pegados en la misma', () => {
+    const largo = JSON.stringify(JSON.parse(pago('1')), null, 2);
+    expect(leerLineas(`${largo}\n${pago('2')}${pago('3')}`).map((l) => l.ok && l.objeto.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('una línea cortada no arrastra a las siguientes', () => {
+    const lineas = leerLineas(`${pago('1')}\n${pago('2').slice(0, 60)}\n${pago('3')}\ntexto suelto`);
+    expect(lineas.map((l) => l.ok)).toEqual([true, false, true, false]);
+  });
+});
+
+describe('importación', () => {
+  it('lee pagos y SMS, y no los cuenta hasta clasificarlos', () => {
+    const inicio = datosPrueba();
+    const { datos, previa } = importar(inicio, pago('a1'), sms('s1', RECIBO));
+    expect(previa.nuevos).toHaveLength(2);
+    expect(pendientes(datos).map((d) => [d.id, d.monto, d.contraparte, d.dudas])).toEqual([
+      ['a1', 45_900, 'Tienda Ejemplo', []], ['s1', 200_000, 'PERSONA PRUEBA', []],
+    ]);
+    expect(resumir(datos.movimientos, RANGO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
+    expect(calcularSaldos(datos.cuentas, datos.movimientos)).toEqual(calcularSaldos(inicio.cuentas, []));
+  });
+
+  it('omite lo ya importado, aunque se haya clasificado o descartado', () => {
+    let { datos } = importar(datosPrueba(), pago('a1'), sms('s1', RECIBO), sms('s2', ENVIO));
+    const [a1, s1] = pendientes(datos);
+    datos = guardarComo(datos, a1!, { cuentaId: 'visa', categoriaId: 'cat-mercado' }).datos;
+    datos = aplicar(datos, descartar(s1!));
+    const otra = importar(datos, pago('a1'), sms('s1', RECIBO), sms('s2', ENVIO), pago('a2', { monto: '$1.000' }));
+    expect(otra.previa).toMatchObject({ repetidos: 3 });
+    expect(otra.previa.nuevos.map((d) => d.id)).toEqual(['a2']);
+    // Una línea repetida dentro del mismo archivo también cuenta una vez.
+    expect(importar(datosPrueba(), pago('a1'), pago('a1')).previa).toMatchObject({ repetidos: 1, nuevos: [{ id: 'a1' }] });
+  });
+
+  it('la respuesta de Atajos guarda el movimiento cuando la cuenta ya se conoce', () => {
+    const primera = importar(datosPrueba(), pago('a1'), respuesta('a1', 'mercado'));
+    // Primera vez con esa tarjeta: falta confirmar la cuenta.
+    expect(primera.previa).toMatchObject({ listos: [], nuevos: [{ id: 'a1', respuesta: 'mercado' }] });
+    const d = pendientes(primera.datos)[0]!;
+    expect(borradorDetectado(d, primera.datos)).toMatchObject({ categoriaId: 'cat-mercado', cuentaId: '' });
+    const { datos } = guardarComo(primera.datos, d, { cuentaId: 'visa' });
+
+    const segunda = importar(datos, pago('a2', { monto: '$8.000', fecha: '2026-03-10T18:00:00-05:00' }), respuesta('a2', 'Comidas'));
+    expect(segunda.previa.listos).toMatchObject([{ categoria: 'Comidas' }]);
+    expect(pendientes(segunda.datos)).toHaveLength(0);
+    expect(segunda.datos.movimientos.find((m) => m.monto === 8_000)).toMatchObject({ cuentaId: 'visa', categoriaId: 'cat-restaurantes', hora: '18:00', medio: 'tarjeta' });
+    expect(importar(segunda.datos, pago('a2', { monto: '$8.000' }), respuesta('a2', 'Comidas')).previa).toMatchObject({ repetidos: 1, nuevos: [], listos: [] });
+  });
+
+  it('"Después", una categoría que ya no existe o ninguna respuesta lo dejan pendiente', () => {
+    const { previa } = importar(datosPrueba(), pago('a1'), respuesta('a1', 'Después'), pago('a2', { monto: '$1.000' }), respuesta('a2', 'Categoría vieja'), pago('a3', { monto: '$2.000' }));
+    expect(previa.nuevos.map((d) => d.respuesta)).toEqual([null, 'Categoría vieja', null]);
+  });
+
+  it('una respuesta que llega después completa el pendiente guardado', () => {
+    const { datos } = importar(datosPrueba(), pago('a1'));
+    const r = importar(datos, pago('a1'), respuesta('a1', 'Mercado'));
+    expect(r.previa.respondidos).toHaveLength(1);
+    expect(pendientes(r.datos)[0]!.respuesta).toBe('Mercado');
+    expect(importar(r.datos, pago('a1'), respuesta('a1', 'Mercado')).previa.respondidos).toHaveLength(0);
+  });
+
+  it('las líneas dañadas quedan señaladas en la bandeja y no se repiten', () => {
+    const lineas = ['{"v":"1","tipo":"sms","id":"x', 'hola', pago('', { monto: '$7.000' }), JSON.stringify({ v: '1', tipo: 'otra', id: 'z' }), respuesta('perdida', 'Mercado')];
+    const { datos, previa } = importar(datosPrueba(), ...lineas);
+    expect(previa.nuevos).toHaveLength(5);
+    expect(previa.nuevos.every((d) => d.dudas.includes('linea'))).toBe(true);
+    expect(previa.nuevos.find((d) => d.monto === 7_000)).toBeTruthy();
+    expect(previa.nuevos.filter((d) => d.origen === 'otro').every((d) => d.texto !== '')).toBe(true);
+    expect(importar(datos, ...lineas).previa).toMatchObject({ nuevos: [], repetidos: 5 });
+  });
+
+  it('el mismo ID con otros datos no se pierde', () => {
+    const { previa } = importar(datosPrueba(), pago('a1'), pago('a1', { monto: '$9.000' }));
+    expect(previa.nuevos.map((d) => [d.monto, d.dudas])).toEqual([[45_900, []], [9_000, ['linea']]]);
+    expect(new Set(previa.nuevos.map((d) => d.id)).size).toBe(2);
+  });
+
+  it('muestra los mensajes ignorados, deja rescatarlos y no guarda su texto', () => {
+    const contenido = [sms('c1', 'Tu código es 123456'), sms('r1', 'Tu compra por $80.000 en TIENDA fue rechazada')].join('\n');
+    const base = datosPrueba();
+    const previa = prepararImportacion(contenido, base, AHORA);
+    expect(previa.ignorados.map((i) => i.motivo)).toEqual(['clave', 'rechazada']);
+    const datos = aplicar(base, cambiosImportacion(previa, new Set(['r1'])));
+    expect(pendientes(datos).map((d) => [d.id, d.monto])).toEqual([['r1', 80_000]]);
+    expect(datos.detectados.find((d) => d.id === 'c1')).toMatchObject({ estado: 'ignorado', texto: '' });
+    expect(prepararImportacion(contenido, datos, AHORA)).toMatchObject({ ignorados: [], repetidos: 2 });
+  });
+
+  it('señala montos y fechas dudosos', () => {
+    const { previa } = importar(datosPrueba(),
+      pago('a1', { monto: '' }), pago('a2', { monto: 'US$ 20.00' }), pago('a3', { monto: 'COP 50,000.00' }), pago('a4', { monto: 50000 }),
+      pago('20260309081500123-1', { fecha: 'ayer' }), pago('a6', { fecha: '2031-01-01T10:00:00-05:00' }), pago('a7', { fecha: '2026-03-10T03:30:00+0000' }));
+    expect(previa.nuevos.map((d) => [d.monto, d.dudas, d.fecha, d.hora])).toEqual([
+      [null, ['monto'], '2026-03-10', '12:30'], [null, ['moneda'], '2026-03-10', '12:30'],
+      [50_000, [], '2026-03-10', '12:30'], [50_000, [], '2026-03-10', '12:30'],
+      [45_900, ['fecha'], '2026-03-09', '08:15'], [45_900, ['fecha'], '2026-03-10', '20:00'],
+      [45_900, [], '2026-03-09', '22:30'],
+    ]);
+  });
+
+  it('se puede deshacer completa', () => {
+    const base = datosPrueba();
+    const cambios = cambiosImportacion(prepararImportacion([pago('a1'), sms('s1', RECIBO)].join('\n'), base, AHORA));
+    expect(aplicar(aplicar(base, cambios), invertir(cambios))).toEqual(base);
+  });
+
+  it('un archivo de prueba de la fase 0 también sirve', () => {
+    const linea = '{"v":"1","tipo":"sms","id":"20260310183012345-482913","fecha":"2026-03-10T18:30:12-05:00","texto":"PRUEBA MISGASTOS: Recibiste $50.000 de \\"María Ñáñez\\"\\nen tu cuenta ***"}';
+    expect(importar(datosPrueba(), linea).previa.nuevos[0]).toMatchObject({ operacion: 'recibo', monto: 50_000, contraparte: 'María Ñáñez', fecha: '2026-03-10', hora: '18:30' });
+  });
+});
+
+describe('bandeja', () => {
+  it('pregunta según lo que pasó', () => {
+    const { datos } = importar(datosPrueba(), sms('s1', ENVIO), sms('s2', RECIBO, { fecha: '2026-03-10T13:00:00-05:00' }));
+    expect(pendientes(datos).map((d) => `${describirDetectado(d)} ${pregunta(d)}`)).toEqual([
+      'Transferiste $50.000 a PERSONA PRUEBA. ¿A qué gasto corresponde?',
+      'Recibiste $200.000 de PERSONA PRUEBA. ¿A qué ingreso corresponde?',
+    ]);
+  });
+
+  it('un retiro y el pago de la tarjeta se proponen como transferencia propia', () => {
+    const base = datosPrueba();
+    const { datos } = importar(base, sms('s1', 'Nequi: Retiraste $100.000 en CAJERO'), sms('s2', 'Nequi: Pagaste $300.000 a tu tarjeta de crédito'));
+    const [retiro, tarjeta] = pendientes(datos);
+    expect(borradorDetectado(retiro!, datos)).toMatchObject({ tipo: 'transferencia', cuentaId: 'nequi', cuentaDestinoId: 'cta-efectivo' });
+    expect(borradorDetectado(tarjeta!, datos)).toMatchObject({ tipo: 'transferencia', cuentaId: 'nequi', cuentaDestinoId: 'visa' });
+    const r = guardarComo(datos, retiro!, {});
+    expect(resumir(r.datos.movimientos, RANGO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
+    expect(calcularSaldos(r.datos.cuentas, r.datos.movimientos).get('cta-efectivo')).toBe(100_000);
+  });
+
+  it('recuerda la cuenta de cada tarjeta; el nombre parecido solo se propone', () => {
+    let { datos } = importar(datosPrueba(), sms('s1', RECIBO), pago('a1'));
+    const [a1, s1] = pendientes(datos);
+    expect(cuentaPara(s1!, datos)).toMatchObject({ cuenta: { id: 'nequi' }, segura: false });
+    expect(cuentaPara(a1!, datos)).toBeNull();
+    // Un banco que la app no conoce se reconoce por el nombre de tu cuenta.
+    const propia = { ...datos, cuentas: datos.cuentas.map((c) => (c.id === 'banco' ? { ...c, nombre: 'Banco Ficticio' } : c)) };
+    const envio = importar(propia, sms('s9', 'Banco Ficticio: Retiraste $10.000 de efectivo')).datos;
+    expect(cuentaPara(envio.detectados.find((d) => d.id === 's9')!, envio)).toMatchObject({ cuenta: { id: 'banco' }, segura: false });
+    datos = guardarComo(datos, a1!, { cuentaId: 'visa', categoriaId: 'cat-mercado' }).datos;
+    ({ datos } = importar(datos, pago('a2', { monto: '$3.000', comercio: 'Otro' })));
+    expect(cuentaPara(datos.detectados.find((d) => d.id === 'a2')!, datos)).toMatchObject({ cuenta: { id: 'visa' }, segura: true });
+  });
+
+  it('dividir conserva el total y liga la comisión una sola vez', () => {
+    const { datos } = importar(datosPrueba(), pago('a1'));
+    const d = pendientes(datos)[0]!;
+    const b = { ...borradorDetectado(d, datos), cuentaId: 'visa', comision: 1_000 };
+    const partes = [{ categoriaId: 'cat-mercado', monto: 40_000 }, { categoriaId: 'cat-hogar', monto: 5_900 }];
+    const r = clasificar(d, guardarDividido(b, partes, datos));
+    if (!r.ok) throw new Error();
+    const listo = aplicar(datos, r.cambios);
+    expect(listo.movimientos.filter((m) => !m.cargo).map((m) => [m.categoriaId, m.monto]).sort()).toEqual([['cat-hogar', 5_900], ['cat-mercado', 40_000]]);
+    expect(resumir(listo.movimientos, RANGO).gastos).toBe(46_900);
+    expect(listo.detectados[0]).toMatchObject({ estado: 'clasificado', texto: '', movimientoIds: { length: 2 } });
+    expect(aplicar(listo, invertir(r.cambios))).toEqual(datos);
+
+    const falla = (p: typeof partes) => { const x = guardarDividido(b, p, datos); return x.ok ? '' : x.errores.partes; };
+    expect(falla([{ categoriaId: 'cat-mercado', monto: 40_000 }, { categoriaId: 'cat-hogar', monto: 1 }])).toMatch('suman $40.001');
+    expect(falla([{ categoriaId: 'cat-mercado', monto: 45_900 }, { categoriaId: 'cat-hogar', monto: 0 }])).toMatch('mayor que cero');
+    expect(falla([{ categoriaId: 'cat-mercado', monto: 45_900 }])).toMatch('al menos dos');
+    expect(falla([{ categoriaId: 'cat-mercado', monto: 45_000 }, { categoriaId: null as never, monto: 900 }])).toMatch('categoría');
+    const sinCuenta = guardarDividido({ ...b, cuentaId: '' }, partes, datos);
+    expect(sinCuenta).toMatchObject({ ok: false, errores: { cuenta: expect.any(String) } });
+  });
+
+  it('releer con una regla nueva completa los SMS pendientes', () => {
+    const raro = 'MiBanco: mov. debito VR 32.500 y saldo 900.000 comercio PANADERIA SOL';
+    const { datos } = importar(datosPrueba(), sms('s1', raro), pago('a1'));
+    expect(datos.detectados.find((d) => d.id === 's1')).toMatchObject({ monto: null });
+    const regla: ReglaBanco = { id: 'r', nombre: 'MiBanco', palabras: ['MiBanco'], cuentaId: 'banco', creado: '', frases: [{ operacion: 'compra', plantilla: 'debito VR {monto} y {...} comercio {comercio}' }] };
+    const cambios = releerPendientes(datos, [regla]);
+    expect(cambios).toHaveLength(1);
+    const listo = { ...aplicar(datos, cambios), reglas: [regla] };
+    const d = listo.detectados.find((x) => x.id === 's1')!;
+    expect(d).toMatchObject({ operacion: 'compra', monto: 32_500, contraparte: 'PANADERIA SOL', dudas: [], fecha: '2026-03-10', hora: '12:32' });
+    expect(cuentaPara(d, listo)).toMatchObject({ cuenta: { id: 'banco' }, segura: true });
+  });
+
+  it('exporta la lista de categorías activas en orden', () => {
+    const datos = datosPrueba();
+    datos.categorias = datos.categorias.map((c) => (c.id === 'cat-ropa' ? { ...c, archivada: true } : c));
+    const lista = JSON.parse(categoriasParaAtajos(datos));
+    expect(lista.gasto.slice(0, 3)).toEqual(['Después', 'Mercado', 'Comidas']);
+    expect(lista.gasto).not.toContain('Ropa');
+    expect(lista.ingreso).toEqual(['Después', 'Salario', 'Ventas', 'Otros ingresos']);
+  });
+});
+
+describe('posibles duplicados', () => {
+  const COMPRA = 'Banco Ficticio: Compraste $45.900 en TIENDA EJ con tu T.Deb *0000';
+  const par = () => {
+    const { datos } = importar(datosPrueba(), pago('a1'), sms('s1', COMPRA));
+    return { datos, a1: datos.detectados.find((d) => d.id === 'a1')!, s1: datos.detectados.find((d) => d.id === 's1')! };
+  };
+
+  it('pregunta si un pago y un SMS se parecen, y no los guarda solo', () => {
+    const { datos, a1, s1 } = par();
+    expect(parecidos(a1, datos)).toMatchObject([{ tipo: 'detectado', otro: { id: 's1' } }]);
+    expect(parecidos(s1, datos)).toMatchObject([{ tipo: 'detectado', otro: { id: 'a1' } }]);
+    const conocida = guardarComo(datos, a1, { cuentaId: 'visa', categoriaId: 'cat-mercado' }).datos;
+    const r = importar(conocida, pago('a5', { fecha: '2026-03-10T17:00:00-05:00' }), respuesta('a5', 'Mercado'), sms('s5', COMPRA, { fecha: '2026-03-10T17:04:00-05:00' }));
+    expect(r.previa.listos).toHaveLength(0);
+  });
+
+  it('"son distintos" deja de preguntar', () => {
+    const { datos, a1 } = par();
+    const listo = aplicar(datos, sonDistintos(a1, 's1'));
+    for (const d of listo.detectados) expect(parecidos(d, listo)).toEqual([]);
+    expect(pendientes(listo)).toHaveLength(2);
+  });
+
+  it('"es el mismo" deja el de Apple Pay con los datos del SMS', () => {
+    const { datos, a1, s1 } = par();
+    for (const [uno, otro] of [[a1, s1], [s1, a1]] as const) {
+      const r = sonElMismo(uno, { tipo: 'detectado', otro });
+      const listo = aplicar(datos, r.cambios);
+      expect(r.queda).toBe('a1');
+      expect(pendientes(listo)).toMatchObject([{ id: 'a1', banco: '', contraparte: 'Tienda Ejemplo' }]);
+      expect(listo.detectados.find((d) => d.id === 's1')).toMatchObject({ estado: 'descartado', duplicadoDe: 'a1' });
+      expect(aplicar(listo, invertir(r.cambios)).detectados.map((d) => d.estado)).toEqual(['pendiente', 'pendiente']);
+    }
+  });
+
+  it('compara con lo ya registrado a mano', () => {
+    const manual = registrar(datosPrueba(), { monto: 45_900, hora: '14:00', fecha: '2026-03-10' });
+    const { datos } = importar(manual.datos, pago('a1'));
+    const d = pendientes(datos)[0]!;
+    const [p] = parecidos(d, datos);
+    expect(p).toMatchObject({ tipo: 'movimiento', otro: { id: manual.movimiento.id } });
+    const listo = aplicar(datos, sonElMismo(d, p!).cambios);
+    expect(listo.movimientos).toHaveLength(1);
+    expect(pendientes(listo)).toHaveLength(0);
+  });
+
+  it('no molesta con otro monto, otra dirección, otra hora ni dos compras iguales', () => {
+    const { datos } = importar(datosPrueba(),
+      pago('a1'), pago('a2', { fecha: '2026-03-10T12:50:00-05:00' }),
+      sms('s1', COMPRA.replace('45.900', '45.901')), sms('s2', 'Nequi: Recibiste $45.900 de ANA'),
+      sms('s3', COMPRA, { fecha: '2026-03-10T19:00:00-05:00' }));
+    for (const d of datos.detectados) expect(parecidos(d, datos), d.id).toEqual([]);
+  });
+
+  it('dos avisos idénticos del mismo SMS sí se preguntan', () => {
+    const { datos } = importar(datosPrueba(), sms('s1', COMPRA), sms('s2', COMPRA));
+    expect(parecidos(pendientes(datos)[0]!, datos)).toHaveLength(1);
+  });
+});

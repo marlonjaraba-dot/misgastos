@@ -56,7 +56,7 @@ describe('base de datos', () => {
     await reemplazarTodo(bd, original);
     bd.close();
     bd = await abrirBD(nombre, [...MIGRACIONES, FUTURA]);
-    expect(bd.version).toBe(2);
+    expect(bd.version).toBe(MIGRACIONES.length + 1);
     expect([...bd.objectStoreNames]).toContain('recurrentes');
     const leidos = ordenar(await leerTodo(bd));
     const esperado = ordenar(original);
@@ -78,8 +78,46 @@ describe('base de datos', () => {
   it('una copia antigua se restaura en una versión nueva', () => {
     const texto = JSON.stringify(crearRespaldo(conMovimientos()));
     const r = plano(texto, [...MIGRACIONES, FUTURA]);
-    expect(r.esquema).toBe(2);
+    expect(r.esquema).toBe(MIGRACIONES.length + 1);
     expect(r.datos.movimientos.every((m) => 'etiqueta' in m)).toBe(true);
+  });
+});
+
+describe('paso de la fase 1 a la fase 2', () => {
+  /** Los datos tal como los guardaba la primera versión publicada. */
+  const deFase1 = () => {
+    const { detectados: _, reglas: __, ajustes, ...resto } = conMovimientos();
+    const { categoriasEnAtajos: ___, ...ajustesViejos } = ajustes;
+    return { ...resto, ajustes: { ...ajustesViejos, ultimaCopia: '2026-02-01T10:00:00.000Z' } };
+  };
+
+  it('actualizar la app conserva todo y agrega la bandeja vacía', async () => {
+    const nombre = nombreBD();
+    const viejos = deFase1();
+    let bd = await abrirBD(nombre, MIGRACIONES.slice(0, 1));
+    const tx = bd.transaction([...bd.objectStoreNames], 'readwrite');
+    for (const a of ['cuentas', 'categorias', 'movimientos'] as const) for (const r of viejos[a]) tx.objectStore(a).put(r);
+    tx.objectStore('ajustes').put(viejos.ajustes);
+    await new Promise((ok) => { tx.oncomplete = ok; });
+    bd.close();
+    bd = await abrirBD(nombre);
+    const leidos = await leerTodo(bd);
+    expect(ordenar(leidos)).toEqual(ordenar({ ...viejos, detectados: [], reglas: [], ajustes: { ...viejos.ajustes, categoriasEnAtajos: null } } as Datos));
+  });
+
+  it('una copia hecha en la fase 1 se puede restaurar', () => {
+    const viejos = deFase1();
+    const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 1, exportado: '2026-02-01T10:00:00.000Z', datos: viejos }));
+    expect(datos).toMatchObject({ movimientos: viejos.movimientos, detectados: [], reglas: [] });
+    expect(datos.ajustes.categoriasEnAtajos).toBeNull();
+  });
+
+  it('una copia nueva sin bandeja o con un detectado dañado se rechaza', () => {
+    const copia = JSON.parse(JSON.stringify(crearRespaldo(conMovimientos())));
+    delete copia.datos.detectados;
+    expect(() => leerRespaldo(JSON.stringify(copia))).toThrow(/faltan detectados/);
+    copia.datos.detectados = [{ id: 'x', origen: 'sms', estado: 'pendiente', monto: 1.5 }];
+    expect(() => leerRespaldo(JSON.stringify(copia))).toThrow(/detectado 1/);
   });
 });
 

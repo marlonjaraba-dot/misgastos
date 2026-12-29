@@ -30,7 +30,7 @@ export interface Borrador {
 }
 
 export type CampoError =
-  | 'monto' | 'fecha' | 'categoria' | 'contraparte' | 'cuenta' | 'destino' | 'cuotas' | 'vinculo' | 'cargos' | 'tipo';
+  | 'monto' | 'fecha' | 'categoria' | 'contraparte' | 'cuenta' | 'destino' | 'cuotas' | 'vinculo' | 'cargos' | 'tipo' | 'partes';
 export type Errores = Partial<Record<CampoError, string>>;
 export type Resultado = { ok: true; cambios: Cambio[]; id: Id } | { ok: false; errores: Errores };
 
@@ -257,7 +257,7 @@ export function mover<T extends Ordenable>(lista: T[], id: Id, paso: -1 | 1): Ar
   return orden.flatMap((x, k) => (x.orden === k ? [] : [{ antes: x, despues: { ...x, orden: k } }]));
 }
 
-export function nombreRepetido(lista: Ordenable[], nombre: string, exceptoId?: Id): boolean {
+export function nombreRepetido(lista: Array<{ id: Id; nombre: string }>, nombre: string, exceptoId?: Id): boolean {
   const clave = normalizar(nombre);
   return lista.some((x) => x.id !== exceptoId && normalizar(x.nombre) === clave);
 }

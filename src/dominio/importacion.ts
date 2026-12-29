@@ -1,0 +1,236 @@
+import type { Cambio, Datos, Detectado, Duda } from './tipos';
+import { normalizar } from './calculos';
+import { enBogota } from './fechas';
+import { interpretarMonto } from './montos';
+import { guardarMovimiento, porOrden } from './operaciones';
+import { limpiarSms, type Motivo } from './sms';
+import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, estaCompleto } from './bandeja';
+
+/** Respuesta de Atajos que significa "todavía no". */
+export const DESPUES = 'Después';
+
+/** Contenido del archivo que usa Atajos para preguntar la categoría. */
+export function categoriasParaAtajos(datos: Datos): string {
+  const nombres = (tipo: 'gasto' | 'ingreso') => [
+    DESPUES, ...datos.categorias.filter((c) => c.tipo === tipo && !c.archivada).sort(porOrden).map((c) => c.nombre),
+  ];
+  return JSON.stringify({ gasto: nombres('gasto'), ingreso: nombres('ingreso') });
+}
+
+type Objeto = Record<string, unknown>;
+type Linea = { ok: true; objeto: Objeto; original: string } | { ok: false; original: string };
+
+function comoObjeto(texto: string): Objeto | null {
+  try {
+    const x: unknown = JSON.parse(texto);
+    return typeof x === 'object' && x !== null && !Array.isArray(x) ? (x as Objeto) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Separa el archivo en eventos. Lo normal es un JSON por línea, pero también
+ * acepta uno repartido en varias líneas o dos pegados en la misma. Lo que no se
+ * entiende se devuelve aparte y no arrastra a las líneas siguientes.
+ */
+export function leerLineas(texto: string): Linea[] {
+  const lineas = texto.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const eventos: Linea[] = [];
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i]!.trim();
+    if (!linea) continue;
+    const objeto = comoObjeto(linea);
+    if (objeto) {
+      eventos.push({ ok: true, objeto, original: linea });
+      continue;
+    }
+    const pegados = linea.replace(/\}\s*(?=\{\s*")/g, '}\n').split('\n');
+    if (pegados.length > 1 && pegados.every(comoObjeto)) {
+      for (const p of pegados) eventos.push({ ok: true, objeto: comoObjeto(p)!, original: p });
+      continue;
+    }
+    let completo = false;
+    if (linea.startsWith('{')) {
+      for (let j = i + 1; j < Math.min(lineas.length, i + 40); j++) {
+        // Otra línea completa significa que esta quedó cortada.
+        if (comoObjeto(lineas[j]!.trim())) break;
+        const bloque = lineas.slice(i, j + 1);
+        const unido = comoObjeto(bloque.join('\n')) ?? comoObjeto(bloque.map((l) => l.trimEnd()).join('\\n'));
+        if (unido) {
+          eventos.push({ ok: true, objeto: unido, original: bloque.join('\n') });
+          i = j;
+          completo = true;
+          break;
+        }
+      }
+    }
+    if (!completo) eventos.push({ ok: false, original: linea });
+  }
+  return eventos;
+}
+
+/** Huella corta y estable, para reconocer una línea sin ID si se vuelve a importar. */
+function huella(texto: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  return `linea-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
+/** Momento del evento: la fecha ISO, o la que va dentro del ID. */
+function momento(fecha: unknown, id: string, ahora: Date): { iso: string; segura: boolean } {
+  if (typeof fecha === 'string') {
+    const t = fecha.trim().replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+    const conZona = /T\d{2}:\d{2}/.test(t) ? (/(?:Z|[+-]\d{2}:\d{2})$/i.test(t) ? t : `${t}-05:00`) : '';
+    const ms = Date.parse(conZona);
+    if (!Number.isNaN(ms)) return { iso: new Date(ms).toISOString(), segura: true };
+  }
+  const p = /^(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(id);
+  const deId = p ? Date.parse(`${p[1]}-${p[2]}-${p[3]}T${p[4]}:${p[5]}:${p[6]}-05:00`) : NaN;
+  return { iso: (Number.isNaN(deId) ? ahora : new Date(deId)).toISOString(), segura: false };
+}
+
+const texto = (x: unknown): string => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '').trim();
+
+function crearDetectado(linea: Linea, ahora: Date): Detectado {
+  const o = linea.ok ? linea.objeto : {};
+  const tipo = texto(o.tipo).toLowerCase();
+  const conocido = linea.ok && (tipo === 'sms' || tipo === 'applepay');
+  const id = texto(o.id).slice(0, 80);
+  const cuando = momento(o.fecha, id, ahora);
+  const dudas = new Set<Duda>();
+  if (!conocido || !id || texto(o.v) !== '1') dudas.add('linea');
+  if (!cuando.segura) dudas.add('fecha');
+
+  let base: Detectado = {
+    id: conocido && id ? id : huella(linea.original), origen: 'otro', estado: 'pendiente', operacion: null, monto: null,
+    ...enBogota(new Date(cuando.iso)), contraparte: '', banco: '', fuente: '', texto: '', dudas: [], respuesta: null,
+    distintoDe: [], duplicadoDe: null, movimientoIds: [], recibido: cuando.iso,
+  };
+  if (conocido && tipo === 'sms') {
+    base.origen = 'sms';
+  } else if (conocido) {
+    const leido = interpretarMonto(texto(o.monto));
+    const extranjera = /usd|us\$|eur|€|dólar|dolar/i.test(texto(o.monto));
+    if (leido.estado !== 'seguro') dudas.add(extranjera ? 'moneda' : 'monto');
+    base = {
+      ...base, origen: 'applepay', operacion: 'compra', monto: leido.valor,
+      contraparte: texto(o.comercio).replace(/\s+/g, ' ').slice(0, 80), fuente: texto(o.tarjeta).slice(0, 80),
+      // Solo hace falta el texto original si el monto no se pudo leer bien.
+      texto: leido.estado === 'seguro' ? '' : `Monto recibido: ${texto(o.monto) || 'vacío'}`,
+    };
+  } else {
+    base.texto = limpiarSms(linea.original);
+  }
+  // Una fecha futura solo puede ser un reloj mal puesto o una línea dañada.
+  if (base.fecha > enBogota(ahora).fecha) {
+    Object.assign(base, enBogota(ahora));
+    dudas.add('fecha');
+  }
+  return { ...base, dudas: [...dudas] };
+}
+
+export interface Previa {
+  /** Traen categoría de Atajos y cuenta conocida, sin dudas: se guardan de una vez. */
+  listos: Array<{ detectado: Detectado; categoria: string; cambios: Cambio[] }>;
+  /** Quedan en "Por clasificar". */
+  nuevos: Detectado[];
+  ignorados: Array<{ detectado: Detectado; motivo: Motivo }>;
+  /** Pendientes que ya estaban en la app y ahora traen respuesta. */
+  respondidos: Array<{ antes: Detectado; despues: Detectado }>;
+  repetidos: number;
+}
+
+export function prepararImportacion(contenido: string, datos: Datos, ahora: Date = new Date()): Previa {
+  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], repetidos: 0 };
+  const guardados = new Map(datos.detectados.map((d) => [d.id, d]));
+  const leidos = new Map<string, { detectado: Detectado; ignorar: Motivo | null; original: string }>();
+  const respuestas = new Map<string, { categoria: string; linea: Linea }>();
+
+  for (const linea of leerLineas(contenido)) {
+    if (linea.ok && texto(linea.objeto.tipo).toLowerCase() === 'respuesta' && texto(linea.objeto.id)) {
+      respuestas.set(texto(linea.objeto.id).slice(0, 80), { categoria: texto(linea.objeto.categoria), linea });
+      continue;
+    }
+    let final = crearDetectado(linea, ahora);
+    const previo = leidos.get(final.id);
+    if (guardados.has(final.id) || previo?.original === linea.original) {
+      previa.repetidos++;
+      continue;
+    }
+    let ignorar: Motivo | null = null;
+    if (final.origen === 'sms' && linea.ok) {
+      const leido = datosDeSms(texto(linea.objeto.texto), datos.reglas, final.recibido);
+      ignorar = leido.ignorar;
+      final = { ...final, ...leido.lectura, dudas: [...new Set([...final.dudas, ...leido.lectura.dudas])] };
+    }
+    // Mismo ID con otros datos: se guardan los dos, pero el segundo queda señalado.
+    if (previo) {
+      final = { ...final, id: huella(linea.original), dudas: [...new Set<Duda>([...final.dudas, 'linea'])] };
+      if (guardados.has(final.id)) {
+        previa.repetidos++;
+        continue;
+      }
+    }
+    leidos.set(final.id, { detectado: final, ignorar, original: linea.original });
+  }
+
+  for (const [id, { categoria, linea }] of respuestas) {
+    const respondida = normalizar(categoria) !== normalizar(DESPUES) && categoria ? categoria : null;
+    const nuevo = leidos.get(id);
+    const guardado = guardados.get(id);
+    if (nuevo) {
+      nuevo.detectado.respuesta = respondida;
+      if (respondida) nuevo.ignorar = null;
+    } else if (guardado) {
+      if (guardado.estado === 'pendiente' && respondida && guardado.respuesta !== respondida) {
+        previa.respondidos.push({ antes: guardado, despues: { ...guardado, respuesta: respondida } });
+      }
+    } else {
+      // Respuesta sin su movimiento: la primera línea se perdió.
+      const detectado = crearDetectado({ ok: false, original: linea.original }, ahora);
+      if (guardados.has(detectado.id)) previa.repetidos++;
+      else leidos.set(detectado.id, { detectado: { ...detectado, respuesta: respondida }, ignorar: null, original: linea.original });
+    }
+  }
+
+  const todos = [...leidos.values()];
+  const conNuevos: Datos = { ...datos, detectados: [...datos.detectados, ...todos.filter((x) => !x.ignorar).map((x) => x.detectado)] };
+  for (const { detectado, ignorar } of todos) {
+    if (ignorar) {
+      previa.ignorados.push({ detectado, motivo: ignorar });
+      continue;
+    }
+    const categoria = categoriaRespondida(detectado, datos);
+    if (categoria && estaCompleto(detectado, conNuevos)) {
+      const borrador = borradorDetectado(detectado, datos);
+      const r = borrador.tipo === categoria.tipo ? clasificar(detectado, guardarMovimiento(borrador, datos)) : null;
+      if (r?.ok) {
+        // El detectado aún no existe en la base: se crea ya clasificado.
+        const cambios = r.cambios.map((c): Cambio => (c.almacen === 'detectados' ? { ...c, antes: null } : c));
+        previa.listos.push({ detectado, categoria: categoria.nombre, cambios });
+        continue;
+      }
+    }
+    previa.nuevos.push(detectado);
+  }
+  return previa;
+}
+
+/** `rescatados`: mensajes ignorados que sí quieres clasificar. */
+export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<string> = new Set()): Cambio[] {
+  const crear = (despues: Detectado): Cambio => ({ almacen: 'detectados', antes: null, despues });
+  return [
+    ...previa.listos.flatMap((l) => l.cambios),
+    ...previa.nuevos.map(crear),
+    // De un código o una publicidad no se guarda el texto, solo que ya se revisó.
+    ...previa.ignorados.map(({ detectado: d }) =>
+      crear(rescatados.has(d.id) ? d : { ...d, estado: 'ignorado', texto: '', contraparte: '', monto: null })),
+    ...previa.respondidos.map((r): Cambio => ({ almacen: 'detectados', ...r })),
+  ];
+}

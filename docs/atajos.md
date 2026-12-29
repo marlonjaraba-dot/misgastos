@@ -1,0 +1,252 @@
+# Guía de Atajos
+
+Con esta guía, tu iPhone guarda cada pago de Apple Pay y cada SMS del banco en un archivo de tu iCloud Drive, y te pregunta a qué corresponde. MisGastos lee ese archivo cuando tocas **Importar movimientos**.
+
+Vas a crear dos atajos, uno para SMS y otro para Apple Pay. Si ya hiciste [la prueba de la fase 0](fase-0-atajos.md), puedes partir de los que tienes.
+
+**Señales**
+
+- 🍏 Lo dice la guía de Apple. La consulté en extractos, porque desde la sesión de desarrollo no se podía abrir support.apple.com.
+- ⚠️ No lo pude confirmar con Apple. Si en tu iPhone se ve distinto, busca la palabra entre comillas o dímelo.
+
+## 1. Guardar tus categorías
+
+Atajos pregunta con la misma lista de la app.
+
+1. En MisGastos, abre **Más → Atajos y SMS → Preparar archivo de categorías**.
+2. Toca **Guardar archivo → Guardar en Archivos**.
+3. Elige **iCloud Drive → Atajos** (o **Shortcuts**) y guarda. No cambies el nombre: `misgastos-categorias.json`.
+
+**Cuando cambies tus categorías**, repite estos pasos y elige **Reemplazar**. La app te avisa si la lista quedó desactualizada. No hay que tocar los atajos.
+
+## 2. Atajo para SMS
+
+Crea un atajo llamado **MisGastos SMS**, o abre el de la prueba y agrega lo que falta.
+
+### 2A. Guardar el movimiento
+
+Las acciones 1 a 4 son las de la prueba, con dos cambios: el número que se oculta y el nombre del archivo.
+
+**Acción 1: «Reemplazar texto».** Oculta los números de cuenta.
+
+- Buscar, tal cual:
+
+  ```text
+  (?<![\d$.,P]|COP |\$ )\d{7,}
+  ```
+
+- Reemplazar con: `***`
+- En: **Entrada del atajo**
+- **Expresión regular**: activada ⚠️
+
+**Acción 2: «Número aleatorio».** Entre `100000` y `999999`.
+
+**Acción 3: «Texto».** Será el ID que une el movimiento con tu respuesta. Escribe, sin espacios: **Fecha actual**, un guion `-` y **Número aleatorio**. Toca la burbuja **Fecha actual** y elige el formato personalizado `yyyyMMddHHmmssSSS` ⚠️.
+
+**Acción 4: «Diccionario».** Cinco elementos de tipo **Texto**:
+
+| Clave | Valor |
+| --- | --- |
+| `v` | `1` |
+| `tipo` | `sms` |
+| `id` | **Texto** (el resultado de la acción 3) |
+| `fecha` | **Fecha actual**, con formato **ISO 8601** y la hora incluida ⚠️ |
+| `texto` | **Texto actualizado** (el resultado de la acción 1) |
+
+**Acción 5: «archivo de texto».** Elige la que **agrega** texto, no la que guarda o reemplaza un archivo.
+
+- Texto: **Diccionario**
+- Ruta del archivo: `misgastos-movimientos.txt`
+- **Crear línea nueva**: activado ⚠️
+
+Aquí el movimiento ya está a salvo. Si no respondes la pregunta, queda pendiente en la app.
+
+### 2B. Preguntar a qué corresponde
+
+**Acción 6: «Obtener archivo».** También puede llamarse «Obtener archivo de la carpeta» ⚠️.
+
+- Carpeta: **Atajos**, en iCloud Drive
+- Ruta: `misgastos-categorias.json`
+- Si ves **Mostrar selector de documentos**, desactívalo ⚠️
+
+**Acción 7: «Obtener diccionario de la entrada» 🍏.** Entrada: el **Archivo** de la acción 6.
+
+**Acción 8: «Si» 🍏.** Condición: **Texto actualizado** · **contiene** · `ecibi`. Así reconoce «Recibiste» y «recibió», con mayúscula o sin ella.
+
+- Dentro de **Si**, agrega **«Obtener valor del diccionario» 🍏**: valor de la clave `ingreso`, en el diccionario de la acción 7.
+- Dentro de **Si no** ⚠️, agrega otra igual, con la clave `gasto`.
+
+**Acción 9: «Seleccionar de la lista» 🍏.** Va después de **Finalizar si** ⚠️.
+
+- Lista: **Resultado de Si** ⚠️
+- Pregunta o solicitud: `¿A qué corresponde?` ⚠️
+
+La primera opción será **Después**.
+
+**Acción 10: «Diccionario».** Cuatro elementos de tipo **Texto**:
+
+| Clave | Valor |
+| --- | --- |
+| `v` | `1` |
+| `tipo` | `respuesta` |
+| `id` | **Texto** (el mismo resultado de la acción 3) |
+| `categoria` | **Elemento seleccionado** (el resultado de la acción 9) ⚠️ |
+
+**Acción 11: «archivo de texto».** Igual que la acción 5, pero con el **Diccionario** de la acción 10. Revisa que no quede puesto el de la acción 4.
+
+### 2C. Decirle cuándo ejecutarse
+
+Usa textos que solo aparezcan en mensajes de movimientos. Por ejemplo: `transferencia exitosa`, `recibiste`, `transferiste`, `compraste`, `retiraste`. Mira tus SMS y copia las palabras de tu banco.
+
+> Evita filtrar **solo** por remitente: también guardaría códigos de verificación y publicidad. La app los aparta, pero quedarían escritos en el archivo.
+
+**Con iOS 27 o posterior**
+
+1. En el atajo, agrega una automatización **Mensaje** 🍏 con uno de los textos en **El mensaje contiene**.
+2. Repite con cada texto. Un mismo atajo puede tener varias automatizaciones ⚠️.
+3. Revisa que cada una quede **activada** ⚠️.
+4. En la información del atajo (ⓘ), abre **Privacidad** y activa **Permitir la ejecución con el dispositivo bloqueado** 🍏.
+
+**Con iOS 26 o anterior**
+
+1. En **Automatización**, toca **+** y elige **Mensaje** 🍏.
+2. Escribe un texto en **El mensaje contiene** y elige **Ejecutar de inmediato** ⚠️.
+3. En la lista de atajos, elige **MisGastos SMS** ⚠️.
+4. Repite con cada texto.
+
+Si un SMS contiene dos de tus textos, el atajo se ejecuta dos veces. La app te preguntará si es el mismo movimiento.
+
+## 3. Atajo para Apple Pay
+
+Crea un atajo llamado **MisGastos Apple Pay**. Lo más rápido es duplicar el de SMS y cambiar esto:
+
+1. **Borra** la acción «Reemplazar texto».
+2. En el primer **Diccionario** (acción 4), deja estos siete elementos:
+
+   | Clave | Valor |
+   | --- | --- |
+   | `v` | `1` |
+   | `tipo` | `applepay` |
+   | `id` | **Texto** |
+   | `fecha` | **Fecha actual**, con formato **ISO 8601** y la hora |
+   | `monto` | **Entrada del atajo** → **Importe** ⚠️ |
+   | `comercio` | **Entrada del atajo** → **Comercio** ⚠️ |
+   | `tarjeta` | **Entrada del atajo** → **Tarjeta o pase** ⚠️ |
+
+3. **Borra** el bloque **Si** y deja una sola acción «Obtener valor del diccionario», con la clave `gasto`.
+4. En «Seleccionar de la lista», usa ese valor como lista.
+5. **Quita** las automatizaciones de mensajes, si se copiaron, y agrega el disparador **Transacción** 🍏 (en algunas versiones, **Cartera** o **Wallet** ⚠️). Marca solo tus tarjetas de pago.
+6. Repite el permiso para ejecutarse con el iPhone bloqueado.
+
+**Si pagas con Apple Pay y el banco también te manda un SMS**, llegarán dos avisos de la misma compra. Responde uno y elige **Después** en el otro. Al importar, la app te pregunta si son el mismo y no borra nada por su cuenta. Si te molesta, quita `compraste` de los textos del SMS.
+
+## 4. Probar
+
+1. Desde otro teléfono, envíate este mensaje inventado:
+
+   ```text
+   Banco Ficticio: Recibiste $50.000 de "María Ñáñez" en tu cuenta 12345678901
+   ```
+
+2. Elige una categoría. Si iOS pide permisos, toca **Permitir siempre**.
+3. Bloquea el iPhone y envíalo otra vez. Es posible que la pregunta no aparezca hasta que lo desbloquees, o que no aparezca ⚠️. En los dos casos el movimiento debe quedar guardado.
+4. En MisGastos, abre **Por clasificar → Importar movimientos** y elige **iCloud Drive → Atajos → misgastos-movimientos.txt**.
+5. Revisa la vista previa. Debe haber dos movimientos de $50.000 y el número de cuenta debe verse como `***`.
+6. Impórtalos y **descártalos**, porque son inventados.
+
+Prueba Apple Pay con una compra pequeña en un datáfono. Ejecutar el atajo a mano no sirve: los datos llegan vacíos ⚠️.
+
+Al terminar, desactiva las automatizaciones de la prueba de la fase 0 para que no se guarde todo dos veces, y borra `misgastos-prueba.txt`.
+
+## 5. Uso diario
+
+1. Llega el SMS o pagas. Atajos guarda el movimiento y pregunta la categoría.
+2. Cuando quieras, en MisGastos toca **Importar movimientos**. Puedes elegir siempre el mismo archivo: los que ya importaste se omiten.
+3. Clasifica lo que quede en **Por clasificar**.
+
+La primera vez que uses cada tarjeta o banco, la app te pide la cuenta. Después la recuerda, y los movimientos con respuesta se guardan directamente al importar.
+
+**Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco.
+
+### Opcional: pegar en vez de buscar el archivo
+
+Crea un atajo **Copiar movimientos** con tres acciones:
+
+1. «Obtener archivo», con la ruta `misgastos-movimientos.txt`.
+2. «Obtener texto de la entrada».
+3. «Copiar al portapapeles». En sus opciones, activa **Solo local** para que no pase a tus otros equipos ⚠️.
+
+Ejecútalo, abre **Por clasificar** en MisGastos y toca **Pegar**.
+
+## 6. Vaciar el archivo
+
+No es obligatorio, porque importar dos veces no duplica nada. Hazlo cada uno o dos meses.
+
+1. Importa el archivo en MisGastos.
+2. Haz una copia en **Más → Copias de seguridad**.
+3. Importa otra vez. Debe decir **No hay nada nuevo en el archivo**.
+4. En **Archivos → iCloud Drive → Atajos**, mantén presionado `misgastos-movimientos.txt` y toca **Eliminar**.
+
+Atajos crea uno nuevo con el siguiente movimiento ⚠️. El anterior queda en **Eliminados** durante 30 días ⚠️.
+
+No borres `misgastos-categorias.json`.
+
+## 7. Crear los atajos con una descripción
+
+Solo con Apple Intelligence e iOS 27 🍏. Toca **+** en Atajos y pega el texto. Después compara el resultado con las acciones de arriba, porque puede cambiar detalles.
+
+**SMS**
+
+```text
+Cuando reciba un mensaje que contenga "recibiste", "transferiste", "transferencia exitosa", "compraste" o "retiraste":
+1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+2. Genera un número aleatorio entre 100000 y 999999.
+3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+4. Crea un diccionario de textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
+5. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+6. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+7. Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.
+8. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
+9. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
+10. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+```
+
+**Apple Pay**
+
+```text
+Cuando haga un pago con mis tarjetas de Apple Pay:
+1. Genera un número aleatorio entre 100000 y 999999.
+2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+3. Crea un diccionario de textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = importe de la transacción; comercio = comercio de la transacción; tarjeta = tarjeta de la transacción.
+4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+5. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
+6. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
+7. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
+8. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+```
+
+## Si algo falla
+
+| Qué ves | Qué revisar |
+| --- | --- |
+| La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
+| La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
+| Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
+| «No entendí este mensaje» | Pega el SMS en **Más → Atajos y SMS → Probar un SMS** y ajusta la frase |
+| Una línea no se entiende | El archivo quedó cortado o con otro texto. La app te la muestra para que decidas |
+| Un pago rechazado aparece | Atajos también avisa de esos ⚠️. Descártalo |
+
+## Formato del archivo
+
+Una línea JSON por evento. Estos ejemplos son inventados:
+
+```json
+{"v":"1","tipo":"applepay","id":"20260115183012345-482913","fecha":"2026-01-15T18:30:12-05:00","monto":"$ 45.900,00","comercio":"Tienda Ejemplo","tarjeta":"Tarjeta Ejemplo"}
+{"v":"1","tipo":"sms","id":"20260115190500120-771204","fecha":"2026-01-15T19:05:00-05:00","texto":"Recibiste $50.000 de PERSONA PRUEBA"}
+{"v":"1","tipo":"respuesta","id":"20260115190500120-771204","categoria":"Ventas"}
+```
+
+## Fuentes
+
+- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
+- Terceros: [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)

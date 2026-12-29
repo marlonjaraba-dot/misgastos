@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { copiaFicticia } from './ficticio';
+import { archivoFicticio, copiaFicticia } from './ficticio';
 
 /** Solo para revisar el diseño: CAPTURAS=1 npx playwright test capturas */
 test.skip(!process.env.CAPTURAS, 'Se ejecuta a pedido');
@@ -64,5 +64,48 @@ for (const tema of ['light', 'dark'] as const) {
     await foto('15-mas');
     await page.goto('/misgastos/#/instalar');
     await foto('16-instalar');
+  });
+}
+
+for (const tema of ['light', 'dark'] as const) {
+  test(`capturas de Atajos ${tema}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const foto = async (n: string) => { await page.waitForTimeout(250); await page.screenshot({ path: `capturas/${n}-${tema}.png` }); };
+    await cargarFicticios(page);
+    await page.goto('/misgastos/#/pendientes');
+    await foto('20-bandeja-vacia');
+    await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
+    await foto('21-vista-previa');
+    await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+    await page.getByText('7 movimientos importados.').click();
+    await foto('22-bandeja');
+    await page.goto('/misgastos/#/');
+    await foto('23-inicio');
+    await page.goto('/misgastos/#/pendiente/prueba-1');
+    await foto('24-duplicado');
+    await page.goto('/misgastos/#/pendiente/prueba-3');
+    await foto('25-clasificar');
+    await page.getByLabel('Cuenta').selectOption('banco');
+    await page.getByRole('button', { name: 'Dividir en varias categorías' }).click();
+    await page.getByLabel('Parte 1').selectOption('cat-mercado');
+    await page.getByLabel('Monto', { exact: true }).fill('30000');
+    await foto('26-dividir');
+    await page.goto('/misgastos/#/pendiente/prueba-6');
+    await foto('27-dudoso');
+    await page.goto('/misgastos/#/probar-sms');
+    await page.getByRole('button', { name: 'Ejemplo inventado' }).click();
+    await foto('28-probar');
+    await page.getByRole('button', { name: 'Ajustar la frase' }).click();
+    await page.getByRole('button', { name: 'Guardar frase' }).scrollIntoViewIfNeeded();
+    await foto('29-frase');
+    await page.goto('/misgastos/#/atajos');
+    await foto('30-atajos');
+    await page.getByRole('button', { name: 'Agregar banco' }).click();
+    await foto('31-regla');
+    await page.keyboard.press('Escape');
+    await page.goto('/misgastos/#/mas');
+    await foto('32-mas');
   });
 }

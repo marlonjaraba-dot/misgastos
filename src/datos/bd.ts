@@ -1,7 +1,7 @@
 import type { Almacen, Cambio, Datos } from '../dominio/tipos';
 import { datosIniciales } from '../dominio/semillas';
 
-export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'ajustes'];
+export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'ajustes'];
 
 export type Crudos = Record<string, Array<Record<string, unknown>>>;
 
@@ -19,9 +19,21 @@ export interface Migracion {
 export const MIGRACIONES: Migracion[] = [
   {
     esquema(bd) {
-      for (const nombre of ALMACENES) bd.createObjectStore(nombre, { keyPath: 'id' });
+      for (const nombre of ['cuentas', 'categorias', 'movimientos', 'ajustes']) bd.createObjectStore(nombre, { keyPath: 'id' });
     },
     datos: (crudos) => crudos,
+  },
+  // 2: movimientos detectados por Atajos y reglas por banco.
+  {
+    esquema(bd) {
+      for (const nombre of ['detectados', 'reglas']) bd.createObjectStore(nombre, { keyPath: 'id' });
+    },
+    datos: (crudos) => ({
+      ...crudos,
+      detectados: [],
+      reglas: [],
+      ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, categoriasEnAtajos: null })),
+    }),
   },
 ];
 
@@ -71,15 +83,14 @@ async function migrar(bd: IDBDatabase, tx: IDBTransaction, migraciones: Migracio
 
 export async function leerTodo(bd: IDBDatabase): Promise<Datos> {
   const tx = bd.transaction(ALMACENES, 'readonly');
-  const [cuentas, categorias, movimientos, ajustes] = await Promise.all(
-    ALMACENES.map((a) => pedir(tx.objectStore(a).getAll())),
-  );
-  if (!ajustes!.length) {
+  const listas = await Promise.all(ALMACENES.map(async (a) => [a, await pedir(tx.objectStore(a).getAll())] as const));
+  const { ajustes, ...resto } = Object.fromEntries(listas) as unknown as Omit<Datos, 'ajustes'> & { ajustes: Datos['ajustes'][] };
+  if (!ajustes.length) {
     const datos = datosIniciales();
     await reemplazarTodo(bd, datos);
     return datos;
   }
-  return { cuentas, categorias, movimientos, ajustes: ajustes![0] } as Datos;
+  return { ...resto, ajustes: ajustes[0]! };
 }
 
 /** Guarda todos los cambios o ninguno. */

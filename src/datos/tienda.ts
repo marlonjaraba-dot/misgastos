@@ -37,7 +37,7 @@ export function useDatos(): Datos {
 
 function conCambios(datos: Datos, cambios: Cambio[]): Datos {
   const nuevo: Datos = { ...datos };
-  for (const almacen of ['cuentas', 'categorias', 'movimientos'] as const) {
+  for (const almacen of ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas'] as const) {
     const propios = cambios.filter((c) => c.almacen === almacen);
     if (!propios.length) continue;
     const mapa = new Map<string, unknown>(datos[almacen].map((x) => [x.id, x]));

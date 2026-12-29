@@ -5,10 +5,11 @@ import { crearCsv } from '../datos/csv';
 import { crearRespaldo, DIAS_AVISO_COPIA, diasSinCopia, leerRespaldo, RespaldoInvalido, type Respaldo } from '../datos/respaldo';
 import { datosActuales, marcarCopia, restaurar, useDatos } from '../datos/tienda';
 import { enBogota, fechaLarga } from '../dominio/fechas';
+import { pendientes } from '../dominio/bandeja';
 import type { Datos } from '../dominio/tipos';
-import { entregarArchivo } from '../pwa/instalacion';
 import { avisar } from '../ui/avisos';
 import { CampoTexto, Encabezado, Hoja } from '../ui/basicos';
+import { Entregar } from '../ui/entregar';
 
 interface Listo { archivo: File; esCopia: boolean }
 
@@ -104,29 +105,14 @@ export function Copias() {
         <p class="ayuda">Se abre en Numbers o Excel. No sirve para restaurar la app.</p>
       </section>
 
-      {listo && <Entregar {...listo} onCerrar={() => setListo(null)} />}
+      {listo && (
+        <Entregar archivo={listo.archivo} titulo={listo.esCopia ? 'Tu copia está lista' : 'Tu CSV está listo'}
+          onGuardado={async () => { if (listo.esCopia) await marcarCopia(); avisar(listo.esCopia ? 'Copia guardada.' : 'CSV guardado.'); }}
+          onCerrar={() => setListo(null)} />
+      )}
       {cifrada && <Desbloquear sobre={cifrada} onCerrar={() => setCifrada(null)} onAbierta={(r) => { setCifrada(null); setLeida(r); }} />}
       {leida && <Reemplazar actual={datos} copia={leida} onCerrar={() => setLeida(null)} />}
     </main>
-  );
-}
-
-/** Paso aparte: iOS solo abre la hoja de compartir justo después de un toque. */
-function Entregar({ archivo, esCopia, onCerrar }: Listo & { onCerrar: () => void }) {
-  const guardar = async () => {
-    if (await entregarArchivo(archivo) === 'cancelado') return;
-    if (esCopia) await marcarCopia();
-    avisar(esCopia ? 'Copia guardada.' : 'CSV guardado.');
-    onCerrar();
-  };
-  return (
-    <Hoja titulo={esCopia ? 'Tu copia está lista' : 'Tu CSV está listo'} onCerrar={onCerrar}>
-      <div class="texto">
-        <p><strong>{archivo.name}</strong><br />{Math.max(1, Math.round(archivo.size / 1024))} KB</p>
-        <p>Toca el botón y elige «Guardar en Archivos».</p>
-      </div>
-      <div class="acciones"><button type="button" class="boton principal" onClick={guardar}>Guardar archivo</button></div>
-    </Hoja>
   );
 }
 
@@ -159,7 +145,7 @@ function Desbloquear({ sobre, onAbierta, onCerrar }: { sobre: Sobre; onAbierta: 
 
 function Reemplazar({ actual, copia, onCerrar }: { actual: Datos; copia: Respaldo; onCerrar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
-  const contar = (d: Datos) => [d.movimientos.length, d.cuentas.length, d.categorias.length];
+  const contar = (d: Datos) => [d.movimientos.length, d.cuentas.length, d.categorias.length, pendientes(d).length];
   const antes = contar(actual);
   const despues = contar(copia.datos);
   const ultimo = (d: Datos) => d.movimientos.reduce((max, m) => (m.fecha > max ? m.fecha : max), '');
@@ -183,7 +169,7 @@ function Reemplazar({ actual, copia, onCerrar }: { actual: Datos; copia: Respald
       <table class="comparar">
         <thead><tr><td /><th scope="col">Ahora</th><th scope="col">En la copia</th></tr></thead>
         <tbody>
-          {['Movimientos', 'Cuentas', 'Categorías'].map((n, i) => <tr key={n}><th scope="row">{n}</th><td class="cifra">{antes[i]}</td><td class="cifra">{despues[i]}</td></tr>)}
+          {['Movimientos', 'Cuentas', 'Categorías', 'Por clasificar'].map((n, i) => <tr key={n}><th scope="row">{n}</th><td class="cifra">{antes[i]}</td><td class="cifra">{despues[i]}</td></tr>)}
           <tr><th scope="row">Último registro</th>{[actual, copia.datos].map((d, i) => <td key={i}>{ultimo(d) ? fechaLarga(ultimo(d)) : 'Ninguno'}</td>)}</tr>
         </tbody>
       </table>

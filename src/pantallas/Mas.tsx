@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ChevronRight, Database, Share, ShieldCheck, Smartphone, SquarePlus, Tags } from 'lucide-preact';
+import { ChevronRight, Database, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tags } from 'lucide-preact';
+import { pendientes } from '../dominio/bandeja';
 import { useDatos } from '../datos/tienda';
 import { diasSinCopia } from '../datos/respaldo';
 import { instalada } from '../pwa/instalacion';
 import { buscarActualizacion } from '../pwa/actualizacion';
 import { avisar } from '../ui/avisos';
 import { Encabezado } from '../ui/basicos';
+import { categoriasDesactualizadas } from './Atajos';
 
 export function Mas() {
   const datos = useDatos();
@@ -17,6 +19,8 @@ export function Mas() {
     avisar(ok ? 'Almacenamiento protegido.' : 'El iPhone no lo concedió por ahora. Haz copias con frecuencia.');
   };
   const dias = diasSinCopia(datos.ajustes);
+  const porClasificar = pendientes(datos).length;
+  const desactualizadas = categoriasDesactualizadas(datos);
   const buscar = async () => {
     const r = await buscarActualizacion();
     avisar(r === 'al-dia' ? 'Ya tienes la última versión.' : r === 'hay' ? 'Hay una versión nueva.' : 'No se pudo revisar. Conéctate a internet e intenta de nuevo.');
@@ -25,6 +29,8 @@ export function Mas() {
     <main class="pantalla">
       <Encabezado titulo="Más" />
       <nav class="grupo" aria-label="Opciones">
+        <a class="fila menu" href="#/pendientes"><Inbox size={22} aria-hidden="true" /><span class="fila-texto"><strong>Por clasificar</strong><small>{porClasificar === 0 ? 'Importar pagos y SMS' : porClasificar === 1 ? '1 pendiente' : `${porClasificar} pendientes`}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/atajos"><MessageSquareText size={22} aria-hidden="true" /><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/categorias"><Tags size={22} aria-hidden="true" /><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/copias">
           <Database size={22} aria-hidden="true" />

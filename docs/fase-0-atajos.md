@@ -1,5 +1,7 @@
 # Fase 0: prueba de Atajos
 
+> Esta prueba ya cumplió su objetivo. Para las automatizaciones definitivas sigue la [guía de Atajos](atajos.md).
+
 Objetivo: comprobar en tu iPhone que Atajos puede guardar un pago con Apple Pay y un SMS como una línea en un archivo de iCloud Drive. Todavía no pregunta categorías ni se conecta con la app; eso llega en la fase 2.
 
 Cada línea debe quedar así (ejemplo ficticio):

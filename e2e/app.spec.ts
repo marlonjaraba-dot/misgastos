@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { copiaFicticia } from './ficticio';
+import { archivoFicticio, copiaFicticia } from './ficticio';
 
 const marcar = async (page: Page, teclas: string[]) => {
   for (const t of teclas) await page.getByRole('button', { name: t, exact: true }).click();
@@ -272,38 +272,43 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['instalar', 'Instalar en el iPhone'],
+  ['pendientes', 'Por clasificar'], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
+  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Agregar nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
 ];
 
-test('todo cabe en pantalla, los botones miden 44 px y nada sale a otro dominio', async ({ page }) => {
+for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) test(`a ${tamano.width} px todo cabe, los botones miden 44 px y nada sale a otro dominio`, async ({ page }) => {
   const ajenas: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4179/') && !/^(blob|data):/.test(r.url())) ajenas.push(r.url()); });
   await cargar(page);
-  for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) {
-    await page.setViewportSize(tamano);
-    for (const [ruta, titulo, abrir = []] of RUTAS) {
-      await page.goto(`/misgastos/#/${ruta}`);
-      await expect(page.locator('h1')).toHaveText(titulo);
-      const revisar = () => page.evaluate(() => {
-        const lista: string[] = [];
-        for (const el of [document.documentElement, ...document.querySelectorAll('dialog, .formulario-cuerpo')]) {
-          if (el.scrollWidth > el.clientWidth) lista.push(`desborde horizontal: ${el.scrollWidth} de ${el.clientWidth}`);
-        }
-        for (const el of document.querySelectorAll<HTMLElement>('button, a, select, input:not([hidden])')) {
-          // Los enlaces dentro de un párrafo siguen el alto del texto.
-          if (el.closest('p.ayuda, p.estado') || el.hidden) continue;
-          const caja = (el.matches('input') ? el.closest('label, .campo') ?? el : el).getBoundingClientRect();
-          if (caja.width && (caja.height < 43.5 || caja.width < 43.5)) lista.push(`${el.textContent || el.ariaLabel}: ${Math.round(caja.width)}×${Math.round(caja.height)}`);
-        }
-        return lista;
-      });
-      expect(await revisar(), `${titulo} a ${tamano.width} px`).toEqual([]);
-      for (const nombre of abrir) {
-        await page.getByRole('button', { name: nombre, exact: true }).click();
-        expect(await revisar(), `${titulo} › ${nombre} a ${tamano.width} px`).toEqual([]);
+  await page.goto('/misgastos/#/pendientes');
+  await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
+  await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+  await page.setViewportSize(tamano);
+  for (const [ruta, titulo, abrir = []] of RUTAS) {
+    await page.goto(`/misgastos/#/${ruta}`);
+    await expect(page.locator('h1')).toHaveText(titulo);
+    const revisar = () => page.evaluate(async () => {
+      // Dos cuadros: la pantalla ya se pintó con lo que se acaba de abrir.
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const lista: string[] = [];
+      for (const el of [document.documentElement, ...document.querySelectorAll('dialog, .formulario-cuerpo')]) {
+        if (el.scrollWidth > el.clientWidth) lista.push(`desborde horizontal: ${el.scrollWidth} de ${el.clientWidth}`);
       }
-      if (await page.getByRole('dialog').isVisible()) await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+      for (const el of document.querySelectorAll<HTMLElement>('button, a, select, summary, input:not([hidden])')) {
+        // Los enlaces dentro de un párrafo siguen el alto del texto.
+        if (el.closest('p.ayuda, p.estado, .pasos') || el.hidden) continue;
+        const caja = (el.matches('input') ? el.closest('label, .campo') ?? el : el).getBoundingClientRect();
+        if (caja.width && (caja.height < 43.5 || caja.width < 43.5)) lista.push(`${el.textContent || el.ariaLabel}: ${Math.round(caja.width)}×${Math.round(caja.height)}`);
+      }
+      return lista;
+    });
+    expect(await revisar(), `${titulo} a ${tamano.width} px`).toEqual([]);
+    for (const nombre of abrir) {
+      await page.getByRole('button', { name: nombre, exact: true }).click();
+      expect(await revisar(), `${titulo} › ${nombre} a ${tamano.width} px`).toEqual([]);
     }
+    if (await page.getByRole('dialog').isVisible()) await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
   }
   expect(ajenas).toEqual([]);
 });

@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
@@ -88,6 +89,30 @@ try {
     await foto('cuenta');
     await tocar('Crear cuenta');
     await ve('−$200.000');
+  });
+  await paso('importa el archivo de Atajos y clasifica un SMS', async () => {
+    const fecha = new Date().toISOString();
+    const archivo = resolve('capturas/movimientos-ficticios.txt');
+    await writeFile(archivo, [
+      { v: '1', tipo: 'sms', id: 'wk-1', fecha, texto: 'Banco Ficticio: Recibiste $200.000 de "Ñoño Prueba" en tu cuenta 12345678901' },
+      { v: '1', tipo: 'sms', id: 'wk-2', fecha, texto: 'Banco Ficticio: 123456 es tu código de verificación' },
+    ].map((l) => JSON.stringify(l)).join('\n'));
+    await js("location.hash = '#/pendientes'");
+    const id = await elemento('//input[@aria-label="Archivo de movimientos"]');
+    await wd('POST', `/element/${id}/value`, { text: archivo });
+    await ve('Código o clave');
+    await foto('importar');
+    await tocar('Importar 1 movimiento');
+    await ve('Recibiste $200.000 de Ñoño Prueba. ¿A qué ingreso corresponde?');
+    await js("location.hash = '#/pendiente/wk-1'");
+    await ve('Ver mensaje');
+    assert(!(await js('return document.body.innerHTML')).includes('12345678901'), 'el número de cuenta debe quedar oculto');
+    await tocar('Ventas');
+    const cuenta = await elemento('//select[@id=//label[normalize-space(.)="Cuenta"]/@for]/option[starts-with(., "Efectivo")]');
+    await wd('POST', `/element/${cuenta}/click`, {});
+    await foto('clasificar');
+    await tocar('Guardar ingreso');
+    await ve('No queda nada por clasificar.');
   });
   await paso('prepara una copia cifrada', async () => {
     await js("location.hash = '#/copias'");

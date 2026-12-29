@@ -45,3 +45,22 @@ export function datosFicticios(): Datos {
 }
 
 export const copiaFicticia = (): string => JSON.stringify(crearRespaldo(datosFicticios()));
+
+const RARO = 'BancoInventado informa: mov. débito VR 32.500 saldo 910.000 comercio PANADERIA DE MENTIRA ref 88';
+
+/** Archivo como el que guarda Atajos: pagos, SMS, una línea cortada y mensajes que no son movimientos. */
+export function archivoFicticio(ahora = Date.now()): string {
+  const hace = (minutos: number) => `${new Date(ahora - minutos * 60_000 - 5 * 3_600_000).toISOString().slice(0, 19)}-05:00`;
+  const sms = (id: string, minutos: number, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: hace(minutos), texto });
+  return [
+    JSON.stringify({ v: '1', tipo: 'applepay', id: 'prueba-1', fecha: hace(400), monto: '$ 45.900,00', comercio: 'Supermercado Ficticio', tarjeta: 'Visa de Mentira' }),
+    sms('prueba-2', 398, 'Banco Ficticio: Compraste $45.900 en SUPERMERCADO FICT con tu T.Cred *0000. No compartas tus claves.'),
+    sms('prueba-3', 350, 'Banco Ficticio: Transferiste $50,000.00 desde tu cuenta *1111 a "Ñoño Prueba"\nDudas en https://ejemplo.invalid/x'),
+    sms('prueba-4', 300, 'Nequi: Recibiste $200.000 de PERSONA PRUEBA'),
+    sms('prueba-5', 250, 'Banco Ficticio: Retiraste $100.000 en CAJERO DE MENTIRA'),
+    sms('prueba-6', 200, RARO),
+    sms('prueba-7', 150, 'Banco Ficticio: 123456 es tu código de verificación'),
+    sms('prueba-8', 100, 'Banco Ficticio: tu compra por $80.000 en TIENDA FICT fue rechazada'),
+    '{"v":"1","tipo":"sms","id":"prueba-9","fecha":"20',
+  ].join('\n') + '\n';
+}

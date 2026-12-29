@@ -1,4 +1,4 @@
-import type { ClasePrestamo, Medio, MotivoDevolucion, TipoCuenta, TipoMovimiento } from './tipos';
+import type { ClasePrestamo, Duda, Medio, MotivoDevolucion, Operacion, TipoCuenta, TipoMovimiento } from './tipos';
 
 export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
   gasto: 'Gasto',
@@ -35,4 +35,21 @@ export const NOMBRE_CLASE_PRESTAMO: Record<ClasePrestamo, string> = {
 export const NOMBRE_MOTIVO: Record<MotivoDevolucion, string> = {
   comercio: 'Devolución del comercio',
   compartido: 'Me pagaron su parte',
+};
+
+export const NOMBRE_OPERACION: Record<Operacion, string> = {
+  compra: 'Compra',
+  pago: 'Pago',
+  envio: 'Transferencia enviada',
+  recibo: 'Dinero recibido',
+  retiro: 'Retiro de efectivo',
+  pago_tarjeta: 'Pago de tarjeta de crédito',
+};
+
+export const NOMBRE_DUDA: Record<Duda, string> = {
+  linea: 'La línea del archivo está incompleta o dañada.',
+  interpretacion: 'Ninguna frase conocida coincide del todo. Compara con el mensaje.',
+  monto: 'El monto no es claro.',
+  moneda: 'Parece estar en otra moneda. Escribe el valor en pesos.',
+  fecha: 'La fecha no es clara.',
 };

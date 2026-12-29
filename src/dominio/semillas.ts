@@ -37,9 +37,11 @@ export function datosIniciales(momento: string = new Date().toISOString()): Dato
     cuentas: [efectivo],
     categorias: [...GASTOS.map(crear('gasto')), ...INGRESOS.map(crear('ingreso'))],
     movimientos: [],
+    detectados: [],
+    reglas: [],
     ajustes: {
       id: 'general', instaladoEn: momento, ultimaCopia: null,
-      categoriaComisionId: 'cat-comisiones', categoriaGmfId: 'cat-gmf',
+      categoriaComisionId: 'cat-comisiones', categoriaGmfId: 'cat-gmf', categoriasEnAtajos: null,
     },
   };
 }

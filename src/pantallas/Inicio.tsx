@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
-import { Bell, ChevronRight, Smartphone } from 'lucide-preact';
+import { Bell, ChevronRight, Inbox, Smartphone } from 'lucide-preact';
+import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, resumir } from '../dominio/calculos';
 import { hoy, mesDe, nombreMes, semanaDe } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
@@ -26,6 +27,7 @@ export function Inicio() {
     ultimos: [...datos.movimientos].sort(compararRecientes).slice(0, 6),
     devuelto: devueltoPorGasto(datos.movimientos),
   }), [datos, dia]);
+  const porClasificar = pendientes(datos);
   const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const nueva = datos.movimientos.length === 0;
 
@@ -67,6 +69,16 @@ export function Inicio() {
           <Linea nombre="Balance" valor={formatearPesos(mes.balance)} clase="fuerte" />
         </dl>
       </section>
+
+      <a class={`bandeja ${porClasificar.length ? 'llena' : ''}`} href="#/pendientes">
+        <Inbox size={22} aria-hidden="true" />
+        <span>
+          <strong>Por clasificar</strong>
+          <small>{porClasificar.length ? 'Sin contar en tus totales' : 'Importar pagos y SMS de Atajos'}</small>
+        </span>
+        {porClasificar.length > 0 && <b class="contador cifra" aria-label={`${porClasificar.length} pendientes`}>{porClasificar.length}</b>}
+        <ChevronRight size={20} aria-hidden="true" />
+      </a>
 
       <section>
         <div class="seccion"><h2>Cuentas</h2><a href="#/cuentas">Ver todas</a></div>

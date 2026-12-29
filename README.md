@@ -6,9 +6,9 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 | Fase | Contenido | Estado |
 | --- | --- | --- |
-| 0 | Prueba de Atajos: guardar Apple Pay y SMS en un archivo | Guía lista, falta probarla en el iPhone |
+| 0 | Prueba de Atajos: guardar Apple Pay y SMS en un archivo | Probada en el iPhone |
 | 1 | Registro manual, cuentas, categorías, inicio, historial y copias | Lista |
-| 2 | Importar movimientos, bandeja «Por clasificar» y lectura de SMS | Espera el resultado de la fase 0 |
+| 2 | Importar movimientos, bandeja «Por clasificar» y lectura de SMS | Lista |
 | 3 | Presupuestos, recurrentes y estadísticas | Pendiente |
 
 ## Instalar en el iPhone
@@ -53,9 +53,15 @@ Cómo cuenta cada cosa:
 
 ## Automatizaciones de Atajos
 
-La prueba inicial está en [docs/fase-0-atajos.md](docs/fase-0-atajos.md), acción por acción. La guía definitiva se escribirá en la fase 2 con lo que confirme esa prueba.
+La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, lista de categorías y cómo vaciar el archivo.
 
-Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app lo importará cuando tú lo elijas.
+Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app lo importa cuando tú lo eliges:
+
+1. Llega un SMS o pagas con Apple Pay. Atajos guarda el movimiento y pregunta «¿A qué corresponde?».
+2. En **Por clasificar**, toca **Importar movimientos** y elige `misgastos-movimientos.txt`. Verás una vista previa; los repetidos se omiten.
+3. Clasifica, corrige, divide, marca como transferencia propia o descarta lo que quede pendiente. Hasta entonces no cuenta en tus totales.
+
+**Bancos.** La app entiende frases comunes de SMS bancarios. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.
 
 ## Publicar
 
@@ -75,7 +81,7 @@ npm run e2e        # pruebas en navegador, sin conexión y de actualización
 npm run webkitgtk  # motor WebKit en Linux (requiere webkit2gtk-driver y xvfb)
 ```
 
-- `src/dominio`: montos, fechas, saldos y reglas, sin interfaz.
+- `src/dominio`: montos, fechas, saldos, lectura de SMS e importación, sin interfaz.
 - `src/datos`: IndexedDB, copias, cifrado y CSV.
 - `src/pantallas` y `src/ui`: interfaz con Preact.
 - `src/pwa`: instalación, modo sin conexión y actualizaciones.

@@ -1,0 +1,57 @@
+import { CopyCheck } from 'lucide-preact';
+import { describirDetectado, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
+import { etiquetaDia, fechaCorta } from '../dominio/fechas';
+import { NOMBRE_DUDA } from '../dominio/nombres';
+import type { Datos, Detectado } from '../dominio/tipos';
+import { aplicar } from '../datos/tienda';
+import { describir } from '../ui/fila';
+
+const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms: 'SMS', otro: 'Línea del archivo' };
+
+export function detalleDetectado(d: Detectado): string {
+  const dia = etiquetaDia(d.fecha);
+  return [ORIGEN[d.origen], d.fuente || d.banco, `${dia === 'Hoy' || dia === 'Ayer' ? dia : fechaCorta(d.fecha)} ${d.hora}`].filter(Boolean).join(' · ');
+}
+
+/** Lo que se detectó, lo que se duda y el mensaje original como texto sin enlaces. */
+export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdida: boolean }) {
+  const dudoso = d.dudas.length > 0;
+  return (
+    <section class="pregunta" aria-label="Movimiento detectado">
+      <p class="pregunta-texto"><strong>{describirDetectado(d)}</strong> {pregunta(d)}</p>
+      <small>{detalleDetectado(d)}</small>
+      {dudoso && <ul class="dudas">{d.dudas.map((x) => <li key={x}>{NOMBRE_DUDA[x]}</li>)}</ul>}
+      {respuestaPerdida && <p>En Atajos elegiste «{d.respuesta}», que no sirve para este movimiento o ya no existe.</p>}
+      {d.texto && (dudoso
+        ? <blockquote>{d.texto}</blockquote>
+        : <details><summary>Ver mensaje</summary><blockquote>{d.texto}</blockquote></details>)}
+      {d.origen === 'sms' && <small>Un SMS no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
+      {d.origen === 'applepay' && <small>Atajos también avisa de pagos rechazados. Si fue tu caso, descártalo.</small>}
+    </section>
+  );
+}
+
+export function PreguntaParecido({ d, parecido, datos, onResuelto }: {
+  d: Detectado; parecido: Parecido; datos: Datos; onResuelto: (queda: string) => void;
+}) {
+  const { otro } = parecido;
+  const texto = parecido.tipo === 'detectado'
+    ? describirDetectado(parecido.otro)
+    : `Ya registraste «${describir(parecido.otro, datos).titulo}» por el mismo monto.`;
+  const detalle = parecido.tipo === 'detectado' ? detalleDetectado(parecido.otro) : `${etiquetaDia(otro.fecha)} ${otro.hora}`;
+  const mismo = async () => {
+    const r = sonElMismo(d, parecido);
+    if (await aplicar(r.cambios, 'Quedó uno solo.')) onResuelto(r.queda);
+  };
+  return (
+    <section class="parecido" aria-label="Posible duplicado">
+      <p><CopyCheck size={20} aria-hidden="true" /> <strong>¿Es el mismo movimiento?</strong></p>
+      <p>{texto}</p>
+      <small>{detalle}</small>
+      <div class="botonera">
+        <button type="button" class="boton" onClick={mismo}>Sí, dejar uno</button>
+        <button type="button" class="boton" onClick={() => aplicar(sonDistintos(d, otro.id))}>No, son dos</button>
+      </div>
+    </section>
+  );
+}

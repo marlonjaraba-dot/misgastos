@@ -1,0 +1,199 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { archivoFicticio, copiaFicticia } from './ficticio';
+
+const elegirArchivo = (page: Page, texto: string) =>
+  page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(texto) });
+
+async function preparar(page: Page, app = 'misgastos') {
+  await page.goto(`/${app}/#/copias`);
+  await page.getByLabel('Archivo de copia').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(copiaFicticia()) });
+  await page.getByRole('button', { name: 'Reemplazar todo' }).click();
+  await page.getByText('Copia restaurada.').click();
+}
+async function importarTodo(page: Page) {
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, archivoFicticio());
+  await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+  await page.getByText('7 movimientos importados.').click();
+}
+const tarjeta = (page: Page, texto: string) => page.getByRole('article').filter({ hasText: texto });
+const tiquete = (page: Page) => page.getByRole('region', { name: /^Resumen de/ });
+
+test('importar: vista previa, contador, sin contar en totales y sin repetir', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/misgastos/#/');
+  const antes = await tiquete(page).innerText();
+  await page.getByRole('link', { name: /Por clasificar/ }).click();
+  await elegirArchivo(page, archivoFicticio());
+  const hoja = page.getByRole('dialog', { name: 'Vista previa' });
+  await expect(hoja).toContainText('Quedan por clasificar (7)');
+  await expect(hoja).toContainText('No parecen movimientos (2)');
+  await expect(hoja).toContainText('Código o clave');
+  await expect(hoja).toContainText('Transacción no realizada');
+  await hoja.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+  await expect(page.getByRole('article')).toHaveCount(7);
+  await expect(tarjeta(page, 'Transferiste $50.000 a Ñoño Prueba. ¿A qué gasto corresponde?')).toBeVisible();
+  await expect(tarjeta(page, 'Recibiste $200.000 de PERSONA PRUEBA. ¿A qué ingreso corresponde?')).toBeVisible();
+  await expect(tarjeta(page, 'Una línea del archivo no se entiende.')).toContainText('Hay datos por revisar');
+
+  await page.goto('/misgastos/#/');
+  await expect(page.getByLabel('7 pendientes')).toBeVisible();
+  expect(await tiquete(page).innerText()).toBe(antes);
+
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, archivoFicticio());
+  // La línea dañada cambia de fecha en cada archivo inventado, pero no su contenido.
+  await expect(hoja).toContainText('No hay nada nuevo en el archivo.');
+  await expect(hoja).toContainText('9 líneas ya estaban importadas y se omiten.');
+});
+
+test('clasificar, corregir, dividir, transferir, descartar y deshacer', async ({ page }) => {
+  await preparar(page);
+  await importarTodo(page);
+
+  await tarjeta(page, 'PERSONA PRUEBA').getByRole('link').click();
+  await expect(page.getByText('Un SMS no confirma que el dinero se haya movido')).toBeVisible();
+  await expect(page.getByLabel('Cuenta')).toHaveValue('billetera');
+  await page.getByRole('button', { name: 'Ventas' }).click();
+  await page.getByRole('button', { name: 'Guardar ingreso' }).click();
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.getByRole('article')).toHaveCount(7);
+
+  // Dividir: la última parte se calcula sola. El enlace del SMS no se puede abrir.
+  await tarjeta(page, 'Ñoño Prueba').getByRole('link').click();
+  await page.getByText('Ver mensaje').click();
+  await expect(page.locator('blockquote')).toContainText('Dudas en [enlace]');
+  await expect(page.locator('blockquote a')).toHaveCount(0);
+  await page.getByLabel('Cuenta').selectOption('banco');
+  await page.getByRole('button', { name: 'Dividir en varias categorías' }).click();
+  await page.getByLabel('Parte 1').selectOption('cat-mercado');
+  await page.getByLabel('Monto', { exact: true }).fill('30000');
+  await expect(page.getByLabel('Partes')).toContainText('$20.000');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByText('Elige la categoría de cada parte.')).toBeVisible();
+  await page.getByLabel('Parte 2').selectOption('cat-hogar');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByRole('article')).toHaveCount(6);
+
+  // El retiro ya viene como transferencia a Efectivo.
+  await tarjeta(page, 'Retiraste').getByRole('link').click();
+  await expect(page.getByText('Retiro de efectivo.')).toBeVisible();
+  await expect(page.getByLabel('Entra a')).toHaveValue('cta-efectivo');
+  await page.getByRole('button', { name: 'Guardar transferencia' }).click();
+  await expect(page.getByRole('article')).toHaveCount(5);
+
+  // Dinero propio que llega de otra cuenta.
+  await tarjeta(page, 'PERSONA PRUEBA').getByRole('link').click();
+  await page.getByRole('button', { name: 'Es entre mis cuentas' }).click();
+  await expect(page.getByLabel('Entra a')).toHaveValue('billetera');
+  await page.getByLabel('Sale de').selectOption('banco');
+  await page.getByRole('button', { name: 'Guardar transferencia' }).click();
+  await expect(page.getByRole('article')).toHaveCount(4);
+
+  await tarjeta(page, 'Una línea del archivo').getByRole('link').click();
+  await page.getByRole('button', { name: 'Descartar' }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+
+  await page.goto('/misgastos/#/movimientos');
+  await page.getByLabel('Buscar movimientos').fill('Ñoño');
+  await expect(page.getByText('2 movimientos · Gastos $50.000 · Ingresos $0')).toBeVisible();
+});
+
+test('pregunta por el posible duplicado y luego guarda con un toque', async ({ page }) => {
+  await preparar(page);
+  await importarTodo(page);
+  await expect(page.getByText('Puede estar repetido')).toHaveCount(2);
+  await page.getByRole('article').filter({ hasText: /SUPERMERCADO FICT\b/ }).getByRole('link').click();
+  await expect(page.getByLabel('Posible duplicado')).toContainText('Pagaste $45.900 en Supermercado Ficticio.');
+  await page.getByRole('button', { name: 'Sí, dejar uno' }).click();
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await expect(page.getByText('Puede estar repetido')).toHaveCount(0);
+
+  // Primera vez con esa tarjeta: sugiere la categoría, pero pide la cuenta.
+  await page.getByRole('article').filter({ hasText: /Supermercado Ficticio/ }).getByRole('link').click();
+  await page.getByRole('button', { name: /¿Mercado\?/ }).click();
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByText('Elige una cuenta.')).toBeVisible();
+  await page.getByLabel('Cuenta').selectOption('credito');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByRole('article')).toHaveCount(5);
+
+  const linea = (id: string, extra: object) => JSON.stringify({ v: '1', tipo: 'applepay', id, fecha: new Date().toISOString(), monto: '$ 12.000,00', comercio: 'Supermercado Ficticio', tarjeta: 'Visa de Mentira', ...extra });
+  await elegirArchivo(page, [linea('otro-1', {}), linea('otro-2', { monto: '$ 9.000,00', comercio: 'Lugar Nuevo' }), '{"v":"1","tipo":"respuesta","id":"otro-2","categoria":"Salidas"}'].join('\n'));
+  await expect(page.getByRole('dialog')).toContainText('Se guardan con la categoría de Atajos (1)');
+  await page.getByRole('button', { name: 'Importar 2 movimientos' }).click();
+  await tarjeta(page, '$12.000').getByRole('button', { name: 'Mercado' }).click();
+  await expect(page.getByText('Guardado en Mercado.')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(5);
+  await page.goto('/misgastos/#/movimientos');
+  await expect(page.getByRole('link', { name: /Lugar Nuevo.*Salidas.*Tarjeta Ejemplo.*9\.000/ })).toBeVisible();
+});
+
+test('probar un SMS, enseñar una frase y releer los pendientes', async ({ page }) => {
+  await preparar(page);
+  await importarTodo(page);
+  await expect(tarjeta(page, 'No entendí este mensaje.')).toHaveCount(1);
+  await page.goto('/misgastos/#/probar-sms');
+  await page.getByRole('button', { name: 'Ejemplo inventado' }).click();
+  await expect(page.getByLabel('Resultado')).toContainText('Compra');
+  await expect(page.getByLabel('Resultado')).toContainText('$45.900');
+
+  await page.getByLabel('Mensaje').fill('BancoInventado informa: mov. débito VR 77.000 saldo 5.000.000 comercio TIENDA FALSA ref 90');
+  await expect(page.getByLabel('Resultado')).toContainText('No se entiende');
+  await page.getByRole('button', { name: 'Ajustar la frase' }).click();
+  const frase = page.getByLabel('Frase', { exact: true });
+  await frase.fill('débito VR 77.000 saldo 5.000.000 comercio TIENDA FALSA ref');
+  const poner = async (texto: string, boton: string) => {
+    await frase.evaluate((el: HTMLTextAreaElement, t) => { const i = el.value.indexOf(t); el.focus(); el.setSelectionRange(i, i + t.length); }, texto);
+    await page.getByRole('button', { name: boton, exact: true }).click();
+  };
+  await poner('5.000.000', 'Lo que cambia');
+  await expect(page.getByText('La frase necesita un solo {monto}.')).toBeVisible();
+  await poner('77.000', 'Monto');
+  await poner('TIENDA FALSA', 'Persona o comercio');
+  await expect(frase).toHaveValue('débito VR {monto} saldo {...} comercio {persona} ref');
+  await expect(page.getByText('Coincide: Compra · $77.000 · TIENDA FALSA')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Banco Inventado');
+  await page.getByLabel('Palabra clave').fill('no aparece');
+  await page.getByRole('button', { name: 'Guardar frase' }).click();
+  await expect(page.getByText('El mensaje no tiene esa palabra.')).toBeVisible();
+  await page.getByLabel('Palabra clave').fill('BancoInventado');
+  await page.getByRole('button', { name: 'Guardar frase' }).click();
+  await expect(page.getByText('Frase guardada.')).toBeVisible();
+
+  await page.goto('/misgastos/#/pendientes');
+  await expect(tarjeta(page, 'Pagaste $32.500 en PANADERIA DE MENTIRA.')).not.toContainText('Hay datos por revisar');
+  await page.goto('/misgastos/#/atajos');
+  await page.getByRole('button', { name: /Banco Inventado/ }).click();
+  await page.getByLabel('Cuenta').selectOption('banco');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Banco Inventado/ })).toContainText('Banco Ficticio · 1 frase propia');
+});
+
+test('la lista de categorías para Atajos se entrega y avisa si cambia', async ({ page }) => {
+  await page.goto('/misgastos/#/atajos');
+  await expect(page.getByText('Todavía no has guardado el archivo')).toBeVisible();
+  await page.getByRole('button', { name: 'Preparar archivo de categorías' }).click();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar archivo' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toBe('misgastos-categorias.json');
+  const lista = JSON.parse(await readFile(await archivo.path(), 'utf8'));
+  expect(lista.gasto.slice(0, 2)).toEqual(['Después', 'Mercado']);
+  await expect(page.getByText('La lista está al día')).toBeVisible();
+  await page.goto('/misgastos/#/categorias');
+  await page.getByRole('button', { name: 'Bajar Mercado' }).click();
+  await page.getByRole('link', { name: 'Actualizarla' }).click();
+  await expect(page.getByText('Cambiaste tus categorías')).toBeVisible();
+});
+
+test('pegar movimientos copiados', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Solo Chromium permite dar permiso al portapapeles en la prueba');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/misgastos/#/pendientes');
+  await page.evaluate((t) => navigator.clipboard.writeText(t), archivoFicticio());
+  await page.getByRole('button', { name: 'Pegar' }).click();
+  await expect(page.getByRole('button', { name: 'Importar 7 movimientos' })).toBeVisible();
+});

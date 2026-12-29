@@ -11,11 +11,15 @@ const posiciones = new Map<number, number>();
 let contador = Number(history.state?.n ?? 0);
 let entradaActual = 0;
 
+const decodificar = (parte: string): string => {
+  try { return decodeURIComponent(parte); } catch { return parte; }
+};
+
 function leer(): Ruta {
   if (typeof history.state?.n !== 'number') history.replaceState({ n: ++contador }, '');
   entradaActual = history.state.n;
   const [ruta = '', consulta = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  return { partes: ruta.split('/').filter(Boolean), consulta: new URLSearchParams(consulta), clave: entradaActual };
+  return { partes: ruta.split('/').filter(Boolean).map(decodificar), consulta: new URLSearchParams(consulta), clave: entradaActual };
 }
 
 export const ir = (ruta: string): void => { location.hash = `#/${ruta}`; };

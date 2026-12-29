@@ -5,7 +5,9 @@ import { useRuta, type Ruta } from './ui/ruta';
 import { activarActualizacion, registrarServicio } from './pwa/actualizacion';
 import { Inicio } from './pantallas/Inicio';
 import { Movimientos } from './pantallas/Movimientos';
-import { Formulario } from './pantallas/Formulario';
+import { Clasificar, Formulario } from './pantallas/Formulario';
+import { Pendientes } from './pantallas/Pendientes';
+import { Atajos, ProbarSms } from './pantallas/Atajos';
 import { Cuentas, DetalleCuenta } from './pantallas/Cuentas';
 import { Categorias } from './pantallas/Categorias';
 import { Copias } from './pantallas/Copias';
@@ -18,6 +20,10 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
     case 'cuenta': return <DetalleCuenta key={id} id={id ?? ''} />;
     case 'categorias': return <Categorias />;
     case 'copias': return <Copias />;
+    case 'pendientes': return <Pendientes />;
+    case 'pendiente': return <Clasificar key={id} id={id ?? ''} />;
+    case 'atajos': return <Atajos />;
+    case 'probar-sms': return <ProbarSms />;
     case 'mas': return <Mas />;
     case 'instalar': return <Instalar />;
     case 'nuevo': return <Formulario key="nuevo" consulta={consulta} />;
@@ -27,10 +33,10 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
 }
 
 const PESTANAS = [
-  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar'] },
+  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar', 'pendientes'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: Wallet, secciones: ['cuentas', 'cuenta'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'categorias', 'copias'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'categorias', 'copias', 'atajos', 'probar-sms'] },
 ];
 
 export function App() {
@@ -46,7 +52,7 @@ export function App() {
   }, []);
 
   const seccion = ruta.partes[0];
-  const enFormulario = seccion === 'nuevo' || seccion === 'movimiento';
+  const enFormulario = seccion === 'nuevo' || seccion === 'movimiento' || seccion === 'pendiente';
   // El aviso anterior taparía el teclado al registrar varios movimientos seguidos.
   useEffect(() => { if (enFormulario) cerrarAviso(); }, [enFormulario]);
   const enlace = ({ ruta: r, texto, icono: Dibujo, secciones }: (typeof PESTANAS)[number]) => (

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownUp, Plus, Trash2, X } from 'lucide-preact';
+import { ArrowDownUp, Plus, Split, Trash2, X } from 'lucide-preact';
+import {
+  borradorDetectado, clasificar, categoriaRespondida, descartar, guardarDividido, parecidos, type Parte,
+} from '../dominio/bandeja';
 import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerirCategoria,
 } from '../dominio/calculos';
@@ -9,7 +12,7 @@ import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/n
 import {
   admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
 } from '../dominio/operaciones';
-import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
+import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Detectado, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
 import { aplicar, useDatos } from '../datos/tienda';
 import { Campo, CampoMonto, CampoSaldo, CampoTexto, Confirmar, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
 import { describir, describirTransferencia, FilaMovimiento } from '../ui/fila';
@@ -17,6 +20,7 @@ import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
 import { Teclado } from '../ui/teclado';
 import { FormCategoria } from './Categorias';
+import { Pregunta, PreguntaParecido } from './Pregunta';
 
 const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
   efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
@@ -71,10 +75,31 @@ export function Formulario({ id, consulta }: { id?: string; consulta: URLSearchP
   return <Editor key={id ?? 'nuevo'} original={original} datos={datos} consulta={consulta} />;
 }
 
-function Editor({ original, datos, consulta }: { original: Movimiento | null; datos: Datos; consulta: URLSearchParams }) {
-  const [b, setB] = useState<Borrador>(() => (original ? borradorDe(original, datos.movimientos) : borradorNuevo(datos, consulta)));
+/** El mismo formulario, con los datos leídos del pago o del SMS para confirmarlos o corregirlos. */
+export function Clasificar({ id }: { id: string }) {
+  const datos = useDatos();
+  const detectado = datos.detectados.find((d) => d.id === id && d.estado === 'pendiente');
+  if (!detectado) {
+    return (
+      <main class="pantalla">
+        <Vacio><p>Este movimiento ya no está pendiente.</p><a class="boton" href="#/pendientes">Ver por clasificar</a></Vacio>
+      </main>
+    );
+  }
+  return <Editor key={id} original={null} datos={datos} detectado={detectado} />;
+}
+
+function Editor({ original, datos, consulta, detectado }: {
+  original: Movimiento | null; datos: Datos; consulta?: URLSearchParams; detectado?: Detectado;
+}) {
+  const [b, setB] = useState<Borrador>(() => (
+    original ? borradorDe(original, datos.movimientos)
+      : detectado ? borradorDetectado(detectado, datos)
+        : borradorNuevo(datos, consulta ?? new URLSearchParams())));
+  /** El monto de la última parte es siempre lo que falta para completar el total. */
+  const [partes, setPartes] = useState<Parte[] | null>(null);
   const [errores, setErrores] = useState<Errores>({});
-  const [teclado, setTeclado] = useState(!original);
+  const [teclado, setTeclado] = useState(!original && !detectado);
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf));
   const guardando = useRef(false);
@@ -125,11 +150,19 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
 
   const elegirTipo = (tipo: TipoMovimiento) => {
     const categoria = datos.categorias.find((c) => c.id === b.categoriaId);
-    cambiar({ tipo, categoriaId: categoria?.tipo === tipo ? b.categoriaId : null });
+    // Si el dinero entró, en una transferencia la cuenta conocida es la de destino.
+    const voltear = detectado?.operacion === 'recibo' && (tipo === 'transferencia') !== (b.tipo === 'transferencia');
+    cambiar({
+      tipo, categoriaId: categoria?.tipo === tipo ? b.categoriaId : null,
+      ...(voltear && (tipo === 'transferencia'
+        ? { cuentaId: '', cuentaDestinoId: b.cuentaId || null }
+        : { cuentaId: b.cuentaDestinoId ?? '', cuentaDestinoId: null })),
+    });
+    if (tipo !== b.tipo) setPartes(null);
   };
   const elegirCuenta = (cuentaId: string) => {
     const nueva = datos.cuentas.find((c) => c.id === cuentaId);
-    cambiar({ cuentaId, medio: medioPara(nueva, datos.movimientos), cuotas: nueva?.tipo === 'tarjeta' ? b.cuotas : null });
+    cambiar({ cuentaId, medio: detectado ? b.medio : medioPara(nueva, datos.movimientos), cuotas: nueva?.tipo === 'tarjeta' ? b.cuotas : null });
   };
   const elegirMedio = (medio: Medio) => {
     // Pagar en efectivo solo tiene sentido desde una cuenta de efectivo.
@@ -138,9 +171,18 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
     cambiar({ medio, ...(cambia ? { cuentaId: efectivo.id, cuotas: null } : {}) });
   };
 
+  const completas = conCategoria && partes
+    ? partes.map((p, i) => (i < partes.length - 1 ? p : { ...p, monto: b.monto - partes.slice(0, -1).reduce((t, x) => t + x.monto, 0) }))
+    : null;
+  const cambiarParte = (i: number, parcial: Partial<Parte>) => {
+    setPartes(partes!.map((p, j) => (j === i ? { ...p, ...parcial } : p)));
+    setErrores({});
+  };
+
   const guardar = async () => {
     if (guardando.current) return;
-    const resultado = guardarMovimiento(b, datos, original);
+    const guardado = completas ? guardarDividido(b, completas, datos) : guardarMovimiento(b, datos, original);
+    const resultado = detectado ? clasificar(detectado, guardado) : guardado;
     if (!resultado.ok) {
       setErrores(resultado.errores);
       setTeclado(!!resultado.errores.monto && b.tipo !== 'ajuste');
@@ -151,7 +193,10 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
     guardando.current = true;
     const ok = await aplicar(resultado.cambios, original ? 'Cambios guardados.' : GUARDADO[b.tipo]);
     guardando.current = false;
-    if (ok && abierto.current) volver();
+    if (ok && abierto.current) volver(detectado && 'pendientes');
+  };
+  const noEsMio = async () => {
+    if (detectado && await aplicar(descartar(detectado), 'Movimiento descartado.')) volver('pendientes');
   };
   const eliminar = async () => {
     setHoja(null);
@@ -163,11 +208,23 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
     <main class="formulario">
       <header class="encabezado">
         <button type="button" class="icono" aria-label="Cerrar sin guardar" onClick={() => volver()}><X size={24} /></button>
-        <h1>{original ? 'Editar movimiento' : 'Nuevo movimiento'}</h1>
+        <h1>{original ? 'Editar movimiento' : detectado ? 'Clasificar' : 'Nuevo movimiento'}</h1>
         {original && <button type="button" class="icono peligro" aria-label="Eliminar movimiento" onClick={() => setHoja('eliminar')}><Trash2 size={22} /></button>}
       </header>
 
       <div class="formulario-cuerpo" ref={cuerpo}>
+        {detectado && (
+          <>
+            <Pregunta d={detectado} respuestaPerdida={!!detectado.respuesta && !categoriaRespondida(detectado, datos)} />
+            {parecidos(detectado, datos).slice(0, 1).map((p) => (
+              <PreguntaParecido key={p.otro.id} d={detectado} parecido={p} datos={datos} onResuelto={(queda) => { if (queda !== detectado.id) volver('pendientes'); }} />
+            ))}
+            <div class="fichas" role="group" aria-label="Otras opciones">
+              {b.tipo !== 'transferencia' && <button type="button" onClick={() => elegirTipo('transferencia')}>Es entre mis cuentas</button>}
+              <button type="button" class="peligro" onClick={noEsMio}>Descartar</button>
+            </div>
+          </>
+        )}
         {b.tipo !== 'ajuste' && (
           <Segmentado
             etiqueta="Tipo de movimiento" valor={segmento}
@@ -205,7 +262,7 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
         {b.tipo === 'transferencia' && (
           <>
             <div class="grupo">
-              <Selector etiqueta="Sale de" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
+              <Selector etiqueta="Sale de" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
               <Selector etiqueta="Entra a" valor={b.cuentaDestinoId} opciones={opcionesCuenta} onCambio={(cuentaDestinoId) => cambiar({ cuentaDestinoId })} error={errores.destino} />
             </div>
             {cuentas.length < 2 ? (
@@ -232,7 +289,7 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
                 {gastoOriginal ? `${describir(gastoOriginal, datos).titulo} · ${formatearPesos(gastoOriginal.monto)}` : 'Elegir gasto'}
               </button>
             </Campo>
-            <Selector etiqueta="Entra a" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
+            <Selector etiqueta="Entra a" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
           </div>
         )}
         {b.tipo === 'devolucion' && <p class="ayuda">Reduce el gasto original en su mes. No cuenta como ingreso.</p>}
@@ -253,23 +310,46 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
           </div>
         )}
 
-        {sugerida && sugerida.id !== b.categoriaId && (
+        {sugerida && !partes && sugerida.id !== b.categoriaId && (
           <button type="button" class="sugerencia" onClick={() => cambiar({ categoriaId: sugerida.id })}>
             <Ficha icono={sugerida.icono} color={sugerida.color} tam={36} />
             <span><strong>¿{sugerida.nombre}?</strong><small>La usaste la última vez con {b.contraparte.trim()}</small></span>
             <b>Usar</b>
           </button>
         )}
-        {conCategoria && (
+        {conCategoria && !completas && (
           <Categorias
             key={b.tipo} categorias={categorias} elegida={b.categoriaId} error={errores.categoria}
             onElegir={(categoriaId) => cambiar({ categoriaId })} onNueva={() => setHoja('categoria')}
           />
         )}
+        {conCategoria && !original && !completas && b.monto > 0 && !teclado && (
+          <button type="button" class="enlace" onClick={() => setPartes([{ categoriaId: b.categoriaId, monto: 0 }, { categoriaId: null, monto: 0 }])}>
+            <Split size={18} aria-hidden="true" /> Dividir en varias categorías
+          </button>
+        )}
+        {completas && (
+          <section class="partes" aria-label="Partes">
+            {completas.map((p, i) => (
+              <div class="grupo" key={i}>
+                <Selector etiqueta={`Parte ${i + 1}`} valor={p.categoriaId} onCambio={(categoriaId) => cambiarParte(i, { categoriaId })}
+                  opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))} />
+                {i < completas.length - 1
+                  ? <CampoMonto etiqueta="Monto" valor={p.monto} onCambio={(monto) => cambiarParte(i, { monto })} />
+                  : <Campo etiqueta="El resto"><span class={`resto cifra ${p.monto > 0 ? '' : 'error'}`}>{formatearPesos(p.monto)}</span></Campo>}
+              </div>
+            ))}
+            {errores.partes && <p class="error" role="alert">{errores.partes}</p>}
+            <div class="botonera">
+              <button type="button" class="boton" onClick={() => setPartes([...partes!.slice(0, -1), { categoriaId: null, monto: 0 }, partes![partes!.length - 1]!])}><Plus size={18} /> Otra parte</button>
+              <button type="button" class="boton" onClick={() => { setPartes(null); setErrores({}); }}>No dividir</button>
+            </div>
+          </section>
+        )}
 
         {(conCategoria || b.tipo === 'prestamo') && (
           <div class="grupo">
-            <Selector etiqueta="Cuenta" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={elegirCuenta} error={errores.cuenta} />
+            <Selector etiqueta="Cuenta" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={elegirCuenta} error={errores.cuenta} />
             {conCategoria && (
               <Selector etiqueta="Medio" valor={b.medio} onCambio={elegirMedio} opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
             )}
@@ -334,7 +414,7 @@ function Editor({ original, datos, consulta }: { original: Movimiento | null; da
         <FormCategoria tipo={b.tipo as Categoria['tipo']} onCerrar={() => setHoja(null)} onGuardada={(c) => { cambiar({ categoriaId: c.id }); setHoja(null); }} />
       )}
       {hoja === 'gasto' && (
-        <ElegirGasto datos={datos} onCerrar={() => setHoja(null)} onElegir={(m) => { cambiar({ vinculoId: m.id, cuentaId: m.cuentaId }); setHoja(null); }} />
+        <ElegirGasto datos={datos} onCerrar={() => setHoja(null)} onElegir={(m) => { cambiar({ vinculoId: m.id, cuentaId: (detectado && b.cuentaId) || m.cuentaId }); setHoja(null); }} />
       )}
       {hoja === 'eliminar' && original && (
         <Confirmar titulo="¿Eliminar este movimiento?" accion="Eliminar" peligro onSi={eliminar} onNo={() => setHoja(null)}>

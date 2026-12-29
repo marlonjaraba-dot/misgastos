@@ -78,26 +78,92 @@ export interface Movimiento {
   actualizado: string;
 }
 
+/** Lo que un pago de Apple Pay o un SMS dice que pasó. */
+export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'retiro', 'pago_tarjeta'] as const;
+export type Operacion = (typeof OPERACIONES)[number];
+
+export const ORIGENES = ['applepay', 'sms', 'otro'] as const;
+export type Origen = (typeof ORIGENES)[number];
+
+export const ESTADOS_DETECTADO = ['pendiente', 'clasificado', 'descartado', 'ignorado'] as const;
+export type EstadoDetectado = (typeof ESTADOS_DETECTADO)[number];
+
+/** Por qué conviene revisar un movimiento detectado antes de guardarlo. */
+export const DUDAS = ['linea', 'interpretacion', 'monto', 'moneda', 'fecha'] as const;
+export type Duda = (typeof DUDAS)[number];
+
+/**
+ * Movimiento leído del archivo de Atajos. Al resolverlo se conserva sin el texto:
+ * su ID es lo que evita importarlo dos veces.
+ */
+export interface Detectado {
+  /** El que puso Atajos, o uno calculado con el contenido si la línea no lo traía. */
+  id: Id;
+  origen: Origen;
+  estado: EstadoDetectado;
+  operacion: Operacion | null;
+  monto: Pesos | null;
+  fecha: string;
+  hora: string;
+  /** Comercio o persona. */
+  contraparte: string;
+  banco: string;
+  /** Tarjeta de Cartera, o banco y últimos dígitos: sirve para recordar la cuenta. */
+  fuente: string;
+  /** SMS sin números de cuenta ni enlaces, o la línea original si no se entendió. */
+  texto: string;
+  dudas: Duda[];
+  /** Categoría elegida en Atajos. */
+  respuesta: string | null;
+  /** Movimientos parecidos que ya confirmaste como distintos. */
+  distintoDe: Id[];
+  duplicadoDe: Id | null;
+  movimientoIds: Id[];
+  recibido: string;
+}
+
+/** Frase con huecos: "Compraste {monto} en {comercio}". */
+export interface Frase {
+  operacion: Operacion;
+  plantilla: string;
+}
+
+export interface ReglaBanco {
+  id: Id;
+  nombre: string;
+  /** Palabras que aparecen en los SMS de ese banco. */
+  palabras: string[];
+  cuentaId: Id | null;
+  frases: Frase[];
+  creado: string;
+}
+
 export interface Ajustes {
   id: 'general';
   instaladoEn: string;
   ultimaCopia: string | null;
   categoriaComisionId: Id;
   categoriaGmfId: Id;
+  /** Última lista de categorías entregada a Atajos, para avisar cuando cambie. */
+  categoriasEnAtajos: string | null;
 }
 
 export interface Datos {
   cuentas: Cuenta[];
   categorias: Categoria[];
   movimientos: Movimiento[];
+  detectados: Detectado[];
+  reglas: ReglaBanco[];
   ajustes: Ajustes;
 }
 
-export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'ajustes';
+export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'detectados' | 'reglas' | 'ajustes';
 
 /** Cambio reversible: `antes` es null al crear y `despues` es null al eliminar. */
 export type Cambio =
   | { almacen: 'cuentas'; antes: Cuenta | null; despues: Cuenta | null }
   | { almacen: 'categorias'; antes: Categoria | null; despues: Categoria | null }
   | { almacen: 'movimientos'; antes: Movimiento | null; despues: Movimiento | null }
+  | { almacen: 'detectados'; antes: Detectado | null; despues: Detectado | null }
+  | { almacen: 'reglas'; antes: ReglaBanco | null; despues: ReglaBanco | null }
   | { almacen: 'ajustes'; antes: Ajustes | null; despues: Ajustes | null };

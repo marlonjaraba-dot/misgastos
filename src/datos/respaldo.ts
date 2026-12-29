@@ -1,6 +1,6 @@
 import {
-  CLASES_PRESTAMO, COLORES, MEDIOS, MOTIVOS_DEVOLUCION, TIPOS_CUENTA, TIPOS_MOVIMIENTO,
-  type Ajustes, type Categoria, type Cuenta, type Datos, type Movimiento,
+  CLASES_PRESTAMO, COLORES, DUDAS, ESTADOS_DETECTADO, MEDIOS, MOTIVOS_DEVOLUCION, OPERACIONES, ORIGENES, TIPOS_CUENTA,
+  TIPOS_MOVIMIENTO, type Ajustes, type Datos, type Movimiento,
 } from '../dominio/tipos';
 import { devueltoPorGasto } from '../dominio/calculos';
 import { esFechaValida, esHoraValida } from '../dominio/fechas';
@@ -20,6 +20,9 @@ export class RespaldoInvalido extends Error {}
 export function crearRespaldo(datos: Datos, exportado: string = new Date().toISOString()): Respaldo {
   return { app: 'MisGastos', esquema: VERSION_ESQUEMA, exportado, datos };
 }
+
+/** Versión en la que apareció cada almacén que no estaba en la primera. */
+const DESDE: Partial<Record<string, number>> = { detectados: 2, reglas: 2 };
 
 type Objeto = Record<string, unknown>;
 const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -55,6 +58,7 @@ export function leerRespaldo(texto: string, migraciones: Migracion[] = MIGRACION
   const origen = json.datos;
   let crudos: Crudos = {};
   for (const nombre of ALMACENES) {
+    if ((version as number) < (DESDE[nombre] ?? 1)) continue;
     const valor = nombre === 'ajustes' ? [origen.ajustes] : origen[nombre];
     if (!Array.isArray(valor) || !valor.every(esObjeto)) {
       throw new RespaldoInvalido(`La copia está incompleta: faltan ${nombre}.`);
@@ -126,9 +130,23 @@ function validar(crudos: Crudos): Datos {
         texto(m.creado) && texto(m.actualizado),
       `movimiento ${i + 1}`);
   });
+  unicos('detectados');
+  unicos('reglas');
+  const lista = (x: unknown, f: (y: unknown) => boolean) => Array.isArray(x) && x.every(f);
+  crudos.detectados!.forEach((d, i) => revisar(
+    en(ORIGENES, d.origen) && en(ESTADOS_DETECTADO, d.estado) && nuloO(d.operacion, (x) => en(OPERACIONES, x)) &&
+      nuloO(d.monto, (x) => esMontoValido(x) && x > 0) && esFechaValida(d.fecha) && esHoraValida(d.hora) &&
+      [d.contraparte, d.banco, d.fuente, d.texto, d.recibido].every(texto) && lista(d.dudas, (x) => en(DUDAS, x)) &&
+      nuloO(d.respuesta, texto) && nuloO(d.duplicadoDe, texto) && lista(d.distintoDe, texto) && lista(d.movimientoIds, texto),
+    `detectado ${i + 1}`));
+  crudos.reglas!.forEach((r, i) => revisar(
+    texto(r.nombre) && lista(r.palabras, texto) && nuloO(r.cuentaId, texto) && texto(r.creado) &&
+      lista(r.frases, (f) => esObjeto(f) && en(OPERACIONES, f.operacion) && texto(f.plantilla)),
+    `regla ${i + 1}`));
   const ajustes = crudos.ajustes![0]!;
   revisar(
     ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&
+      nuloO(ajustes.categoriasEnAtajos, texto) &&
       tipoCategoria.get(ajustes.categoriaComisionId) === 'gasto' && tipoCategoria.get(ajustes.categoriaGmfId) === 'gasto',
     'ajustes');
 
@@ -141,12 +159,8 @@ function validar(crudos: Crudos): Datos {
     const resto = problemas.length > 3 ? ` y ${problemas.length - 3} más` : '';
     throw new RespaldoInvalido(`La copia tiene datos dañados (${problemas.slice(0, 3).join(', ')}${resto}). No se cambió nada.`);
   }
-  return {
-    cuentas: crudos.cuentas as unknown as Cuenta[],
-    categorias: crudos.categorias as unknown as Categoria[],
-    movimientos: crudos.movimientos as unknown as Movimiento[],
-    ajustes: ajustes as unknown as Ajustes,
-  };
+  const { ajustes: _, ...listas } = crudos;
+  return { ...listas, ajustes: ajustes as unknown as Ajustes } as unknown as Datos;
 }
 
 /** Días desde la última copia, o desde que se instaló la app si no hay ninguna. */
