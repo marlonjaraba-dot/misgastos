@@ -285,6 +285,8 @@ for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }])
   await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
   await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
   await page.setViewportSize(tamano);
+  // En la pantalla angosta, además, una letra más ancha que la del iPhone.
+  if (tamano.width === 320) await page.addStyleTag({ content: ':root { --texto: "DejaVu Sans", Verdana, sans-serif } body { letter-spacing: .02em }' });
   for (const [ruta, titulo, abrir = []] of RUTAS) {
     await page.goto(`/misgastos/#/${ruta}`);
     await expect(page.locator('h1')).toHaveText(titulo);
