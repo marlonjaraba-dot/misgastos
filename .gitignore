@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-*/
+test-results/
+playwright-report/
+capturas/
+*.log
+.DS_Store
+# Nunca subir copias ni archivos de movimientos reales
+misgastos-*.json
+misgastos-*.csv
+misgastos-*.txt
+*.jsonl

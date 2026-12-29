@@ -1,0 +1,160 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { abrirBD, escribirCambios, leerTodo, MIGRACIONES, reemplazarTodo, type Migracion } from '../src/datos/bd';
+import { cifrar, ClaveIncorrecta, descifrar } from '../src/datos/cifrado';
+import { crearCsv } from '../src/datos/csv';
+import { crearRespaldo, debeAvisarCopia, leerRespaldo } from '../src/datos/respaldo';
+import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
+import type { Datos } from '../src/dominio/tipos';
+import { borrador, datosPrueba, registrar } from './ayudas';
+
+let n = 0;
+const nombreBD = () => `prueba-${++n}`;
+const ordenar = (d: Datos) => {
+  const por = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+  return { ...d, cuentas: [...d.cuentas].sort(por), categorias: [...d.categorias].sort(por), movimientos: [...d.movimientos].sort(por) };
+};
+function conMovimientos(): Datos {
+  const uno = registrar(datosPrueba(), { nota: 'Con "comillas"; tildes á ñ y\nsalto', comision: 500 });
+  const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 10_000, vinculoId: uno.movimiento.id });
+  return registrar(dos.datos, { tipo: 'prestamo', contraparte: 'Persona Uno' }).datos;
+}
+const plano = (texto: string, m?: Migracion[]) => {
+  const c = leerRespaldo(texto, m);
+  if (c.tipo !== 'plano') throw new Error('se esperaba una copia sin cifrar');
+  return c.respaldo;
+};
+
+describe('base de datos', () => {
+  it('crea los datos iniciales una sola vez y conserva lo guardado al reabrir', async () => {
+    const nombre = nombreBD();
+    let bd = await abrirBD(nombre);
+    const datos = await leerTodo(bd);
+    const r = guardarMovimiento(borrador({ cuentaId: 'cta-efectivo' }), datos);
+    if (!r.ok) throw new Error();
+    await escribirCambios(bd, r.cambios);
+    bd.close();
+    bd = await abrirBD(nombre);
+    const despues = await leerTodo(bd);
+    expect(despues.movimientos).toHaveLength(1);
+    expect(despues.categorias).toHaveLength(datos.categorias.length);
+    expect(despues.ajustes).toEqual(datos.ajustes);
+    await escribirCambios(bd, invertir(r.cambios));
+    expect((await leerTodo(bd)).movimientos).toHaveLength(0);
+  });
+
+  // Simula una versión futura del esquema: agrega un almacén y un campo nuevo.
+  const FUTURA: Migracion = {
+    esquema: (bd) => { bd.createObjectStore('recurrentes', { keyPath: 'id' }); },
+    datos: (c) => ({ ...c, movimientos: c.movimientos!.map((m) => ({ ...m, etiqueta: 'nueva' })) }),
+  };
+
+  it('una actualización del esquema conserva los datos existentes', async () => {
+    const nombre = nombreBD();
+    const original = conMovimientos();
+    let bd = await abrirBD(nombre);
+    await reemplazarTodo(bd, original);
+    bd.close();
+    bd = await abrirBD(nombre, [...MIGRACIONES, FUTURA]);
+    expect(bd.version).toBe(2);
+    expect([...bd.objectStoreNames]).toContain('recurrentes');
+    const leidos = ordenar(await leerTodo(bd));
+    const esperado = ordenar(original);
+    expect(leidos).toEqual({ ...esperado, movimientos: esperado.movimientos.map((m) => ({ ...m, etiqueta: 'nueva' })) });
+  });
+
+  it('si la actualización falla, los datos quedan intactos', async () => {
+    const nombre = nombreBD();
+    const original = conMovimientos();
+    let bd = await abrirBD(nombre);
+    await reemplazarTodo(bd, original);
+    bd.close();
+    const rota: Migracion = { esquema: () => {}, datos: () => { throw new Error('falla a propósito'); } };
+    await expect(abrirBD(nombre, [...MIGRACIONES, rota])).rejects.toBeTruthy();
+    bd = await abrirBD(nombre);
+    expect(ordenar(await leerTodo(bd))).toEqual(ordenar(original));
+  });
+
+  it('una copia antigua se restaura en una versión nueva', () => {
+    const texto = JSON.stringify(crearRespaldo(conMovimientos()));
+    const r = plano(texto, [...MIGRACIONES, FUTURA]);
+    expect(r.esquema).toBe(2);
+    expect(r.datos.movimientos.every((m) => 'etiqueta' in m)).toBe(true);
+  });
+});
+
+describe('copias de seguridad', () => {
+  it('exportar y restaurar devuelve los mismos datos', async () => {
+    const original = conMovimientos();
+    const { datos } = plano(JSON.stringify(crearRespaldo(original)));
+    const bd = await abrirBD(nombreBD());
+    await leerTodo(bd);
+    await reemplazarTodo(bd, datos);
+    expect(ordenar(await leerTodo(bd))).toEqual(ordenar(original));
+  });
+
+  it('rechaza archivos ajenos, de una versión futura o dañados', () => {
+    const base = () => JSON.parse(JSON.stringify(crearRespaldo(conMovimientos())));
+    const con = (f: (r: ReturnType<typeof base>) => void) => { const r = base(); f(r); return JSON.stringify(r); };
+    expect(() => leerRespaldo('no es json')).toThrow(/no se pudo leer/);
+    expect(() => leerRespaldo('{"app":"Otra"}')).toThrow(/no es una copia/);
+    expect(() => leerRespaldo(con((r) => { r.esquema = 99; }))).toThrow(/más nueva/);
+    expect(() => leerRespaldo(con((r) => { delete r.datos.cuentas; }))).toThrow(/incompleta/);
+    const danar: Array<(d: Datos) => void> = [
+      (d) => { d.movimientos[0]!.monto = 10.5; },
+      (d) => { d.movimientos[0]!.fecha = '2026-02-31'; },
+      (d) => { d.movimientos[0]!.cuentaId = 'no-existe'; },
+      (d) => { d.movimientos[0]!.categoriaId = 'cat-salario'; },
+      (d) => { d.movimientos[1]!.id = d.movimientos[0]!.id; },
+      (d) => { d.movimientos.find((m) => m.tipo === 'devolucion')!.monto = 999_999; },
+      (d) => { d.movimientos = d.movimientos.filter((m) => m.tipo !== 'gasto'); },
+      (d) => { d.ajustes.categoriaGmfId = 'no-existe'; },
+      (d) => { d.cuentas[0]!.saldoInicial = NaN; },
+    ];
+    for (const f of danar) expect(() => leerRespaldo(con((r) => f(r.datos)))).toThrow(/datos dañados/);
+  });
+
+  it('avisa después de 14 días sin copia, solo si hay movimientos', () => {
+    const datos = conMovimientos();
+    datos.ajustes = { ...datos.ajustes, ultimaCopia: '2026-03-01T12:00:00Z' };
+    expect(debeAvisarCopia(datos, new Date('2026-03-15T12:00:00Z'))).toBe(false);
+    expect(debeAvisarCopia(datos, new Date('2026-03-16T12:00:00Z'))).toBe(true);
+    expect(debeAvisarCopia({ ...datos, movimientos: [] }, new Date('2027-03-16T12:00:00Z'))).toBe(false);
+  });
+});
+
+describe('cifrado', () => {
+  it('solo abre con la contraseña correcta y no deja texto a la vista', async () => {
+    const texto = JSON.stringify(crearRespaldo(conMovimientos()));
+    const sobre = await cifrar(texto, 'contraseña ficticia', 1_000);
+    const archivo = JSON.stringify(sobre);
+    expect(archivo).not.toContain('Tienda Ficticia');
+    const leido = leerRespaldo(archivo);
+    if (leido.tipo !== 'cifrado') throw new Error();
+    expect(await descifrar(leido.sobre, 'contraseña ficticia')).toBe(texto);
+    // La ñ descompuesta debe dar la misma clave.
+    expect(await descifrar(leido.sobre, 'contraseña ficticia'.normalize('NFD'))).toBe(texto);
+    await expect(descifrar(leido.sobre, 'otra')).rejects.toBeInstanceOf(ClaveIncorrecta);
+  });
+  it('detecta un archivo alterado', async () => {
+    const sobre = await cifrar('hola', 'clave-ficticia', 1_000);
+    const cambiado = { ...sobre, contenido: (sobre.contenido[0] === 'A' ? 'B' : 'A') + sobre.contenido.slice(1) };
+    await expect(descifrar(cambiado, 'clave-ficticia')).rejects.toBeInstanceOf(ClaveIncorrecta);
+  });
+  it('usa sal y vector distintos en cada copia', async () => {
+    const [a, b] = await Promise.all([cifrar('x', 'clave-ficticia', 1_000), cifrar('x', 'clave-ficticia', 1_000)]);
+    expect(a.sal).not.toBe(b.sal);
+    expect(a.iv).not.toBe(b.iv);
+  });
+});
+
+describe('CSV', () => {
+  it('protege comillas, saltos de línea y fórmulas', () => {
+    const { datos } = registrar(conMovimientos(), { contraparte: '=SUMA(A1)', nota: '', fecha: '2026-03-20' });
+    const csv = crearCsv(datos);
+    expect(csv.startsWith('\uFEFFFecha;Hora;Tipo;Monto')).toBe(true);
+    expect(csv).toContain("'=SUMA(A1)");
+    expect(csv).toContain('"Con ""comillas""; tildes á ñ y\nsalto"');
+    expect(csv).toContain(';50000;-50000;Mercado;');
+  });
+});

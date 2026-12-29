@@ -1,0 +1,159 @@
+import {
+  CLASES_PRESTAMO, COLORES, MEDIOS, MOTIVOS_DEVOLUCION, TIPOS_CUENTA, TIPOS_MOVIMIENTO,
+  type Ajustes, type Categoria, type Cuenta, type Datos, type Movimiento,
+} from '../dominio/tipos';
+import { devueltoPorGasto } from '../dominio/calculos';
+import { esFechaValida, esHoraValida } from '../dominio/fechas';
+import { esMontoValido } from '../dominio/montos';
+import { ALMACENES, MIGRACIONES, VERSION_ESQUEMA, type Crudos, type Migracion } from './bd';
+import type { Sobre } from './cifrado';
+
+export interface Respaldo {
+  app: 'MisGastos';
+  esquema: number;
+  exportado: string;
+  datos: Datos;
+}
+
+export class RespaldoInvalido extends Error {}
+
+export function crearRespaldo(datos: Datos, exportado: string = new Date().toISOString()): Respaldo {
+  return { app: 'MisGastos', esquema: VERSION_ESQUEMA, exportado, datos };
+}
+
+type Objeto = Record<string, unknown>;
+const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+export type Contenido = { tipo: 'plano'; respaldo: Respaldo } | { tipo: 'cifrado'; sobre: Sobre };
+
+export function leerRespaldo(texto: string, migraciones: Migracion[] = MIGRACIONES): Contenido {
+  let json: unknown;
+  try {
+    json = JSON.parse(texto.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new RespaldoInvalido('El archivo no es una copia de MisGastos: no se pudo leer.');
+  }
+  if (!esObjeto(json) || json.app !== 'MisGastos') {
+    throw new RespaldoInvalido('El archivo no es una copia de MisGastos.');
+  }
+  if (json.cifrado === true) {
+    const { sal, iv, contenido, iteraciones } = json;
+    const completo = [sal, iv, contenido].every((x) => typeof x === 'string') &&
+      Number.isInteger(iteraciones) && (iteraciones as number) > 0 && (iteraciones as number) <= 10_000_000;
+    if (!completo || json.formato !== 1) throw new RespaldoInvalido('La copia cifrada está incompleta.');
+    return { tipo: 'cifrado', sobre: json as unknown as Sobre };
+  }
+  const version = json.esquema;
+  if (!Number.isInteger(version) || (version as number) < 1) {
+    throw new RespaldoInvalido('La copia no indica su versión.');
+  }
+  if ((version as number) > migraciones.length) {
+    throw new RespaldoInvalido('La copia es de una versión más nueva de MisGastos. Actualiza la app primero.');
+  }
+  if (!esObjeto(json.datos)) throw new RespaldoInvalido('La copia no contiene datos.');
+
+  const origen = json.datos;
+  let crudos: Crudos = {};
+  for (const nombre of ALMACENES) {
+    const valor = nombre === 'ajustes' ? [origen.ajustes] : origen[nombre];
+    if (!Array.isArray(valor) || !valor.every(esObjeto)) {
+      throw new RespaldoInvalido(`La copia está incompleta: faltan ${nombre}.`);
+    }
+    crudos[nombre] = valor;
+  }
+  crudos = migraciones.slice(version as number).reduce((c, m) => m.datos(c), crudos);
+
+  return {
+    tipo: 'plano',
+    respaldo: {
+      app: 'MisGastos',
+      esquema: migraciones.length,
+      exportado: typeof json.exportado === 'string' && !Number.isNaN(Date.parse(json.exportado)) ? json.exportado : '',
+      datos: validar(crudos),
+    },
+  };
+}
+
+/** Comprueba cada registro y sus vínculos. Ante cualquier problema no restaura nada. */
+function validar(crudos: Crudos): Datos {
+  const problemas: string[] = [];
+  const revisar = (condicion: boolean, detalle: string) => { if (!condicion) problemas.push(detalle); };
+  const texto = (x: unknown): x is string => typeof x === 'string';
+  const en = (lista: readonly string[], x: unknown) => texto(x) && lista.includes(x);
+  const nuloO = (x: unknown, f: (y: unknown) => boolean) => x === null || f(x);
+
+  const unicos = (nombre: string): Set<string> => {
+    const ids = new Set<string>();
+    for (const r of crudos[nombre]!) {
+      revisar(texto(r.id) && r.id !== '' && !ids.has(r.id), `${nombre}: identificador vacío o repetido`);
+      ids.add(String(r.id));
+    }
+    return ids;
+  };
+  const idsCuenta = unicos('cuentas');
+  unicos('categorias');
+  const tipoCategoria = new Map(crudos.categorias!.map((c) => [c.id, c.tipo]));
+  unicos('movimientos');
+  const porId = new Map(crudos.movimientos!.map((m) => [m.id, m]));
+
+  crudos.cuentas!.forEach((c, i) => revisar(
+    texto(c.nombre) && en(TIPOS_CUENTA, c.tipo) && esMontoValido(c.saldoInicial) && en(COLORES, c.color) &&
+      Number.isFinite(c.orden) && typeof c.archivada === 'boolean' && texto(c.creado),
+    `cuenta ${i + 1}`));
+  crudos.categorias!.forEach((c, i) => revisar(
+    texto(c.nombre) && en(['gasto', 'ingreso'], c.tipo) && texto(c.icono) && en(COLORES, c.color) &&
+      Number.isFinite(c.orden) && typeof c.archivada === 'boolean' && texto(c.creado),
+    `categoría ${i + 1}`));
+  crudos.movimientos!.forEach((m, i) => {
+    const conCategoria = m.tipo === 'gasto' || m.tipo === 'ingreso';
+    const vinculado = m.vinculoId === null ? null : porId.get(m.vinculoId);
+    revisar(
+      en(TIPOS_MOVIMIENTO, m.tipo) &&
+        esMontoValido(m.monto) && m.monto !== 0 && (m.monto > 0 || m.tipo === 'ajuste') &&
+        esFechaValida(m.fecha) && esHoraValida(m.hora) &&
+        (conCategoria ? tipoCategoria.get(m.categoriaId) === m.tipo : m.categoriaId === null) &&
+        texto(m.contraparte) && texto(m.nota) && nuloO(m.medio, (x) => en(MEDIOS, x)) &&
+        idsCuenta.has(String(m.cuentaId)) &&
+        (m.tipo === 'transferencia'
+          ? idsCuenta.has(String(m.cuentaDestinoId)) && m.cuentaDestinoId !== m.cuentaId
+          : m.cuentaDestinoId === null) &&
+        nuloO(m.cuotas, (x) => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 99) &&
+        nuloO(m.cargo, (x) => m.tipo === 'gasto' && (x === 'comision' || x === 'gmf')) &&
+        (m.tipo === 'devolucion'
+          ? vinculado?.tipo === 'gasto' && en(MOTIVOS_DEVOLUCION, m.motivoDevolucion)
+          : m.motivoDevolucion === null && (m.cargo ? !!vinculado && !vinculado.cargo : m.vinculoId === null)) &&
+        (m.tipo === 'prestamo' ? en(CLASES_PRESTAMO, m.clasePrestamo) : m.clasePrestamo === null) &&
+        texto(m.creado) && texto(m.actualizado),
+      `movimiento ${i + 1}`);
+  });
+  const ajustes = crudos.ajustes![0]!;
+  revisar(
+    ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&
+      tipoCategoria.get(ajustes.categoriaComisionId) === 'gasto' && tipoCategoria.get(ajustes.categoriaGmfId) === 'gasto',
+    'ajustes');
+
+  if (!problemas.length) {
+    for (const [id, total] of devueltoPorGasto(crudos.movimientos as unknown as Movimiento[])) {
+      revisar(total <= Number(porId.get(id)!.monto), 'una devolución supera su gasto');
+    }
+  }
+  if (problemas.length) {
+    const resto = problemas.length > 3 ? ` y ${problemas.length - 3} más` : '';
+    throw new RespaldoInvalido(`La copia tiene datos dañados (${problemas.slice(0, 3).join(', ')}${resto}). No se cambió nada.`);
+  }
+  return {
+    cuentas: crudos.cuentas as unknown as Cuenta[],
+    categorias: crudos.categorias as unknown as Categoria[],
+    movimientos: crudos.movimientos as unknown as Movimiento[],
+    ajustes: ajustes as unknown as Ajustes,
+  };
+}
+
+/** Días desde la última copia, o desde que se instaló la app si no hay ninguna. */
+export function diasSinCopia(ajustes: Ajustes, ahora: Date = new Date()): number {
+  return Math.floor((ahora.getTime() - Date.parse(ajustes.ultimaCopia ?? ajustes.instaladoEn)) / 86_400_000);
+}
+
+export const DIAS_AVISO_COPIA = 14;
+export const debeAvisarCopia = (datos: Datos, ahora: Date = new Date()): boolean =>
+  datos.movimientos.length > 0 && diasSinCopia(datos.ajustes, ahora) > DIAS_AVISO_COPIA;

@@ -1,0 +1,147 @@
+import { useMemo, useState } from 'preact/hooks';
+import { Search, SlidersHorizontal } from 'lucide-preact';
+import { compararRecientes, devueltoPorGasto, normalizar, resumir } from '../dominio/calculos';
+import { etiquetaDia } from '../dominio/fechas';
+import { formatearPesos } from '../dominio/montos';
+import { NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nombres';
+import { porOrden } from '../dominio/operaciones';
+import { MEDIOS, TIPOS_MOVIMIENTO, type Datos, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
+import { useDatos } from '../datos/tienda';
+import { CampoTexto, Encabezado, Hoja, Selector, Vacio } from '../ui/basicos';
+import { describir, FilaMovimiento } from '../ui/fila';
+
+export interface Filtros {
+  texto: string;
+  tipo: TipoMovimiento | '';
+  categoriaId: string;
+  cuentaId: string;
+  medio: Medio | '';
+  desde: string;
+  hasta: string;
+}
+const SIN_FILTROS: Filtros = { texto: '', tipo: '', categoriaId: '', cuentaId: '', medio: '', desde: '', hasta: '' };
+
+/** Se conservan al abrir un movimiento y volver a la lista. */
+let guardados = SIN_FILTROS;
+let limiteGuardado = 60;
+
+export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
+  const texto = normalizar(f.texto);
+  const cifras = f.texto.replace(/[$.\s]/g, '');
+  const cuentas = new Map(datos.cuentas.map((c) => [c.id, c.nombre]));
+  return datos.movimientos.filter((m) => {
+    if (f.tipo && m.tipo !== f.tipo) return false;
+    if (f.categoriaId && m.categoriaId !== f.categoriaId) return false;
+    if (f.cuentaId && m.cuentaId !== f.cuentaId && m.cuentaDestinoId !== f.cuentaId) return false;
+    if (f.medio && m.medio !== f.medio) return false;
+    if (f.desde && m.fecha < f.desde) return false;
+    if (f.hasta && m.fecha > f.hasta) return false;
+    if (!texto) return true;
+    if (/^\d+$/.test(cifras) && String(Math.abs(m.monto)).includes(cifras)) return true;
+    const d = describir(m, datos);
+    return normalizar([d.titulo, d.categoria, m.nota, cuentas.get(m.cuentaId), cuentas.get(m.cuentaDestinoId ?? '')].join(' ')).includes(texto);
+  }).sort(compararRecientes);
+}
+
+export function Movimientos() {
+  const datos = useDatos();
+  const [filtros, setFiltros] = useState(guardados);
+  const [limite, setLimite] = useState(limiteGuardado);
+  const [abierto, setAbierto] = useState(false);
+  const cambiar = (parcial: Partial<Filtros>) => {
+    guardados = { ...filtros, ...parcial };
+    limiteGuardado = 60;
+    setFiltros(guardados);
+    setLimite(60);
+  };
+  const lista = useMemo(() => filtrar(datos, filtros), [datos, filtros]);
+  const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
+
+  const dias = new Map<string, Movimiento[]>();
+  for (const m of lista.slice(0, limite)) dias.set(m.fecha, [...(dias.get(m.fecha) ?? []), m]);
+  const { texto, ...otros } = filtros;
+  const activos = Object.values(otros).filter(Boolean).length;
+
+  const totales = useMemo(() => {
+    let ingresos = 0;
+    let gastos = 0;
+    for (const m of lista) {
+      if (m.tipo === 'ingreso') ingresos += m.monto;
+      if (m.tipo === 'gasto') gastos += m.monto - (devuelto.get(m.id) ?? 0);
+    }
+    return { ingresos, gastos };
+  }, [lista, devuelto]);
+
+  return (
+    <main class="pantalla">
+      <Encabezado titulo="Movimientos" />
+      <div class="busqueda">
+        <label>
+          <Search size={20} aria-hidden="true" />
+          <input
+            type="search" placeholder="Buscar" aria-label="Buscar movimientos" enterkeyhint="search"
+            value={texto} onInput={(e) => cambiar({ texto: e.currentTarget.value })}
+          />
+        </label>
+        <button type="button" class={`boton filtro ${activos ? 'activo' : ''}`} onClick={() => setAbierto(true)}>
+          <SlidersHorizontal size={20} aria-hidden="true" /> Filtros{activos ? ` (${activos})` : ''}
+        </button>
+      </div>
+
+      {(texto || activos > 0) && (
+        <p class="conteo">
+          <span>{lista.length === 1 ? '1 movimiento' : `${lista.length} movimientos`} · Gastos {formatearPesos(totales.gastos)} · Ingresos {formatearPesos(totales.ingresos)}</span>
+          <button type="button" class="enlace" onClick={() => cambiar(SIN_FILTROS)}>Quitar filtros</button>
+        </p>
+      )}
+
+      {lista.length === 0 && (
+        <Vacio>
+          <p>{datos.movimientos.length ? 'Ningún movimiento coincide. Prueba con otra palabra o quita filtros.' : 'Aquí verás todo lo que registres.'}</p>
+          {!datos.movimientos.length && <a class="boton" href="#/nuevo">Registrar el primero</a>}
+        </Vacio>
+      )}
+      {[...dias].map(([fecha, movimientos]) => {
+        const gasto = resumir(datos.movimientos, { desde: fecha, hasta: fecha }).gastos;
+        return (
+          <section key={fecha}>
+            <div class="seccion dia">
+              <h2>{etiquetaDia(fecha)}</h2>
+              {!texto && !activos && gasto > 0 && <span class="cifra">Gastaste {formatearPesos(gasto)}</span>}
+            </div>
+            <div class="grupo">
+              {movimientos.map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={devuelto} />)}
+            </div>
+          </section>
+        );
+      })}
+      {lista.length > limite && (
+        <button type="button" class="boton ancho" onClick={() => { limiteGuardado = limite + 60; setLimite(limiteGuardado); }}>Mostrar más</button>
+      )}
+
+      {abierto && (
+        <Hoja titulo="Filtros" onCerrar={() => setAbierto(false)}>
+          <div class="grupo">
+            <Selector etiqueta="Tipo" vacio="Todos" valor={filtros.tipo} onCambio={(tipo) => cambiar({ tipo })}
+              opciones={TIPOS_MOVIMIENTO.map((t) => ({ valor: t, texto: NOMBRE_TIPO[t] }))} />
+            <Selector etiqueta="Categoría" vacio="Todas" valor={filtros.categoriaId} onCambio={(categoriaId) => cambiar({ categoriaId })}
+              opciones={[...datos.categorias].sort((a, b) => a.tipo.localeCompare(b.tipo) || porOrden(a, b))
+                .map((c) => ({ valor: c.id, texto: c.tipo === 'ingreso' ? `${c.nombre} (ingreso)` : c.nombre }))} />
+            <Selector etiqueta="Cuenta" vacio="Todas" valor={filtros.cuentaId} onCambio={(cuentaId) => cambiar({ cuentaId })}
+              opciones={[...datos.cuentas].sort(porOrden).map((c) => ({ valor: c.id, texto: c.nombre }))} />
+            <Selector etiqueta="Medio" vacio="Todos" valor={filtros.medio} onCambio={(medio) => cambiar({ medio })}
+              opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
+            <CampoTexto etiqueta="Desde" type="date" value={filtros.desde} onCambio={(desde) => cambiar({ desde })} />
+            <CampoTexto etiqueta="Hasta" type="date" value={filtros.hasta} onCambio={(hasta) => cambiar({ hasta })} />
+          </div>
+          <div class="acciones">
+            <button type="button" class="boton principal" onClick={() => setAbierto(false)}>
+              {lista.length === 1 ? 'Ver 1 movimiento' : `Ver ${lista.length} movimientos`}
+            </button>
+            {activos > 0 && <button type="button" class="boton" onClick={() => cambiar({ ...SIN_FILTROS, texto })}>Quitar filtros</button>}
+          </div>
+        </Hoja>
+      )}
+    </main>
+  );
+}

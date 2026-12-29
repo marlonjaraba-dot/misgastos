@@ -1,0 +1,305 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { copiaFicticia } from './ficticio';
+
+const marcar = async (page: Page, teclas: string[]) => {
+  for (const t of teclas) await page.getByRole('button', { name: t, exact: true }).click();
+};
+const cargar = async (page: Page, app = 'misgastos') => {
+  await page.goto(`/${app}/#/copias`);
+  await page.getByLabel('Archivo de copia').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(copiaFicticia()) });
+  await page.getByRole('button', { name: 'Reemplazar todo' }).click();
+  await page.getByText('Copia restaurada.').click();
+};
+const registrarGasto = async (page: Page, teclas: string[], donde: string, categoria: string) => {
+  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+  await marcar(page, teclas);
+  if (donde) await page.getByLabel('Dónde o a quién').fill(donde);
+  await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: categoria }).click();
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByText('Gasto guardado.')).toBeVisible();
+};
+const tiquete = (page: Page) => page.getByRole('region', { name: /^Resumen de/ });
+
+test('registrar, editar, eliminar y deshacer', async ({ page }) => {
+  await page.goto('/misgastos/');
+  await registrarGasto(page, ['5', '0', '000'], 'Tienda Ficticia', 'Mercado');
+  await expect(tiquete(page)).toContainText('$50.000');
+  await expect(page.getByRole('link', { name: 'Efectivo −$50.000', exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: /Tienda Ficticia/ }).click();
+  await page.getByRole('button', { name: /^Monto/ }).click();
+  await page.getByRole('button', { name: 'Borrar' }).click();
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(tiquete(page)).toContainText('$5.000');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(tiquete(page)).toContainText('$50.000');
+
+  await page.getByRole('link', { name: /Tienda Ficticia/ }).click();
+  await page.getByRole('button', { name: 'Eliminar movimiento' }).click();
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(page.getByText('Aún no hay movimientos')).toBeVisible();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.getByRole('link', { name: /Tienda Ficticia/ })).toBeVisible();
+  await page.reload();
+  await expect(tiquete(page)).toContainText('$50.000');
+});
+
+test('valida antes de guardar y sugiere la categoría sin imponerla', async ({ page }) => {
+  await page.goto('/misgastos/#/nuevo');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByText('Escribe un monto mayor que cero.')).toBeVisible();
+  await expect(page.getByText('Elige una categoría.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+
+  await registrarGasto(page, ['8', '000'], 'Café Ficticio', 'Comidas');
+  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+  await page.getByLabel('Dónde o a quién').fill('cafe ficticio');
+  const comidas = page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Comidas' });
+  await expect(comidas).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: /¿Comidas\?/ }).click();
+  await expect(comidas).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page }) => {
+  await page.goto('/misgastos/#/cuentas');
+  for (const [tipo, nombre, campo, monto] of [
+    ['Banco', 'Banco Ficticio', 'Saldo al empezar', '1000000'], ['T. crédito', 'Tarjeta Ejemplo', 'Deuda al empezar', '200000'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByRole('button', { name: tipo, exact: true }).click();
+    await page.getByLabel('Nombre').fill(nombre);
+    await page.getByLabel(campo).fill(monto);
+    await page.getByRole('button', { name: 'Crear cuenta' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
+  await expect(page.getByText('−$200.000').first()).toBeVisible();
+
+  // Compra a 12 cuotas: cuenta completa hoy.
+  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+  await marcar(page, ['6', '00', '000']);
+  await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Salud' }).click();
+  await page.getByLabel('Cuenta', { exact: true }).selectOption({ label: 'Tarjeta Ejemplo (−$200.000)' });
+  await page.getByLabel('Cuotas').fill('12');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await page.getByRole('link', { name: 'Inicio' }).click();
+  await expect(tiquete(page)).toContainText('Llevas gastado$600.000');
+
+  // Pago de la tarjeta con comisión: solo la comisión es gasto.
+  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+  await marcar(page, ['3', '00', '000']);
+  await page.getByRole('button', { name: 'Transferir' }).click();
+  await page.getByLabel('Sale de').selectOption({ label: 'Banco Ficticio ($1.000.000)' });
+  await page.getByLabel('Entra a').selectOption({ label: 'Tarjeta Ejemplo (−$800.000)' });
+  await expect(page.getByText('Pago de tarjeta.')).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar nota, comisión o 4x1000' }).click();
+  await page.getByLabel('Comisión').fill('2500');
+  await page.getByRole('button', { name: 'Calcular 4x1000: $1.200' }).click();
+  await page.getByRole('button', { name: 'Guardar transferencia' }).click();
+  await expect(tiquete(page)).toContainText('Llevas gastado$603.700');
+  await expect(page.getByRole('link', { name: /Tarjeta Ejemplo −\$500\.000/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Banco Ficticio \$696\.300/ })).toBeVisible();
+
+  // Me devuelven parte de la compra.
+  await page.getByRole('link', { name: /Salud.*Tarjeta Ejemplo/ }).click();
+  await page.getByRole('button', { name: 'Registrar devolución' }).click();
+  await marcar(page, ['7', '00', '000']);
+  await page.getByRole('button', { name: 'Guardar devolución' }).click();
+  await expect(page.getByText('De ese gasto quedan $600.000 por devolver.')).toBeVisible();
+  await page.getByRole('button', { name: 'Borrar' }).click();
+  await page.getByRole('button', { name: 'Guardar devolución' }).click();
+  await expect(page.getByText('Devolución guardada.')).toBeVisible();
+  await page.goto('/misgastos/#/');
+  await expect(tiquete(page)).toContainText('Llevas gastado$533.700');
+  await expect(tiquete(page)).toContainText('Ingresos$0');
+});
+
+test('ajustar el saldo no crea gasto ni ingreso', async ({ page }) => {
+  await page.goto('/misgastos/#/cuenta/cta-efectivo');
+  await page.getByRole('button', { name: 'Ajustar saldo' }).click();
+  await page.getByLabel('Saldo real').fill('80000');
+  await expect(page.getByText('Se guardará un ajuste de +$80.000.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ajustar saldo' }).click();
+  await page.getByRole('link', { name: 'Inicio' }).click();
+  await expect(tiquete(page)).toContainText('Ingresos$0');
+  await expect(page.getByRole('link', { name: /Efectivo \$80\.000/ })).toBeVisible();
+});
+
+test('crear categoría sin perder el registro, ordenar y eliminar moviendo', async ({ page }) => {
+  await page.goto('/misgastos/#/nuevo');
+  await marcar(page, ['9', '000']);
+  await page.getByLabel('Dónde o a quién').fill('Veterinaria Inventada');
+  await page.getByRole('button', { name: 'Ver todas' }).click();
+  await page.getByRole('button', { name: 'Nueva' }).click();
+  await page.getByLabel('Nombre').fill('Mascotas');
+  await page.getByRole('button', { name: 'mascota' }).click();
+  await page.getByRole('button', { name: 'Crear categoría' }).click();
+  await expect(page.getByRole('button', { name: 'Mascotas' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Dónde o a quién')).toHaveValue('Veterinaria Inventada');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.getByText('Gasto guardado.')).toBeVisible();
+
+  await page.goto('/misgastos/#/categorias');
+  await page.getByRole('button', { name: 'Subir Comidas' }).click();
+  await expect(page.locator('.fila-orden strong').first()).toHaveText('Comidas');
+  await page.getByRole('button', { name: 'Mascotas', exact: true }).click();
+  await page.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.getByText('Hay 1 movimiento en esta categoría.')).toBeVisible();
+  await page.getByRole('button', { name: 'Mover y eliminar' }).click();
+  await expect(page.getByText('Elige a cuál categoría pasarlos.')).toBeVisible();
+  await page.getByLabel('Mover a').selectOption('Hogar');
+  await page.getByRole('button', { name: 'Mover y eliminar' }).click();
+  await expect(page.getByRole('button', { name: 'Mascotas', exact: true })).toBeHidden();
+  await page.getByRole('link', { name: 'Movimientos' }).click();
+  await expect(page.getByRole('link', { name: /Veterinaria Inventada Hogar/ })).toBeVisible();
+});
+
+test('buscar y filtrar conserva los filtros al volver', async ({ page }) => {
+  await cargar(page);
+  await page.getByRole('link', { name: 'Movimientos' }).click();
+  await page.getByLabel('Buscar movimientos').fill('cafe');
+  await expect(page.getByText('1 movimiento ·')).toBeVisible();
+  await page.getByRole('link', { name: /Café de Prueba/ }).click();
+  await page.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(page.getByLabel('Buscar movimientos')).toHaveValue('cafe');
+  await page.getByLabel('Buscar movimientos').fill('47.800');
+  await expect(page.getByRole('link', { name: /Supermercado Ficticio/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Quitar filtros' }).click();
+  await page.getByRole('button', { name: 'Filtros' }).click();
+  await page.getByLabel('Tipo').selectOption('Ingreso');
+  await page.getByRole('button', { name: 'Ver 2 movimientos' }).click();
+  await expect(page.getByText('Ingresos $3.380.000')).toBeVisible();
+});
+
+test('copia cifrada: guardar, equivocarse de contraseña y restaurar en otro iPhone', async ({ page, browser }) => {
+  await page.goto('/misgastos/');
+  await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
+  await page.goto('/misgastos/#/copias');
+  await expect(page.getByText('Todavía no tienes copias')).toBeVisible();
+  await page.getByRole('switch').check();
+  await expect(page.getByText('nadie podrá abrir esta copia')).toBeVisible();
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
+  await page.getByLabel('Repetir').fill('otra cosa');
+  await page.getByRole('button', { name: 'Preparar copia' }).click();
+  await expect(page.getByText('Las contraseñas no coinciden.')).toBeVisible();
+  await page.getByLabel('Repetir').fill('clave ficticia');
+  await page.getByRole('button', { name: 'Preparar copia' }).click();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar archivo' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toMatch(/^misgastos-\d{4}-\d\d-\d\d-cifrada\.json$/);
+  const contenido = await readFile(await archivo.path());
+  expect(contenido.toString()).not.toContain('Tienda Ficticia');
+  await expect(page.getByText(/Última copia:/)).toBeVisible();
+
+  const otro = await browser.newContext({ baseURL: 'http://localhost:4179' });
+  const nueva = await otro.newPage();
+  await nueva.goto('/misgastos/#/copias');
+  await nueva.getByLabel('Archivo de copia').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: contenido });
+  await nueva.getByLabel('Contraseña', { exact: true }).fill('equivocada');
+  await nueva.getByRole('button', { name: 'Abrir copia' }).click();
+  await expect(nueva.getByText('La contraseña no es correcta')).toBeVisible();
+  await nueva.getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
+  await nueva.getByRole('button', { name: 'Abrir copia' }).click();
+  await expect(nueva.getByText('¿Reemplazar todos los datos?')).toBeVisible();
+  await nueva.getByRole('button', { name: 'Reemplazar todo' }).click();
+  await nueva.goto('/misgastos/#/');
+  await expect(nueva.getByRole('link', { name: /Tienda Ficticia/ })).toBeVisible();
+  await otro.close();
+});
+
+test('restaurar avisa qué se pierde, se puede cancelar y deshacer', async ({ page }) => {
+  await page.goto('/misgastos/');
+  await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
+  await page.goto('/misgastos/#/copias');
+  const elegir = (texto: string) => page.getByLabel('Archivo de copia').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(texto) });
+  await elegir('{"app":"Otra"}');
+  await expect(page.getByText('El archivo no es una copia de MisGastos.')).toBeVisible();
+  await elegir(copiaFicticia());
+  await expect(page.getByText('1 movimiento de este iPhone no está en la copia y se borrará.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await elegir(copiaFicticia());
+  await page.getByRole('button', { name: 'Reemplazar todo' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await page.goto('/misgastos/#/');
+  await expect(page.getByRole('link', { name: /Tienda Ficticia/ })).toBeVisible();
+  await expect(tiquete(page)).toContainText('$12.000');
+});
+
+test('funciona sin conexión después de la primera carga', async ({ page, context }) => {
+  await page.goto('/misgastos/');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await registrarGasto(page, ['7', '000'], 'Tienda Ficticia', 'Mercado');
+  await page.reload();
+  await expect(tiquete(page)).toContainText('$7.000');
+  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Bricolage'); })).toBe(true);
+});
+
+test('una versión nueva avisa, se instala y conserva los datos', async ({ page, request }, info) => {
+  const app = `app-${info.project.name}-${info.workerIndex}-${Date.now()}`;
+  await request.post(`/__version?app=${app}&carpeta=dist`);
+  await cargar(page, app);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.goto(`/${app}/#/`);
+  const antes = await tiquete(page).innerText();
+  await request.post(`/__version?app=${app}&carpeta=dist-nueva`);
+  await page.goto(`/${app}/#/mas`);
+  await expect(page.getByText('MisGastos 1.')).toBeVisible();
+  await page.getByRole('button', { name: 'Buscar actualización' }).click();
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible();
+  await page.goto(`/${app}/#/`);
+  expect(await tiquete(page).innerText()).toBe(antes);
+});
+
+test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
+  await cargar(page);
+  await page.goto('/misgastos/#/');
+  await expect(page.getByText('Haz una copia de seguridad')).toBeHidden();
+  await page.clock.setFixedTime(new Date(Date.now() + 15 * 86_400_000));
+  await page.reload();
+  await expect(page.getByText('Haz una copia de seguridad')).toBeVisible();
+});
+
+const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
+  ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
+  ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
+  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['instalar', 'Instalar en el iPhone'],
+  ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Agregar nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
+];
+
+test('todo cabe en pantalla, los botones miden 44 px y nada sale a otro dominio', async ({ page }) => {
+  const ajenas: string[] = [];
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4179/') && !/^(blob|data):/.test(r.url())) ajenas.push(r.url()); });
+  await cargar(page);
+  for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(tamano);
+    for (const [ruta, titulo, abrir = []] of RUTAS) {
+      await page.goto(`/misgastos/#/${ruta}`);
+      await expect(page.locator('h1')).toHaveText(titulo);
+      const revisar = () => page.evaluate(() => {
+        const lista: string[] = [];
+        for (const el of [document.documentElement, ...document.querySelectorAll('dialog, .formulario-cuerpo')]) {
+          if (el.scrollWidth > el.clientWidth) lista.push(`desborde horizontal: ${el.scrollWidth} de ${el.clientWidth}`);
+        }
+        for (const el of document.querySelectorAll<HTMLElement>('button, a, select, input:not([hidden])')) {
+          // Los enlaces dentro de un párrafo siguen el alto del texto.
+          if (el.closest('p.ayuda, p.estado') || el.hidden) continue;
+          const caja = (el.matches('input') ? el.closest('label, .campo') ?? el : el).getBoundingClientRect();
+          if (caja.width && (caja.height < 43.5 || caja.width < 43.5)) lista.push(`${el.textContent || el.ariaLabel}: ${Math.round(caja.width)}×${Math.round(caja.height)}`);
+        }
+        return lista;
+      });
+      expect(await revisar(), `${titulo} a ${tamano.width} px`).toEqual([]);
+      for (const nombre of abrir) {
+        await page.getByRole('button', { name: nombre, exact: true }).click();
+        expect(await revisar(), `${titulo} › ${nombre} a ${tamano.width} px`).toEqual([]);
+      }
+      if (await page.getByRole('dialog').isVisible()) await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    }
+  }
+  expect(ajenas).toEqual([]);
+});

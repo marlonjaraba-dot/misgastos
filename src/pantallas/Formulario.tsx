@@ -1,0 +1,406 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { ArrowDownUp, Plus, Trash2, X } from 'lucide-preact';
+import {
+  buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerirCategoria,
+} from '../dominio/calculos';
+import { enBogota, fechaCorta, hoy, sumarDias } from '../dominio/fechas';
+import { calcularGmf, formatearPesos } from '../dominio/montos';
+import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
+import {
+  admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
+} from '../dominio/operaciones';
+import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
+import { aplicar, useDatos } from '../datos/tienda';
+import { Campo, CampoMonto, CampoSaldo, CampoTexto, Confirmar, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
+import { describir, describirTransferencia, FilaMovimiento } from '../ui/fila';
+import { Ficha } from '../ui/iconos';
+import { ir, volver } from '../ui/ruta';
+import { Teclado } from '../ui/teclado';
+import { FormCategoria } from './Categorias';
+
+const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
+  efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
+};
+
+function medioPara(cuenta: Cuenta | undefined, movimientos: Movimiento[]): Medio | null {
+  if (!cuenta) return null;
+  const ultimo = movimientos.filter((m) => m.cuentaId === cuenta.id && m.medio).sort(compararRecientes)[0];
+  return ultimo?.medio ?? MEDIO_HABITUAL[cuenta.tipo];
+}
+
+function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
+  const vinculo = datos.movimientos.find((m) => m.id === consulta.get('gasto'));
+  const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
+  const reciente = [...datos.movimientos].sort((a, b) => b.creado.localeCompare(a.creado))
+    .find((m) => activas.some((c) => c.id === m.cuentaId));
+  const cuenta = activas.find((c) => c.id === (consulta.get('cuenta') ?? vinculo?.cuentaId ?? reciente?.cuentaId)) ?? activas[0];
+  return {
+    tipo: vinculo ? 'devolucion' : 'gasto', monto: 0, ...enBogota(), categoriaId: null, contraparte: '',
+    medio: medioPara(cuenta, datos.movimientos), cuentaId: cuenta?.id ?? '', cuentaDestinoId: null, nota: '', cuotas: null,
+    vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0,
+  };
+}
+
+function borradorDe(m: Movimiento, movimientos: Movimiento[]): Borrador {
+  const { comision, gmf } = cargosDe(movimientos, m.id);
+  return {
+    ...m, motivoDevolucion: m.motivoDevolucion ?? 'comercio', clasePrestamo: m.clasePrestamo ?? 'preste',
+    comision: comision?.monto ?? 0, gmf: gmf?.monto ?? 0,
+  };
+}
+
+const VERBO: Record<TipoMovimiento, string> = {
+  gasto: 'Guardar gasto', ingreso: 'Guardar ingreso', transferencia: 'Guardar transferencia',
+  devolucion: 'Guardar devolución', prestamo: 'Guardar préstamo', ajuste: 'Guardar ajuste',
+};
+const GUARDADO: Record<TipoMovimiento, string> = {
+  gasto: 'Gasto guardado.', ingreso: 'Ingreso guardado.', transferencia: 'Transferencia guardada.',
+  devolucion: 'Devolución guardada.', prestamo: 'Préstamo guardado.', ajuste: 'Ajuste guardado.',
+};
+
+export function Formulario({ id, consulta }: { id?: string; consulta: URLSearchParams }) {
+  const datos = useDatos();
+  const original = id ? (datos.movimientos.find((m) => m.id === id) ?? null) : null;
+  if (id && !original) {
+    return (
+      <main class="pantalla">
+        <Vacio><p>Este movimiento ya no existe.</p><a class="boton" href="#/movimientos">Ver movimientos</a></Vacio>
+      </main>
+    );
+  }
+  return <Editor key={id ?? 'nuevo'} original={original} datos={datos} consulta={consulta} />;
+}
+
+function Editor({ original, datos, consulta }: { original: Movimiento | null; datos: Datos; consulta: URLSearchParams }) {
+  const [b, setB] = useState<Borrador>(() => (original ? borradorDe(original, datos.movimientos) : borradorNuevo(datos, consulta)));
+  const [errores, setErrores] = useState<Errores>({});
+  const [teclado, setTeclado] = useState(!original);
+  const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
+  const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf));
+  const guardando = useRef(false);
+  const abierto = useRef(true);
+  useEffect(() => () => { abierto.current = false; }, []);
+  const cuerpo = useRef<HTMLDivElement>(null);
+  const cambiar = (parcial: Partial<Borrador>) => {
+    setB((previo) => ({ ...previo, ...parcial }));
+    setErrores({});
+  };
+
+  // El teclado del iPhone tapa la parte de abajo: la pantalla se ajusta a lo que queda visible.
+  useEffect(() => {
+    const vista = window.visualViewport;
+    if (!vista) return;
+    const ajustar = () => {
+      const raiz = document.documentElement.style;
+      raiz.setProperty('--alto-visible', `${vista.height}px`);
+      raiz.setProperty('--corrimiento', `${vista.offsetTop}px`);
+    };
+    ajustar();
+    vista.addEventListener('resize', ajustar);
+    vista.addEventListener('scroll', ajustar);
+    return () => {
+      vista.removeEventListener('resize', ajustar);
+      vista.removeEventListener('scroll', ajustar);
+    };
+  }, []);
+
+  const saldos = useMemo(() => calcularSaldos(datos.cuentas, datos.movimientos), [datos]);
+  const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
+  const cuentas = datos.cuentas
+    .filter((c) => !c.archivada || c.id === b.cuentaId || c.id === b.cuentaDestinoId)
+    .sort(porOrden);
+  const opcionesCuenta = cuentas.map((c) => ({ valor: c.id, texto: `${c.nombre} (${formatearPesos(saldos.get(c.id) ?? 0)})` }));
+  const cuenta = cuentas.find((c) => c.id === b.cuentaId);
+  const conCategoria = b.tipo === 'gasto' || b.tipo === 'ingreso';
+  const categorias = datos.categorias
+    .filter((c) => c.tipo === b.tipo && (!c.archivada || c.id === b.categoriaId))
+    .sort(porOrden);
+  const sugerida = conCategoria && b.contraparte
+    ? sugerirCategoria(datos.movimientos, datos.categorias, b.tipo as 'gasto' | 'ingreso', b.contraparte)
+    : null;
+  const coincidencias = conCategoria || b.tipo === 'prestamo' ? buscarContrapartes(datos.movimientos, b.contraparte) : [];
+  const gastoOriginal = datos.movimientos.find((m) => m.id === b.vinculoId);
+  const sale = b.tipo === 'gasto' || b.tipo === 'transferencia' || (b.tipo === 'prestamo' && (b.clasePrestamo === 'preste' || b.clasePrestamo === 'pague'));
+  const reembolsos = original ? datos.movimientos.filter((m) => m.tipo === 'devolucion' && m.vinculoId === original.id) : [];
+
+  const elegirTipo = (tipo: TipoMovimiento) => {
+    const categoria = datos.categorias.find((c) => c.id === b.categoriaId);
+    cambiar({ tipo, categoriaId: categoria?.tipo === tipo ? b.categoriaId : null });
+  };
+  const elegirCuenta = (cuentaId: string) => {
+    const nueva = datos.cuentas.find((c) => c.id === cuentaId);
+    cambiar({ cuentaId, medio: medioPara(nueva, datos.movimientos), cuotas: nueva?.tipo === 'tarjeta' ? b.cuotas : null });
+  };
+  const elegirMedio = (medio: Medio) => {
+    // Pagar en efectivo solo tiene sentido desde una cuenta de efectivo.
+    const efectivo = cuentas.find((c) => c.tipo === 'efectivo');
+    const cambia = medio === 'efectivo' && cuenta?.tipo !== 'efectivo' && efectivo;
+    cambiar({ medio, ...(cambia ? { cuentaId: efectivo.id, cuotas: null } : {}) });
+  };
+
+  const guardar = async () => {
+    if (guardando.current) return;
+    const resultado = guardarMovimiento(b, datos, original);
+    if (!resultado.ok) {
+      setErrores(resultado.errores);
+      setTeclado(!!resultado.errores.monto && b.tipo !== 'ajuste');
+      if (resultado.errores.cargos) setVerMas(true);
+      requestAnimationFrame(() => cuerpo.current?.querySelector('.error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      return;
+    }
+    guardando.current = true;
+    const ok = await aplicar(resultado.cambios, original ? 'Cambios guardados.' : GUARDADO[b.tipo]);
+    guardando.current = false;
+    if (ok && abierto.current) volver();
+  };
+  const eliminar = async () => {
+    setHoja(null);
+    if (original && await aplicar(eliminarMovimiento(original, datos.movimientos), 'Movimiento eliminado.')) volver('movimientos');
+  };
+
+  const segmento = b.tipo === 'devolucion' || b.tipo === 'prestamo' ? 'otro' : b.tipo;
+  return (
+    <main class="formulario">
+      <header class="encabezado">
+        <button type="button" class="icono" aria-label="Cerrar sin guardar" onClick={() => volver()}><X size={24} /></button>
+        <h1>{original ? 'Editar movimiento' : 'Nuevo movimiento'}</h1>
+        {original && <button type="button" class="icono peligro" aria-label="Eliminar movimiento" onClick={() => setHoja('eliminar')}><Trash2 size={22} /></button>}
+      </header>
+
+      <div class="formulario-cuerpo" ref={cuerpo}>
+        {b.tipo !== 'ajuste' && (
+          <Segmentado
+            etiqueta="Tipo de movimiento" valor={segmento}
+            opciones={[
+              { valor: 'gasto', texto: 'Gasto' }, { valor: 'ingreso', texto: 'Ingreso' },
+              { valor: 'transferencia', texto: 'Transferir' }, { valor: 'otro', texto: 'Otro' },
+            ]}
+            onCambio={(v) => elegirTipo(v === 'otro' ? (segmento === 'otro' ? b.tipo : 'devolucion') : v as TipoMovimiento)}
+          />
+        )}
+        {errores.tipo && <p class="error" role="alert">{errores.tipo}</p>}
+
+        {segmento === 'otro' && (
+          <div class="fichas" role="group" aria-label="Clase de movimiento">
+            <button type="button" aria-pressed={b.tipo === 'devolucion' && b.motivoDevolucion === 'comercio'}
+              onClick={() => cambiar({ tipo: 'devolucion', motivoDevolucion: 'comercio' })}>{NOMBRE_MOTIVO.comercio}</button>
+            <button type="button" aria-pressed={b.tipo === 'devolucion' && b.motivoDevolucion === 'compartido'}
+              onClick={() => cambiar({ tipo: 'devolucion', motivoDevolucion: 'compartido' })}>{NOMBRE_MOTIVO.compartido}</button>
+            {CLASES_PRESTAMO.map((clase) => (
+              <button key={clase} type="button" aria-pressed={b.tipo === 'prestamo' && b.clasePrestamo === clase}
+                onClick={() => cambiar({ tipo: 'prestamo', clasePrestamo: clase })}>{NOMBRE_CLASE_PRESTAMO[clase]}</button>
+            ))}
+          </div>
+        )}
+
+        {b.tipo === 'ajuste' ? (
+          <CampoSaldo etiqueta="Ajuste" valor={b.monto} onCambio={(monto) => cambiar({ monto })} esTarjeta={cuenta?.tipo === 'tarjeta'} />
+        ) : (
+          <button type="button" class={`monto ${teclado ? 'activo' : ''} ${b.monto ? '' : 'vacio'}`} aria-label={`Monto ${formatearPesos(b.monto)}. Cambiar`} onClick={() => setTeclado(true)}>
+            <span class="cifra">{formatearPesos(b.monto)}</span>
+          </button>
+        )}
+        {errores.monto && <p class="error centrado" role="alert">{errores.monto}</p>}
+
+        {b.tipo === 'transferencia' && (
+          <>
+            <div class="grupo">
+              <Selector etiqueta="Sale de" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
+              <Selector etiqueta="Entra a" valor={b.cuentaDestinoId} opciones={opcionesCuenta} onCambio={(cuentaDestinoId) => cambiar({ cuentaDestinoId })} error={errores.destino} />
+            </div>
+            {cuentas.length < 2 ? (
+              <p class="ayuda">Para transferir necesitas al menos dos cuentas. <a href="#/cuentas/nueva">Agregar cuenta</a></p>
+            ) : (
+              <div class="ayuda con-boton">
+                <span>
+                  {b.cuentaDestinoId && <strong>{describirTransferencia(cuenta, cuentas.find((c) => c.id === b.cuentaDestinoId))}. </strong>}
+                  Es dinero tuyo que cambia de cuenta: no cuenta como gasto ni ingreso.
+                </span>
+                {b.cuentaDestinoId && (
+                  <button type="button" class="boton" aria-label="Invertir cuentas"
+                    onClick={() => cambiar({ cuentaId: b.cuentaDestinoId!, cuentaDestinoId: b.cuentaId })}><ArrowDownUp size={18} /></button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {b.tipo === 'devolucion' && (
+          <div class="grupo">
+            <Campo etiqueta="Gasto original" error={errores.vinculo}>
+              <button type="button" class="valor" onClick={() => { setTeclado(false); setHoja('gasto'); }}>
+                {gastoOriginal ? `${describir(gastoOriginal, datos).titulo} · ${formatearPesos(gastoOriginal.monto)}` : 'Elegir gasto'}
+              </button>
+            </Campo>
+            <Selector etiqueta="Entra a" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
+          </div>
+        )}
+        {b.tipo === 'devolucion' && <p class="ayuda">Reduce el gasto original en su mes. No cuenta como ingreso.</p>}
+
+        {(conCategoria || b.tipo === 'prestamo') && (
+          <div class="grupo">
+            <CampoTexto
+              etiqueta={b.tipo === 'ingreso' ? 'De quién' : b.tipo === 'prestamo' ? 'Persona' : 'Dónde o a quién'}
+              placeholder={b.tipo === 'prestamo' ? 'Nombre' : 'Comercio o persona'} maxLength={80}
+              value={b.contraparte} error={errores.contraparte}
+              onFocus={() => setTeclado(false)} onCambio={(contraparte) => cambiar({ contraparte })}
+            />
+            {coincidencias.length > 0 && normalizar(b.contraparte).length > 0 && !teclado && (
+              <div class="fichas" role="group" aria-label="Usados antes">
+                {coincidencias.map((c) => <button key={c} type="button" onClick={() => cambiar({ contraparte: c })}>{c}</button>)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {sugerida && sugerida.id !== b.categoriaId && (
+          <button type="button" class="sugerencia" onClick={() => cambiar({ categoriaId: sugerida.id })}>
+            <Ficha icono={sugerida.icono} color={sugerida.color} tam={36} />
+            <span><strong>¿{sugerida.nombre}?</strong><small>La usaste la última vez con {b.contraparte.trim()}</small></span>
+            <b>Usar</b>
+          </button>
+        )}
+        {conCategoria && (
+          <Categorias
+            key={b.tipo} categorias={categorias} elegida={b.categoriaId} error={errores.categoria}
+            onElegir={(categoriaId) => cambiar({ categoriaId })} onNueva={() => setHoja('categoria')}
+          />
+        )}
+
+        {(conCategoria || b.tipo === 'prestamo') && (
+          <div class="grupo">
+            <Selector etiqueta="Cuenta" valor={b.cuentaId} opciones={opcionesCuenta} onCambio={elegirCuenta} error={errores.cuenta} />
+            {conCategoria && (
+              <Selector etiqueta="Medio" valor={b.medio} onCambio={elegirMedio} opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
+            )}
+            {b.tipo === 'gasto' && cuenta?.tipo === 'tarjeta' && (
+              <CampoTexto etiqueta="Cuotas" inputMode="numeric" placeholder="1" maxLength={2} value={b.cuotas ? String(b.cuotas) : ''}
+                error={errores.cuotas} onFocus={() => setTeclado(false)} onCambio={(t) => cambiar({ cuotas: Number(t.replace(/\D/g, '')) || null })} />
+            )}
+          </div>
+        )}
+        {b.tipo === 'gasto' && (b.cuotas ?? 0) > 1 && <p class="ayuda">La compra cuenta completa hoy; las cuotas quedan como dato.</p>}
+
+        <div class="grupo">
+          <Campo etiqueta="Fecha" error={errores.fecha}>
+            <div class="fecha">
+              {b.fecha !== hoy() && <button type="button" onClick={() => cambiar({ fecha: hoy() })}>Hoy</button>}
+              {b.fecha !== sumarDias(hoy(), -1) && <button type="button" onClick={() => cambiar({ fecha: sumarDias(hoy(), -1) })}>Ayer</button>}
+              <input type="date" aria-label="Fecha" max={hoy()} value={b.fecha} onChange={(e) => cambiar({ fecha: e.currentTarget.value })} />
+            </div>
+          </Campo>
+        </div>
+
+        {!verMas ? (
+          <button type="button" class="enlace" onClick={() => { setTeclado(false); setVerMas(true); }}>
+            {admiteCargos(b.tipo) ? 'Agregar nota, comisión o 4x1000' : 'Agregar nota'}
+          </button>
+        ) : (
+          <div class="grupo">
+            <CampoTexto etiqueta="Nota" placeholder="Opcional" maxLength={300} value={b.nota} onFocus={() => setTeclado(false)} onCambio={(nota) => cambiar({ nota })} />
+            {admiteCargos(b.tipo) && <CampoMonto etiqueta="Comisión" valor={b.comision} onCambio={(comision) => cambiar({ comision })} />}
+            {admiteCargos(b.tipo) && sale && (
+              <>
+                <CampoMonto etiqueta="4x1000" valor={b.gmf} onCambio={(gmf) => cambiar({ gmf })} error={errores.cargos} />
+                {b.monto > 0 && b.gmf !== calcularGmf(b.monto) && (
+                  <button type="button" class="enlace" onClick={() => cambiar({ gmf: calcularGmf(b.monto) })}>
+                    Calcular 4x1000: {formatearPesos(calcularGmf(b.monto))}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {original?.tipo === 'gasto' && (
+          <section>
+            <div class="seccion"><h2>Devoluciones</h2></div>
+            {reembolsos.length > 0 && (
+              <div class="grupo">{reembolsos.map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={devuelto} conFecha />)}</div>
+            )}
+            {(devuelto.get(original.id) ?? 0) < original.monto && (
+              <button type="button" class="boton ancho" onClick={() => ir(`nuevo?gasto=${original.id}`)}><Plus size={18} /> Registrar devolución</button>
+            )}
+          </section>
+        )}
+      </div>
+
+      <footer class="formulario-pie">
+        {teclado && b.tipo !== 'ajuste' && <Teclado valor={b.monto} onCambio={(monto) => cambiar({ monto })} onListo={() => setTeclado(false)} />}
+        <button type="button" class="boton principal ancho" onClick={guardar}>{original ? 'Guardar cambios' : VERBO[b.tipo]}</button>
+      </footer>
+
+      {hoja === 'categoria' && conCategoria && (
+        <FormCategoria tipo={b.tipo as Categoria['tipo']} onCerrar={() => setHoja(null)} onGuardada={(c) => { cambiar({ categoriaId: c.id }); setHoja(null); }} />
+      )}
+      {hoja === 'gasto' && (
+        <ElegirGasto datos={datos} onCerrar={() => setHoja(null)} onElegir={(m) => { cambiar({ vinculoId: m.id, cuentaId: m.cuentaId }); setHoja(null); }} />
+      )}
+      {hoja === 'eliminar' && original && (
+        <Confirmar titulo="¿Eliminar este movimiento?" accion="Eliminar" peligro onSi={eliminar} onNo={() => setHoja(null)}>
+          <p>{describir(original, datos).titulo} · {formatearPesos(original.monto)} · {fechaCorta(original.fecha)}</p>
+          {dependientes(original.id, datos.movimientos).length > 0 && (
+            <p>También se eliminarán {dependientes(original.id, datos.movimientos).length} movimientos ligados a este (comisiones, 4x1000 o devoluciones).</p>
+          )}
+        </Confirmar>
+      )}
+    </main>
+  );
+}
+
+const VISIBLES = 7;
+
+function Categorias({ categorias, elegida, error, onElegir, onNueva }: {
+  categorias: Categoria[]; elegida: string | null; error?: string; onElegir: (id: string) => void; onNueva: () => void;
+}) {
+  const [todas, setTodas] = useState(categorias.length <= VISIBLES);
+  let lista = todas ? categorias : categorias.slice(0, VISIBLES);
+  const activa = categorias.find((c) => c.id === elegida);
+  if (activa && !lista.includes(activa)) lista = [...lista.slice(0, VISIBLES - 1), activa];
+  return (
+    <div class="categorias" role="group" aria-label="Categoría">
+      {error && <p class="error" role="alert">{error}</p>}
+      {lista.map((c) => (
+        <button key={c.id} type="button" aria-pressed={c.id === elegida} style={{ '--c': `var(--c-${c.color})` }} onClick={() => onElegir(c.id)}>
+          <Ficha icono={c.icono} color={c.color} tam={40} /><span>{c.nombre}</span>
+        </button>
+      ))}
+      {todas ? (
+        <button type="button" onClick={onNueva}><span class="ficha hueca"><Plus size={20} aria-hidden="true" /></span><span>Nueva</span></button>
+      ) : (
+        <button type="button" onClick={() => setTodas(true)}><Ficha icono="puntos" color="gris" /><span>Ver todas</span></button>
+      )}
+    </div>
+  );
+}
+
+function ElegirGasto({ datos, onElegir, onCerrar }: { datos: Datos; onElegir: (m: Movimiento) => void; onCerrar: () => void }) {
+  const [texto, setTexto] = useState('');
+  const devuelto = devueltoPorGasto(datos.movimientos);
+  const lista = datos.movimientos
+    .filter((m) => m.tipo === 'gasto' && (devuelto.get(m.id) ?? 0) < m.monto)
+    .filter((m) => {
+      const d = describir(m, datos);
+      return normalizar(`${d.titulo} ${d.categoria} ${m.nota} ${m.monto}`).includes(normalizar(texto));
+    })
+    .sort(compararRecientes)
+    .slice(0, 40);
+  return (
+    <Hoja titulo="¿Qué gasto te devolvieron?" onCerrar={onCerrar}>
+      <div class="busqueda"><label><input type="search" placeholder="Buscar gasto" aria-label="Buscar gasto" value={texto} onInput={(e) => setTexto(e.currentTarget.value)} /></label></div>
+      {lista.length === 0 && <Vacio><p>No hay gastos que coincidan. Si el gasto no está en la app, regístralo primero.</p></Vacio>}
+      <div class="grupo">
+        {lista.map((m) => {
+          const d = describir(m, datos);
+          return (
+            <button key={m.id} type="button" class="fila" onClick={() => onElegir(m)}>
+              <Ficha icono={d.icono} color={d.color} />
+              <span class="fila-texto"><strong>{d.titulo}</strong><small>{fechaCorta(m.fecha)} · {d.categoria}</small></span>
+              <span class="fila-monto cifra">{formatearPesos(m.monto - (devuelto.get(m.id) ?? 0))}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Hoja>
+  );
+}

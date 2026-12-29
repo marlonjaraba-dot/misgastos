@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'preact/hooks';
+import { House, List, Menu, Plus, Wallet } from 'lucide-preact';
+import { Avisos, cerrarAviso } from './ui/avisos';
+import { useRuta, type Ruta } from './ui/ruta';
+import { activarActualizacion, registrarServicio } from './pwa/actualizacion';
+import { Inicio } from './pantallas/Inicio';
+import { Movimientos } from './pantallas/Movimientos';
+import { Formulario } from './pantallas/Formulario';
+import { Cuentas, DetalleCuenta } from './pantallas/Cuentas';
+import { Categorias } from './pantallas/Categorias';
+import { Copias } from './pantallas/Copias';
+import { Instalar, Mas } from './pantallas/Mas';
+
+function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
+  switch (seccion) {
+    case 'movimientos': return <Movimientos />;
+    case 'cuentas': return <Cuentas key={id ?? ''} crear={id === 'nueva'} />;
+    case 'cuenta': return <DetalleCuenta key={id} id={id ?? ''} />;
+    case 'categorias': return <Categorias />;
+    case 'copias': return <Copias />;
+    case 'mas': return <Mas />;
+    case 'instalar': return <Instalar />;
+    case 'nuevo': return <Formulario key="nuevo" consulta={consulta} />;
+    case 'movimiento': return <Formulario key={id} id={id} consulta={consulta} />;
+    default: return <Inicio />;
+  }
+}
+
+const PESTANAS = [
+  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar'] },
+  { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
+  { ruta: 'cuentas', texto: 'Cuentas', icono: Wallet, secciones: ['cuentas', 'cuenta'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'categorias', 'copias'] },
+];
+
+export function App() {
+  const ruta = useRuta();
+  const [hayNueva, setHayNueva] = useState(false);
+  useEffect(() => { void registrarServicio(() => setHayNueva(true)).catch(console.error); }, []);
+  // Al volver a la app después de medianoche, "hoy" debe recalcularse.
+  const [, pintar] = useState(0);
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible') pintar((n) => n + 1); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+
+  const seccion = ruta.partes[0];
+  const enFormulario = seccion === 'nuevo' || seccion === 'movimiento';
+  // El aviso anterior taparía el teclado al registrar varios movimientos seguidos.
+  useEffect(() => { if (enFormulario) cerrarAviso(); }, [enFormulario]);
+  const enlace = ({ ruta: r, texto, icono: Dibujo, secciones }: (typeof PESTANAS)[number]) => (
+    <a key={r} href={`#/${r}`} aria-current={secciones.includes(seccion) ? 'page' : undefined}><Dibujo size={24} aria-hidden="true" /><span>{texto}</span></a>
+  );
+  return (
+    <>
+      {hayNueva && !enFormulario && (
+        <div class="nueva-version" role="status">
+          <span>Hay una versión nueva de MisGastos.</span>
+          <button type="button" onClick={activarActualizacion}>Actualizar</button>
+        </div>
+      )}
+      <Pantalla {...ruta} />
+      {!enFormulario && (
+        <nav class="barra" aria-label="Principal">
+          {PESTANAS.slice(0, 2).map(enlace)}
+          <a class="registrar" href="#/nuevo" aria-label="Registrar movimiento"><Plus size={30} strokeWidth={2.5} aria-hidden="true" /></a>
+          {PESTANAS.slice(2).map(enlace)}
+        </nav>
+      )}
+      <Avisos arriba={enFormulario} />
+    </>
+  );
+}

@@ -1,0 +1,33 @@
+{
+  "name": "misgastos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MisGastos: gastos e ingresos personales en el iPhone, sin servidor.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "tipos": "tsc --noEmit",
+    "probar": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "e2e": "npm run build && npm run build:prueba && playwright test",
+    "iconos": "node herramientas/generar-iconos.mjs",
+    "build:prueba": "VERSION_APP=99.0.0-prueba vite build --outDir dist-nueva",
+    "webkitgtk": "node e2e/webkitgtk.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "lucide-preact": "^1.96.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
