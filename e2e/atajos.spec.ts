@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { elegirArchivo } from './ayudas';
+import { elegirArchivo, guardar } from './ayudas';
 import { archivoFicticio, copiaFicticia } from './ficticio';
 
 async function preparar(page: Page, app = 'misgastos') {
@@ -268,7 +268,7 @@ test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un g
   await page.getByRole('button', { name: 'Repetir con fecha de hoy' }).click();
   await expect(page.getByRole('heading', { name: 'Nuevo movimiento' })).toBeVisible();
   await expect(page.getByLabel('Dónde o a quién')).toHaveValue('Café de Prueba');
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await guardar(page, 'Guardar gasto');
   await page.goto('/misgastos/#/movimientos');
   await expect(page.getByRole('link', { name: /Café de Prueba/ })).toHaveCount(2);
 });

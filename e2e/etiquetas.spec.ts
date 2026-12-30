@@ -60,7 +60,8 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
   await page.getByRole('link', { name: /^Regalo de mamá/ }).click();
   await expect(page.getByText('1 movimiento · Gastos $45.900')).toBeVisible();
   await abrir(page, 'movimientos');
-  await page.getByRole('button', { name: 'Filtros' }).click();
+  await expect(page.locator('h1')).toHaveText('Movimientos');
+  await page.getByRole('button', { name: 'Filtros', exact: true }).click();
   await page.getByLabel('Etiqueta').selectOption('Amazon');
   await page.getByLabel('Monto mínimo').fill('50000');
   await page.getByRole('button', { name: 'Ver 1 movimiento' }).click();

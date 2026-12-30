@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cargar, registrarGasto, tiquete } from './ayudas';
+import { cargar, registrarGasto, tiquete, guardar } from './ayudas';
 import { copiaConHistoria } from './ficticio';
 
 const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
@@ -110,7 +110,7 @@ test('recurrente que pregunta: registrar con otro monto, omitir, pausar y no dup
   await page.getByRole('button', { name: /^Monto/ }).click();
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Borrar' }).click();
   for (const t of ['7', '000']) await page.getByRole('button', { name: t, exact: true }).click();
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await guardar(page, 'Guardar gasto');
   await expect(tarjeta).toBeHidden();
   await abrir(page, 'recurrentes');
   await expect(page.getByRole('button', { name: /Energía Ficticia.*10 de may/ })).toContainText('$90.000');
