@@ -210,6 +210,7 @@ input[type='date']::-webkit-date-and-time-value { text-align: right; }
 .interruptor input { appearance: none; -webkit-appearance: none; margin: 0; width: 52px; height: 32px; border-radius: 16px; background: var(--tinta-2); position: relative; transition: background .15s; }
 .interruptor input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .interruptor input:checked { background: var(--entra); }
+.interruptor input:disabled { opacity: .45; }
 .interruptor input:checked::after { transform: translateX(20px); }
 .busqueda { display: flex; gap: 8px; }
 .busqueda label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; background: var(--papel); border-radius: 14px; color: var(--tinta-2); }

@@ -4,6 +4,7 @@ interface Aviso {
   texto: string;
   tono?: 'error';
   deshacer?: () => unknown;
+  accion?: { texto: string; hacer: () => unknown };
 }
 
 let actual: Aviso | null = null;
@@ -13,7 +14,7 @@ let refrescar: (() => void) | null = null;
 export function avisar(texto: string, opciones: Omit<Aviso, 'texto'> = {}): void {
   actual = { texto, ...opciones };
   clearTimeout(reloj);
-  reloj = setTimeout(cerrarAviso, opciones.deshacer ? 8000 : 4000);
+  reloj = setTimeout(cerrarAviso, opciones.deshacer || opciones.accion ? 8000 : 4000);
   refrescar?.();
 }
 
@@ -32,6 +33,7 @@ export function Avisos({ arriba }: { arriba: boolean }) {
     return () => { refrescar = null; };
   }, []);
   const aviso = actual;
+  const boton = aviso?.deshacer ? { texto: 'Deshacer', hacer: aviso.deshacer } : aviso?.accion;
   // Como popover queda por encima de las hojas abiertas (iOS 17 en adelante).
   useLayoutEffect(() => {
     const el = ref.current;
@@ -44,9 +46,7 @@ export function Avisos({ arriba }: { arriba: boolean }) {
       {aviso && (
         <div class={`aviso ${aviso.tono ?? ''}`}>
           <span onClick={cerrarAviso}>{aviso.texto}</span>
-          {aviso.deshacer && (
-            <button type="button" onClick={() => { const f = aviso.deshacer!; cerrarAviso(); f(); }}>Deshacer</button>
-          )}
+          {boton && <button type="button" onClick={() => { cerrarAviso(); boton.hacer(); }}>{boton.texto}</button>}
         </div>
       )}
     </div>

@@ -210,17 +210,17 @@ Si pasas dinero entre dos bancos tuyos, la app te pregunta si fue entre tus cuen
 
 El iPhone no deja que una app web abra un archivo por su cuenta. Un atajo lo copia, y el botón **Importar movimientos** de la app importa lo copiado de una vez, sin vista previa, y te lleva a lo que falta por clasificar.
 
-Con Apple Intelligence 🍏, toca **Más → Atajos y SMS → Copiar texto para Atajos** y pégalo al crear un atajo nuevo. Si no, crea un atajo **Copiar movimientos** con tres acciones:
+Con Apple Intelligence 🍏, toca **Más → Atajos y SMS → Crear los atajos → Copiar movimientos** y pega el texto en Atajos. Si no, crea un atajo **Copiar movimientos** con tres acciones:
 
 1. «Obtener archivo», con la ruta `misgastos-movimientos.txt`.
 2. «Obtener texto de la entrada».
 3. «Copiar al portapapeles». En sus opciones, activa **Solo local** para que no pase a tus otros equipos ⚠️.
 
-Ejecútalo, abre MisGastos y toca **Importar movimientos**. En Inicio aparece después de tu primera importación; antes está en **Por clasificar**. Si el iPhone muestra un globo **Pegar**, tócalo: es el permiso de iOS para leer lo copiado.
+Ejecútalo, abre MisGastos y toca **Importar movimientos**. Si no hay nada nuevo copiado, la app te ofrece ejecutar el atajo por ti: se abre Atajos y, al terminar, vuelves y tocas el botón otra vez. El atajo debe llamarse exactamente **Copiar movimientos**. En Inicio aparece después de tu primera importación; antes está en **Por clasificar**. Si el iPhone muestra un globo **Pegar**, tócalo: es el permiso de iOS para leer lo copiado.
 
 Para no tener que ejecutarlo aparte, elige una de estas opciones:
 
-- **Al abrir la app** ⚠️. Agrega al atajo una automatización **App** 🍏, elige MisGastos y **Al abrirse**. Es la más corta, pero no pude confirmar que las apps web aparezcan en esa lista.
+- **Al abrir la app** ⚠️. Agrega al atajo una automatización **App** 🍏, elige MisGastos y **Al abrirse**. Es la más corta, pero puede que no sirva: según la ayuda de la app One Sec, estas automatizaciones no se activan con apps web abiertas desde la pantalla de inicio.
 - **Desde un ícono.** En los detalles del atajo, toca **Agregar a pantalla de inicio** 🍏. Como última acción puedes agregar «Abrir app» con MisGastos, si aparece en la lista ⚠️.
 - **A una hora fija.** Agrega una automatización **Hora del día** 🍏, por ejemplo a las 8:00 p. m., y al final del atajo la acción «Mostrar notificación» con el texto `Abre MisGastos y toca Importar movimientos`. Con el iPhone bloqueado puede no copiar ⚠️.
 
@@ -245,12 +245,18 @@ No borres `misgastos-categorias.json`.
 
 ## 7. Crear los atajos con una descripción
 
-Solo con Apple Intelligence e iOS 27 🍏. Toca **+** en Atajos y pega el texto. Después compara el resultado con las acciones de arriba, porque puede cambiar detalles.
+Solo con Apple Intelligence e iOS 27 🍏. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos** y toca el que quieras: se copia su texto y se abre Atajos en un atajo nuevo 🍏. Pégalo y compara el resultado con las acciones de arriba, porque puede cambiar detalles.
+
+Incluye la pregunta de la categoría solo si activas **Preguntar la categoría**. Para eso necesitas el archivo de la sección 1.
+
+Una app no puede instalar automatizaciones por su cuenta, y ningún enlace acepta la descripción ya escrita: por eso hay que pegarla.
+
+Estos son los textos, con la pregunta incluida:
 
 **SMS**
 
 ```text
-Cuando reciba un mensaje que contenga "recibiste", "compraste", "pagaste", "transferiste", "transferencia exitosa" o "retiraste":
+Crea un atajo llamado "MisGastos SMS" que se ejecute cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa":
 1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
@@ -266,7 +272,7 @@ Cuando reciba un mensaje que contenga "recibiste", "compraste", "pagaste", "tran
 **Apple Pay**
 
 ```text
-Cuando haga un pago con mis tarjetas de Apple Pay:
+Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando haga un pago con mis tarjetas de Apple Pay:
 1. Genera un número aleatorio entre 100000 y 999999.
 2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo.
@@ -276,6 +282,37 @@ Cuando haga un pago con mis tarjetas de Apple Pay:
 7. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
 8. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
 ```
+
+**Nequi**
+
+```text
+Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste":
+1. Crea un texto con "Nequi: ", el título de la notificación, un punto y el mensaje de la notificación.
+2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+3. Genera un número aleatorio entre 100000 y 999999.
+4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
+6. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+7. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+8. Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.
+9. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
+10. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
+11. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+```
+
+**Copiar movimientos**
+
+```text
+Crea un atajo llamado "Copiar movimientos":
+1. Obtén el archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.
+2. Obtén el texto de ese archivo.
+3. Copia el texto al portapapeles, solo en este iPhone.
+No cambies ni borres el archivo, y no muestres nada.
+```
+
+### Pasarlos a otro iPhone
+
+Desde iOS 27, un atajo compartido lleva sus automatizaciones, y llegan **desactivadas** ⚠️. Cuando los tuyos funcionen, abre cada uno, toca **Compartir → Copiar enlace de iCloud** 🍏 y guarda los enlaces en un lugar privado: quien tenga uno puede ver el contenido del atajo. En el otro iPhone, abre el enlace, agrégalo y activa sus automatizaciones.
 
 ## Si algo falla
 

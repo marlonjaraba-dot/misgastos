@@ -5,13 +5,13 @@ import {
 } from '../dominio/bandeja';
 import { guardarMovimiento } from '../dominio/operaciones';
 import type { Categoria, Datos, Detectado } from '../dominio/tipos';
+import { ARCHIVO_MOVIMIENTOS } from '../dominio/textosAtajos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { Encabezado, Vacio } from '../ui/basicos';
 import { Ficha } from '../ui/iconos';
 import { useImportar } from './Importar';
 import { detalleDetectado } from './Pregunta';
 
-export const ARCHIVO_MOVIMIENTOS = 'misgastos-movimientos.txt';
 
 export function Pendientes() {
   const datos = useDatos();

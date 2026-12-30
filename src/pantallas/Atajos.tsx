@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ChevronRight, ClipboardPaste, Copy, ExternalLink, FlaskConical, Plus, Tags, Trash2 } from 'lucide-preact';
+import { ArrowDownToLine, ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA, NOMBRE_OPERACION } from '../dominio/nombres';
 import { nombreRepetido, nuevoId, porOrden } from '../dominio/operaciones';
+import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, CREAR_ATAJO, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
 import { compilarFrase, EJEMPLOS_FICTICIOS, leerSms, NOMBRE_MOTIVO_IGNORAR, proponerFrase, reglaPara, type Lectura } from '../dominio/sms';
 import { OPERACIONES, type Cambio, type Datos, type Frase, type ReglaBanco } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
@@ -13,17 +14,8 @@ import { avisar } from '../ui/avisos';
 import { CampoTexto, Encabezado, Hoja, Selector } from '../ui/basicos';
 import { Entregar } from '../ui/entregar';
 import { ir } from '../ui/ruta';
-import { ARCHIVO_MOVIMIENTOS } from './Pendientes';
 
 const GUIA = 'https://github.com/marlonjaraba-dot/misgastos/blob/main/docs/atajos.md';
-export const ARCHIVO_CATEGORIAS = 'misgastos-categorias.json';
-/** Para crear el atajo con Apple Intelligence. */
-const ATAJO_COPIAR = `Crea un atajo llamado "Copiar movimientos":
-1. Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.
-2. Obtén el texto de ese archivo.
-3. Copia el texto al portapapeles, solo en este iPhone.
-No cambies ni borres el archivo, y no muestres nada.`;
-
 /** Las categorías cambiaron desde la última vez que se guardó el archivo para Atajos. */
 export const categoriasDesactualizadas = (datos: Datos): boolean =>
   datos.ajustes.categoriasEnAtajos !== null && datos.ajustes.categoriasEnAtajos !== categoriasParaAtajos(datos);
@@ -39,6 +31,7 @@ export function Atajos() {
   const datos = useDatos();
   const [archivo, setArchivo] = useState<{ archivo: File; contenido: string } | null>(null);
   const [regla, setRegla] = useState<ReglaBanco | 'nueva' | null>(null);
+  const [creando, setCreando] = useState(false);
   const reglas = [...datos.reglas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const { categoriasEnAtajos } = datos.ajustes;
   const cambio = categoriasDesactualizadas(datos);
@@ -46,36 +39,22 @@ export function Atajos() {
     const contenido = categoriasParaAtajos(datosActuales());
     setArchivo({ archivo: new File([contenido], ARCHIVO_CATEGORIAS, { type: 'application/json' }), contenido });
   };
-  const copiarTexto = async () => {
-    try {
-      await navigator.clipboard.writeText(ATAJO_COPIAR);
-      avisar('Texto copiado. Pégalo en Atajos.');
-    } catch {
-      avisar('No se pudo copiar. El texto también está en la guía.', { tono: 'error' });
-    }
-  };
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="mas" />
       <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los SMS del banco en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
+        <button type="button" class="fila menu" onClick={() => setCreando(true)}>
+          <WandSparkles size={22} aria-hidden="true" />
+          <span class="fila-texto"><strong>Crear los atajos</strong><small>Abre Atajos con el texto listo para pegar</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
         <a class="fila menu" href={GUIA} target="_blank" rel="noreferrer">
           <ExternalLink size={22} aria-hidden="true" />
           <span class="fila-texto"><strong>Guía de las automatizaciones</strong><small>Se abre en Safari, con internet</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>
       </div>
-
-      <section>
-        <div class="seccion"><h2>Importar sin elegir el archivo</h2></div>
-        <p class="ayuda">El iPhone no deja que MisGastos abra el archivo por su cuenta. Un atajo lo copia y la app importa lo copiado.</p>
-        <ol class="pasos">
-          <li><span>En Atajos, toca <strong>+</strong> y pega este texto donde te pide describir el atajo. Necesita Apple Intelligence; si no la tienes, sigue la guía.</span></li>
-          <li><span>Ejecuta <strong>Copiar movimientos</strong> y abre MisGastos.</span></li>
-          <li><span>Toca <strong>Importar movimientos</strong>.</span></li>
-        </ol>
-        <button type="button" class="boton ancho" onClick={copiarTexto}><Copy size={18} /> Copiar texto para Atajos</button>
-      </section>
 
       <section>
         <div class="seccion"><h2>Categorías para Atajos</h2></div>
@@ -130,8 +109,54 @@ export function Atajos() {
           <p>Toca el botón, elige «Guardar en Archivos» y guárdalo en <strong>iCloud Drive → Atajos</strong>. Si ya existe, elige <strong>Reemplazar</strong> y no cambies el nombre.</p>
         </Entregar>
       )}
+      {creando && <CrearAtajos sinCategorias={categoriasEnAtajos === null} onCerrar={() => setCreando(false)} />}
       {regla && <FormRegla regla={regla === 'nueva' ? null : regla} onCerrar={() => setRegla(null)} />}
     </main>
+  );
+}
+
+const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono: typeof Nfc }> = [
+  { clase: 'sms', nombre: 'SMS del banco', detalle: 'Recibiste, transferiste, pagaste…', Icono: MessageSquareText },
+  { clase: 'applepay', nombre: 'Apple Pay', detalle: 'Monto, comercio y tarjeta', Icono: Nfc },
+  { clase: 'copiar', nombre: 'Copiar movimientos', detalle: 'Para importar sin elegir el archivo', Icono: ArrowDownToLine },
+  { clase: 'nequi', nombre: 'Avisos de Nequi', detalle: 'Opcional: lee sus notificaciones', Icono: Smartphone },
+];
+
+function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCerrar: () => void }) {
+  const [preguntar, setPreguntar] = useState(false);
+  const abrir = async (clase: ClaseAtajo) => {
+    try {
+      await navigator.clipboard.writeText(textoAtajo(clase, preguntar));
+    } catch {
+      return avisar('No se pudo copiar. El texto también está en la guía.', { tono: 'error' });
+    }
+    avisar('Texto copiado. Pégalo en Atajos.');
+    location.href = CREAR_ATAJO;
+  };
+  return (
+    <Hoja titulo="Crear los atajos" onCerrar={onCerrar}>
+      <p class="ayuda">El iPhone no deja que una app instale automatizaciones. Al tocar uno se copia su descripción y se abre Atajos para que la pegues. Necesita iOS 27 con Apple Intelligence.</p>
+      <div class="grupo">
+        {ATAJOS.map(({ clase, nombre, detalle, Icono }) => (
+          <a key={clase} class="fila menu" href={CREAR_ATAJO} onClick={(e) => { e.preventDefault(); void abrir(clase); }}>
+            <Icono size={22} aria-hidden="true" />
+            <span class="fila-texto"><strong>{nombre}</strong><small>{detalle}</small></span>
+            <ExternalLink size={20} aria-hidden="true" />
+          </a>
+        ))}
+        <label class="interruptor">
+          <span><strong>Preguntar la categoría</strong><small>{sinCategorias ? 'Antes, guarda el archivo de categorías' : 'Atajos la pide al llegar cada aviso'}</small></span>
+          <input type="checkbox" role="switch" checked={preguntar} disabled={sinCategorias} onChange={(e) => setPreguntar(e.currentTarget.checked)} />
+        </label>
+      </div>
+      <h3>En Atajos</h3>
+      <ol class="pasos">
+        <li><span>Pega el texto donde te pide describir el atajo. Si no ves dónde, toca <strong>+</strong>.</span></li>
+        <li><span>Revisa que cada automatización quede <strong>activada</strong> y que no pida confirmación.</span></li>
+        <li><span>En <strong>ⓘ → Privacidad</strong>, permite ejecutarlo con el dispositivo bloqueado.</span></li>
+        <li><span>Si ya tenías uno igual, prueba el nuevo y borra el anterior. Con los dos, cada aviso llega dos veces.</span></li>
+      </ol>
+    </Hoja>
   );
 }
 

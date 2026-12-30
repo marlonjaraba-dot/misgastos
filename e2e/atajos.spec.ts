@@ -202,6 +202,11 @@ test('importar de una vez lo que copió el atajo', async ({ page, context, brows
   await importar.click();
   await expect(hoja).toContainText('Este botón importa lo que copia tu atajo');
   await expect(hoja.getByRole('button', { name: 'Elegir el archivo' })).toBeVisible();
+  // El atajo se puede ejecutar desde aquí; al volver, el mismo botón importa.
+  await hoja.getByRole('button', { name: 'Ejecutar el atajo' }).click();
+  await expect(hoja).toContainText('regresa a MisGastos y toca el botón');
+  if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/33-traer.png' }); }
+  await expect(hoja.getByRole('button', { name: 'Importar movimientos' })).toBeVisible();
   await hoja.getByRole('button', { name: 'Cerrar' }).click();
   await expect(page.locator('.tarjeta')).toHaveCount(0);
 
@@ -228,7 +233,33 @@ test('importar de una vez lo que copió el atajo', async ({ page, context, brows
   await page.goto('/misgastos/#/');
   await importar.click();
   await expect(page.getByText('No hay movimientos nuevos.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Traer más' })).toBeVisible();
   await expect(page.locator('h1')).toHaveText('Por clasificar');
+});
+
+test('crear los atajos: copia la descripción y abre Atajos', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Solo Chromium permite dar permiso al portapapeles en la prueba');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const hoja = page.getByRole('dialog');
+  // Solo está en la configuración, no en las pantallas de uso diario.
+  for (const ruta of ['', 'pendientes']) {
+    await page.goto(`/misgastos/#/${ruta}`);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.getByText('Crear los atajos')).toHaveCount(0);
+  }
+  await page.goto('/misgastos/#/atajos');
+  await page.getByRole('button', { name: 'Crear los atajos' }).click();
+  await expect(hoja.getByRole('switch')).toBeDisabled();
+  if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/32-crear-atajos.png' }); }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await hoja.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const [nombre, contiene] of [['SMS del banco', '"transferiste"'], ['Apple Pay', 'tipo = applepay'], ['Copiar movimientos', 'portapapeles'], ['Avisos de Nequi', 'app Nequi']] as const) {
+    const enlace = hoja.getByRole('link', { name: nombre });
+    await expect(enlace).toHaveAttribute('href', 'shortcuts://create-shortcut');
+    await enlace.click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(contiene);
+  }
+  await expect(page.getByText('Texto copiado. Pégalo en Atajos.')).toBeVisible();
 });
 
 test('entiende las líneas que el atajo escribió como texto', async ({ page }) => {
