@@ -27,7 +27,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 ## Primeros pasos
 
 1. En **Cuentas**, abre Efectivo y toca **Editar** para poner lo que tienes hoy.
-2. Agrega tus bancos, billeteras y tarjetas de crédito con su saldo o deuda actual. Si el nombre incluye Nequi, Bancolombia, BBVA, DaviPlata o Davivienda, la cuenta muestra su ícono. Los íconos son marcas de cada entidad; esta app no tiene relación con ellas.
+2. Agrega tus bancos, billeteras y tarjetas de crédito con su saldo o deuda actual. Si el nombre incluye el de tu banco o billetera, como Nequi, Bancolombia, BBVA, Banco de Bogotá, Nu o Lulo, la cuenta muestra su ícono. Hay 26 entidades colombianas; las demás usan uno genérico. Los íconos son marcas de cada entidad; esta app no tiene relación con ellas.
 3. Registra con el botón amarillo.
 
 Cómo cuenta cada cosa:

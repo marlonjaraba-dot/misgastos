@@ -1,5 +1,6 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bancoDeCuenta } from '../src/dominio/bancos';
+import { bancoDeCuenta, CLAVES_BANCO, nombreBanco } from '../src/dominio/bancos';
 import { cambiosImportacion, prepararImportacion } from '../src/dominio/importacion';
 import { borradorDetectado, clasificar, guardarDividido, pendientes } from '../src/dominio/bandeja';
 import { agrupar, compararMes } from '../src/dominio/estadisticas';
@@ -121,6 +122,13 @@ describe('ícono del banco', () => {
   it('lo reconoce por el nombre de la cuenta, sin confundir los parecidos', () => {
     expect(['Nequi', 'Mi Bancolombia', 'BBVA ahorros', 'DaviPlata', 'Davi Plata', 'Davivienda', 'Visa BANCOLOMBIA'].map(bancoDeCuenta))
       .toEqual(['nequi', 'bancolombia', 'bbva', 'daviplata', 'daviplata', 'davivienda', 'bancolombia']);
-    expect(['Ahorros', 'Banco Ficticio', 'Efectivo', ''].map(bancoDeCuenta)).toEqual([null, null, null, null]);
+    expect(['Ahorros', 'Banco Ficticio', 'Efectivo', '', 'Fondo popular', 'Casa Bogotá', 'Menú del día', 'Pichincha'].map(bancoDeCuenta)).toEqual(Array(8).fill(null));
+    expect(['Banco de Bogotá', 'Bogotá', 'Bco Occidente', 'AV Villas', 'Scotiabank Colpatria', 'Davibank', 'Nu', 'NuBank', 'CMR Falabella', 'Itaú nómina', 'Ualá', 'Global 66', 'Bancoomeva'].map(bancoDeCuenta))
+      .toEqual(['bogota', 'bogota', 'occidente', 'avvillas', 'davibank', 'davibank', 'nu', 'nu', 'falabella', 'itau', 'uala', 'global66', 'bancoomeva']);
+  });
+
+  it('cada banco tiene su ícono y se reconoce por su nombre', () => {
+    expect(readdirSync('src/bancos').sort()).toEqual(CLAVES_BANCO.map((b) => `${b}.webp`).sort());
+    for (const b of CLAVES_BANCO) expect(bancoDeCuenta(nombreBanco(b))).toBe(b);
   });
 });
