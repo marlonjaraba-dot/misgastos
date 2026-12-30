@@ -122,7 +122,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await page.getByRole('link', { name: /Salud.*Tarjeta Ejemplo/ }).click();
   await page.getByRole('button', { name: 'Registrar devolución' }).click();
   await marcar(page, ['7', '0', '0', '000']);
-  await guardar(page, 'Guardar devolución');
+  await page.getByRole('button', { name: 'Guardar devolución' }).click();
   await expect(page.getByText('De ese gasto quedan $600.000 por devolver.')).toBeVisible();
   await page.getByRole('button', { name: 'Borrar' }).click();
   await guardar(page, 'Guardar devolución');
