@@ -493,3 +493,44 @@ describe('dinero propio y cuentas que faltan', () => {
     expect(parecePropia(otroAjeno, datos)).toBeNull();
   });
 });
+
+describe('correos del banco', () => {
+  const correo = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'correo', id, fecha: '2026-03-10T12:40:00-05:00', texto });
+  const FICHA = ['Tarjeta terminada en: *0000', 'Fecha de la operación: 2026-03-09', 'Establecimiento: Merpago*mercadoli', 'Valor: $84,500.00', 'Hora: 12:52'];
+  const armar = (union: string, final = '') => `BBVA: Compra Exitosa. Detalles de la operación:${union}${FICHA.join(union)}${final}`;
+  const leer = (texto: string) => pendientes(aplicar(datosPrueba(), cambiosImportacion(prepararImportacion(correo('c1', texto), datosPrueba(), AHORA))))[0]!;
+
+  it('lee los datos por su nombre, con cualquier separación', () => {
+    const esperado = {
+      origen: 'correo', operacion: 'compra', monto: 84_500, contraparte: 'Merpago*mercadoli', banco: 'BBVA', fuente: 'BBVA *0000',
+      fecha: '2026-03-09', hora: '12:52', dudas: [],
+    };
+    for (const texto of [armar('\n\n• '), armar(' '), armar('\n'), armar(' ', ' Gracias por utilizar nuestros Canales Transaccionales. Como medida'), armar('\n- ', '\n\nGracias por utilizar')]) {
+      expect(leer(texto), texto).toMatchObject(esperado);
+    }
+    expect(describirDetectado(leer(armar(' ')))).toContain('$84.500 en Merpago*mercadoli');
+    expect(borradorDetectado(leer(armar(' ')), datosPrueba())).toMatchObject({ tipo: 'gasto', medio: 'tarjeta', etiquetas: ['Mercado Libre'] });
+  });
+
+  it('también si el atajo escribió la línea como texto, con saltos y comillas sueltas', () => {
+    const cruda = `{"v": 1, "tipo": "correo", "id": "c9", "fecha": "2026-03-10T12:40:00-05:00", "texto": "${armar('\n\n• ')}"}`;
+    const v = prepararImportacion(`${cruda}\n${correo('c10', armar(' ').replace('84,500', '91,300'))}\n`, datosPrueba(), AHORA);
+    expect(v.nuevos.map((d) => [d.origen, d.monto, d.contraparte])).toEqual([['correo', 84_500, 'Merpago*mercadoli'], ['correo', 91_300, 'Merpago*mercadoli']]);
+  });
+
+  it('un archivo con solo correos cuenta como movimientos copiados', () => {
+    expect(traeMovimientos(correo('c1', armar(' ')))).toBe(true);
+  });
+
+  it('un correo con otros datos queda señalado, no se pierde', () => {
+    expect(leer('BBVA: Retiro Exitoso.')).toMatchObject({ origen: 'correo', banco: 'BBVA', operacion: 'retiro', monto: null });
+    expect(leer('BBVA: Retiro Exitoso.').dudas).not.toEqual([]);
+  });
+
+  it('pregunta si es el mismo pago cuando también avisó Apple Pay', () => {
+    const pagado = JSON.stringify({ v: '1', tipo: 'applepay', id: 'a1', fecha: '2026-03-09T12:52:30-05:00', monto: '$84.500', comercio: 'Mercado Libre', tarjeta: 'BBVA' });
+    const datos = aplicar(datosPrueba(), cambiosImportacion(prepararImportacion([pagado, correo('c1', armar(' '))].join('\n'), datosPrueba(), AHORA)));
+    const d = pendientes(datos).find((x) => x.origen === 'correo')!;
+    expect(parecidos(d, datos).map((p) => p.otro.id)).toEqual(['a1']);
+  });
+});

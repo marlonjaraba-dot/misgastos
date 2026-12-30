@@ -21,6 +21,9 @@ const TIPO: Record<NonNullable<Detectado['operacion']>, TipoMovimiento> = {
 };
 
 /** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
+/** SMS, notificación o correo: el dato viene en un texto que hay que leer. */
+export const esMensaje = (d: Detectado): boolean => d.origen === 'sms' || d.origen === 'correo';
+
 export const llegoVacio = (d: Detectado): boolean => d.origen === 'applepay' && d.monto === null && !d.contraparte && !d.fuente;
 
 export function describirDetectado(d: Detectado): string {
@@ -78,7 +81,7 @@ export interface CuentaProbable {
 export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const activas = datos.cuentas.filter((c) => !c.archivada);
   const activa = (id: Id | null | undefined) => activas.find((c) => c.id === id) ?? null;
-  const regla = d.origen === 'sms' ? datos.reglas.find((r) => r.nombre === d.banco) : undefined;
+  const regla = esMensaje(d) ? datos.reglas.find((r) => r.nombre === d.banco) : undefined;
   const deRegla = activa(regla?.cuentaId);
   if (deRegla) return { cuenta: deRegla, segura: true };
   const clave = normalizar(d.fuente);
@@ -387,7 +390,7 @@ export function datosDeSms(texto: string, reglas: ReglaBanco[], recibido: string
 /** Al cambiar las reglas se vuelven a leer los SMS que siguen pendientes. */
 export function releerPendientes(datos: Datos, reglas: ReglaBanco[]): Cambio[] {
   return datos.detectados.flatMap((d): Cambio[] => {
-    if (d.estado !== 'pendiente' || d.origen !== 'sms' || !d.texto) return [];
+    if (d.estado !== 'pendiente' || !esMensaje(d) || !d.texto) return [];
     const { lectura } = datosDeSms(d.texto, reglas, d.recibido);
     // Lo que ya se entendía no se pierde por una regla nueva que no aplica a este mensaje.
     if (lectura.monto === null && d.monto !== null) return [];

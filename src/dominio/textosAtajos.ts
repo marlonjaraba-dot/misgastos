@@ -10,7 +10,7 @@ export const ATAJO_COPIAR = 'Copiar movimientos';
 export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 export const EJECUTAR_COPIAR = `shortcuts://run-shortcut?name=${encodeURIComponent(ATAJO_COPIAR)}`;
 
-export type ClaseAtajo = 'sms' | 'applepay' | 'copiar' | 'nequi';
+export type ClaseAtajo = 'sms' | 'applepay' | 'copiar' | 'nequi' | 'correo';
 
 const ID = [
   'Genera un número aleatorio entre 100000 y 999999.',
@@ -51,6 +51,10 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
       ['Crea un texto con "Nequi: ", el título de la notificación, un punto y el mensaje de la notificación.', ocultar('ese texto'), ...ID,
         diccionario('sms', 'texto = el texto con los números reemplazados'), AGREGAR], SEGUN_MENSAJE,
       'Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste":');
+    case 'correo': return cerrar(
+      ['Obtén como texto el contenido del correo.', 'En ese texto, busca coincidencias con la expresión regular Detalles de la operaci[\\s\\S]{0,400}', ocultar('la primera coincidencia'), ...ID,
+        diccionario('correo', 'texto = "BBVA: ", el asunto del correo, un punto, un espacio y la coincidencia con los números reemplazados'), AGREGAR], SOLO_GASTO,
+      'Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba un correo de BBVA que tenga "Exitos" en el asunto:');
     case 'copiar': return escribir(`Crea un atajo llamado "${ATAJO_COPIAR}":`, [
       `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.`,
       'Obtén el texto de ese archivo.',

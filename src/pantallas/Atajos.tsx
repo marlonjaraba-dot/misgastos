@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownToLine, ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
+import { ArrowDownToLine, ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, Mail, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
@@ -42,7 +42,7 @@ export function Atajos() {
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="mas" />
-      <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los SMS del banco en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
+      <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los avisos del banco en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
         <button type="button" class="fila menu" onClick={() => setCreando(true)}>
           <WandSparkles size={22} aria-hidden="true" />
@@ -120,6 +120,7 @@ const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono:
   { clase: 'applepay', nombre: 'Apple Pay', detalle: 'Monto, comercio y tarjeta', Icono: Nfc },
   { clase: 'copiar', nombre: 'Copiar movimientos', detalle: 'Para importar sin elegir el archivo', Icono: ArrowDownToLine },
   { clase: 'nequi', nombre: 'Avisos de Nequi', detalle: 'Opcional: lee sus notificaciones', Icono: Smartphone },
+  { clase: 'correo', nombre: 'Correos de BBVA', detalle: 'Con tu correo en la app Mail', Icono: Mail },
 ];
 
 function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCerrar: () => void }) {

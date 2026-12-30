@@ -197,6 +197,18 @@ function obtener(plantilla: string): Compilada | string {
   return c;
 }
 
+/**
+ * Los correos traen cada dato con su nombre: "Establecimiento: X", "Valor: $1".
+ * Se leen por el nombre, sin importar el orden, las viñetas ni los saltos de línea.
+ */
+const OTRO_DATO = String.raw`(?=[\s•*\-]*(?:(?:establecimiento|comercio|valor|monto|hora|fecha|tarjeta|cuenta|ciudad|cuotas|numero|referencia)\b[^:\n]{0,30}:|gracias por\b)|\s*(?:\n|$))`;
+const FICHA_COMERCIO = new RegExp(String.raw`\b(?:establecimiento|comercio)\s*:[\s*]*([^\s][^\n]{0,79}?)${OTRO_DATO}`, 'd');
+const FICHA_MONTO = new RegExp(String.raw`\b(?:valor|monto)\b[^:\n]{0,20}:[\s*]*${HUECOS.monto}`, 'd');
+function leerFicha(texto: string, plegado: string): { monto: string; contraparte: string } | null {
+  const [comercio, monto] = [FICHA_COMERCIO, FICHA_MONTO].map((p) => (p.exec(plegado) as Coincidencia | null)?.indices[1]);
+  return comercio && monto ? { monto: texto.slice(...monto), contraparte: limpiarContraparte(texto.slice(...comercio), false) } : null;
+}
+
 type Coincidencia = RegExpExecArray & { indices: Array<[number, number]> };
 const coincidir = (frases: Frase[], plegado: string) => frases.flatMap((frase) => {
   const c = obtener(frase.plantilla);
@@ -322,8 +334,10 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
   const propias = soloFrase ? [soloFrase] : (regla?.frases ?? []);
   // De las frases del usuario vale el orden. De las generales, la que aparece antes:
   // en "Pagaste $20.000 en X. Recibiste $500 de regalo" el movimiento es el pago.
-  const hallada = coincidir(propias, plegado)[0]
-    ?? (soloFrase ? undefined : coincidir(FRASES_GENERALES, plegado).sort((a, b) => a.m.index - b.m.index)[0]);
+  const propiaHallada = coincidir(propias, plegado)[0];
+  const ficha = propiaHallada || soloFrase ? null : leerFicha(texto, plegado);
+  const hallada = propiaHallada
+    ?? (soloFrase || ficha ? undefined : coincidir(FRASES_GENERALES, plegado).sort((a, b) => a.m.index - b.m.index)[0]);
   if (hallada) {
     const { frase, c, m } = hallada;
     lectura.operacion = frase.operacion;
@@ -338,6 +352,11 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
     });
   }
 
+  if (ficha) {
+    lectura.operacion = HECHOS.find(([, p]) => p.test(plegado))?.[0] ?? 'compra';
+    lectura.contraparte = ficha.contraparte;
+    montoTexto = ficha.monto;
+  }
   if (montoTexto === null) {
     dudas.add('interpretacion');
     lectura.operacion = HECHOS.find(([, p]) => p.test(plegado))?.[0] ?? null;

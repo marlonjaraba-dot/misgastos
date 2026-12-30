@@ -4,7 +4,7 @@ import { enBogota } from './fechas';
 import { interpretarMonto } from './montos';
 import { guardarMovimiento, porOrden } from './operaciones';
 import { limpiarSms, type Motivo } from './sms';
-import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, estaCompleto } from './bandeja';
+import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensaje, estaCompleto } from './bandeja';
 
 /** Respuesta de Atajos que significa "todavía no". */
 export const DESPUES = 'Después';
@@ -136,7 +136,7 @@ const dato = (x: unknown): string => (typeof x === 'object' && x !== null
 function crearDetectado(linea: Linea, ahora: Date): Detectado {
   const o = linea.ok ? linea.objeto : {};
   const tipo = texto(o.tipo).toLowerCase();
-  const conocido = linea.ok && (tipo === 'sms' || tipo === 'applepay');
+  const conocido = linea.ok && (tipo === 'sms' || tipo === 'correo' || tipo === 'applepay');
   const id = texto(o.id).slice(0, 80);
   const cuando = momento(o.fecha, id, ahora);
   const dudas = new Set<Duda>();
@@ -148,8 +148,8 @@ function crearDetectado(linea: Linea, ahora: Date): Detectado {
     ...enBogota(new Date(cuando.iso)), contraparte: '', banco: '', fuente: '', texto: '', dudas: [], respuesta: null,
     distintoDe: [], duplicadoDe: null, movimientoIds: [], recibido: cuando.iso,
   };
-  if (conocido && tipo === 'sms') {
-    base.origen = 'sms';
+  if (conocido && (tipo === 'sms' || tipo === 'correo')) {
+    base.origen = tipo;
   } else if (conocido) {
     // Un número sin comillas perdería los ceros: 100.000 se leería como 100. Se usa como venía escrito.
     const escrito = typeof o.monto === 'number' ? /"monto"\s*:\s*([\d.]+)/.exec(linea.original)?.[1] : undefined;
@@ -216,7 +216,7 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
       previa.arreglados.push(...antes);
     }
     let ignorar: Motivo | null = null;
-    if (final.origen === 'sms' && linea.ok) {
+    if (esMensaje(final) && linea.ok) {
       const leido = datosDeSms(texto(linea.objeto.texto), datos.reglas, final.recibido);
       ignorar = leido.ignorar;
       final = { ...final, ...leido.lectura, dudas: [...new Set([...final.dudas, ...leido.lectura.dudas])] };
@@ -276,7 +276,7 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 
 /** Si hay algo escrito por los atajos. Evita importar cualquier otra cosa que estuviera copiada. */
 export const traeMovimientos = (contenido: string): boolean =>
-  leerLineas(contenido).some((l) => l.ok && /^(sms|applepay|respuesta)$/i.test(texto(l.objeto.tipo)));
+  leerLineas(contenido).some((l) => l.ok && /^(sms|correo|applepay|respuesta)$/i.test(texto(l.objeto.tipo)));
 
 export function resumenImportacion({ listos, nuevos, respondidos }: Previa): string {
   const total = listos.length + nuevos.length;

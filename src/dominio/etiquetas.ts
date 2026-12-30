@@ -6,7 +6,7 @@ export const MAXIMO_ETIQUETAS = 8;
 
 /** Cadenas que los bancos escriben de muchas formas. Se comparan sin tildes, en minúscula y sin signos. */
 const MARCAS: Array<[RegExp, string]> = [
-  [/\b(amazon|amzn|prime video)\b/, 'Amazon'], [/\bmercado ?libre\b|^meli\b/, 'Mercado Libre'], [/\brappi/, 'Rappi'],
+  [/\b(amazon|amzn|prime video)\b/, 'Amazon'], [/\bmercado ?li(bre)?\b|^meli\b/, 'Mercado Libre'], [/\brappi/, 'Rappi'],
   [/\buber ?eats\b/, 'Uber Eats'], [/\b(uber|ubr)\b/, 'Uber'], [/^didi\b/, 'DiDi'], [/^cabify\b/, 'Cabify'],
   [/\bnetflix\b/, 'Netflix'], [/\bspotify\b/, 'Spotify'], [/\byoutube\b/, 'YouTube'], [/\bdisney ?(plus)?\b/, 'Disney'], [/^(hbo ?max|max com)\b/, 'HBO Max'],
   [/^(apple com|itunes|apple)\b/, 'Apple'], [/^google\b/, 'Google'], [/^(openai|chatgpt)\b/, 'ChatGPT'], [/^microsoft\b/, 'Microsoft'],

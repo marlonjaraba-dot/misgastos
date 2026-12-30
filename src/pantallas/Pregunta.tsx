@@ -1,5 +1,5 @@
 import { ArrowDownUp, CopyCheck } from 'lucide-preact';
-import { describirDetectado, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
+import { describirDetectado, esMensaje, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
 import { etiquetaDia, fechaCorta } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA } from '../dominio/nombres';
@@ -7,7 +7,7 @@ import type { Datos, Detectado } from '../dominio/tipos';
 import { aplicar } from '../datos/tienda';
 import { describir } from '../ui/fila';
 
-const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms: 'SMS', otro: 'Línea del archivo' };
+const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms: 'SMS', correo: 'Correo', otro: 'Línea del archivo' };
 
 export function detalleDetectado(d: Detectado): string {
   const dia = etiquetaDia(d.fecha);
@@ -29,7 +29,7 @@ export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdi
       {d.texto && (dudoso
         ? <blockquote>{d.texto}</blockquote>
         : <details><summary>{vacio ? 'Ver lo que llegó' : 'Ver mensaje'}</summary><blockquote>{d.texto}</blockquote></details>)}
-      {d.origen === 'sms' && <small>Un SMS no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
+      {esMensaje(d) && <small>Un {d.origen === 'sms' ? 'SMS' : 'correo'} no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
       {vacio ? (
         <>
           <p>No llegó el monto, el comercio ni la tarjeta. Pasa si ejecutas el atajo a mano: en ese caso, descártalo.</p>

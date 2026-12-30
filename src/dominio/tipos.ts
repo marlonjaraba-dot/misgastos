@@ -88,7 +88,7 @@ export interface Movimiento {
 export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'devolucion', 'retiro', 'pago_tarjeta'] as const;
 export type Operacion = (typeof OPERACIONES)[number];
 
-export const ORIGENES = ['applepay', 'sms', 'otro'] as const;
+export const ORIGENES = ['applepay', 'sms', 'correo', 'otro'] as const;
 export type Origen = (typeof ORIGENES)[number];
 
 export const ESTADOS_DETECTADO = ['pendiente', 'clasificado', 'descartado', 'ignorado'] as const;
