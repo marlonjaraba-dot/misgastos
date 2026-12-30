@@ -111,4 +111,4 @@ Para cambiar la forma de los datos agrega una migración al final de `MIGRACIONE
 
 El repositorio puede ser público. No subas SMS, copias, CSV ni el archivo de movimientos; `.gitignore` bloquea los nombres habituales. Todos los datos de las pruebas son inventados.
 
-Componentes de terceros: Preact (MIT), Lucide (ISC) y Bricolage Grotesque (OFL). Sus licencias están en `public/licencias.txt`.
+Componentes de terceros: Preact (MIT), Lucide (ISC), Bricolage Grotesque (OFL) y Dancing Script (OFL). Sus licencias están en `public/licencias.txt`.
