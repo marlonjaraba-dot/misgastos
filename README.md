@@ -117,6 +117,17 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 **CSV:** se abre en Numbers o Excel. No sirve para restaurar.
 
+## Exportar los gastos a Excel
+
+**Más → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas), toca **Crear Excel** y guárdalo o compártelo.
+
+- **Hoja Gastos:** una fila por gasto, con fecha, hora, valor, categoría, comercio o persona, cuenta, tipo de cuenta, medio de pago, 4x1000, comisión, devoluciones, total, etiquetas, cuotas, gasto fijo, nota y cómo se registró. Tiene filtros, y los totales suman solo lo que se vea.
+- **Hoja Resumen:** el total por categoría, por cuenta y por mes.
+- Los ingresos y las transferencias propias no van; el 4x1000 y la comisión de una transferencia sí, porque son gastos.
+- Lo que esté por clasificar no va, y la pantalla te dice cuánto es.
+
+El archivo se crea en el iPhone y no se envía a ningún lado. No lleva contraseña: ten cuidado con quién lo compartes.
+
 ## Automatizaciones de Atajos
 
 La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
@@ -148,7 +159,7 @@ npm run webkitgtk  # motor WebKit en Linux (requiere webkit2gtk-driver y xvfb)
 ```
 
 - `src/dominio`: montos, fechas, saldos, lectura de SMS e importación, sin interfaz.
-- `src/datos`: IndexedDB, copias, cifrado, CSV y lectura de PDF (`pdfjs-dist`, solo se carga al usarla).
+- `src/datos`: IndexedDB, copias, cifrado, CSV, Excel y lectura de PDF (`pdfjs-dist`, solo se carga al usarla).
 - `herramientas/extractos-ficticios.py`: crea los PDF inventados de `e2e/extractos`.
 - `src/pantallas` y `src/ui`: interfaz con Preact.
 - `src/pwa`: instalación, modo sin conexión y actualizaciones.

@@ -6,6 +6,38 @@ import { formatearPesos } from '../src/dominio/montos';
 import { cargar, elegirArchivo, guardar, marcar, registrarGasto, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
+test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
+  await cargar(page, copiaFicticia());
+  await page.goto('/misgastos/#/mas');
+  await page.getByRole('link', { name: /Exportar a Excel/ }).click();
+  await expect(page.getByText(/^\d+ gastos? · Total/)).toBeVisible();
+  await page.getByLabel('Período').selectOption('Todo');
+  const crear = page.getByRole('button', { name: 'Crear Excel' });
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/70-exportar.png' });
+
+  // Fechas al revés: lo dice y no deja crear el archivo.
+  const hasta = await page.getByLabel('Hasta').inputValue();
+  await page.getByLabel('Desde').fill(hasta);
+  await expect(page.getByLabel('Período')).toHaveValue('otro');
+  await page.getByLabel('Hasta').fill('2020-01-01');
+  await expect(page.getByText('Debe ser igual o posterior a la primera fecha.')).toBeVisible();
+  await expect(crear).toBeDisabled();
+  await page.getByLabel('Desde').fill('2020-01-01');
+  await expect(page.getByText('No hay gastos en estas fechas.')).toBeVisible();
+  await expect(crear).toBeDisabled();
+
+  await page.getByLabel('Hasta').fill(hasta);
+  await crear.click();
+  await expect(page.getByRole('heading', { name: 'Tu Excel está listo' })).toBeVisible();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar archivo' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toBe(`gastos-2020-01-01-a-${hasta}.xlsx`);
+  const bytes = await readFile(await archivo.path());
+  expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
+  if (process.env.EXCEL) await archivo.saveAs(process.env.EXCEL);
+});
+
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {
   await page.goto('/misgastos/');
   await registrarGasto(page, ['5', '0', '000'], 'Tienda Ficticia', 'Mercado');
@@ -327,7 +359,7 @@ test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
 const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
-  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['instalar', 'Instalar en el iPhone'],
+  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],

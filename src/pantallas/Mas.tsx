@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CalendarClock, ChartColumn, ChevronRight, Database, FileText, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
+import { CalendarClock, ChartColumn, ChevronRight, Database, FileSpreadsheet, FileText, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { esSinClasificar } from '../dominio/conciliar';
 import { useDatos } from '../datos/tienda';
@@ -40,6 +40,7 @@ export function Mas() {
         <a class="fila menu" href="#/atajos"><Burbuja tono="verde"><MessageSquareText size={19} /></Burbuja><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/extractos"><Burbuja tono="coral"><FileText size={19} /></Burbuja><span class="fila-texto"><strong>Extractos</strong><small>{sinClasificar ? `${sinClasificar} sin clasificar` : 'Sube los PDF de meses anteriores'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/categorias"><Burbuja tono="ambar"><Tags size={19} /></Burbuja><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/exportar"><Burbuja tono="verde"><FileSpreadsheet size={19} /></Burbuja><span class="fila-texto"><strong>Exportar a Excel</strong><small>Tus gastos en las fechas que elijas</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/copias">
           <Burbuja tono="gris"><Database size={19} /></Burbuja>
           <span class="fila-texto"><strong>Copias de seguridad</strong><small>{!datos.ajustes.ultimaCopia ? 'Ninguna todavía' : dias === 0 ? 'Última copia hoy' : `Última copia hace ${dias} ${dias === 1 ? 'día' : 'días'}`}</small></span>

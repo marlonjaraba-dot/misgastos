@@ -9,6 +9,7 @@ capturas/
 # Nunca subir copias ni archivos de movimientos reales
 misgastos-*.json
 misgastos-*.csv
+*.xlsx
 misgastos-*.txt
 *.jsonl
 # Extractos: solo los inventados de las pruebas
