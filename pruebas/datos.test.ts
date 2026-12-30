@@ -92,9 +92,9 @@ describe('base de datos', () => {
 const deFase2 = () => {
   const { recurrentes: _, presupuestos: __, movimientos, ajustes, ...resto } = conMovimientos();
   const { diaInicioMes: ___, ...ajustesViejos } = ajustes;
-  return { ...resto, movimientos: movimientos.map(({ fijo: _f, recurrenteId: _r, ...m }) => m), ajustes: ajustesViejos };
+  return { ...resto, movimientos: movimientos.map(({ fijo: _f, etiquetas: _e, recurrenteId: _r, ...m }) => m), ajustes: ajustesViejos };
 };
-const sinFase3 = <T extends object>(movimientos: T[]) => movimientos.map((m) => ({ ...m, fijo: false, recurrenteId: null }));
+const sinFase3 = <T extends object>(movimientos: T[]) => movimientos.map((m) => ({ ...m, fijo: false, etiquetas: [] as string[], recurrenteId: null }));
 
 describe('paso de la fase 1 a la actual', () => {
   /** Los datos tal como los guardaba la primera versión publicada. */
@@ -158,6 +158,17 @@ describe('paso de la fase 2 a la fase 3', () => {
     } as unknown as Datos));
   });
 
+  it('lo que ya estaba queda con la etiqueta de su comercio', () => {
+    const viejos = deFase2();
+    const [a, b, c] = ['AMAZON.COM*1', 'Panadería Ñandú', 'Almuerzo'].map((contraparte, i) => ({ ...viejos.movimientos.find((m) => m.tipo === 'gasto' && !m.cargo)!, id: `x${i}`, contraparte }));
+    const detectado = {
+      id: 'd1', origen: 'sms', estado: 'clasificado', operacion: 'compra', monto: 100, fecha: '2026-03-01', hora: '10:00', contraparte: 'Panadería Ñandú', banco: '', fuente: '',
+      texto: '', dudas: [], respuesta: null, distintoDe: [], duplicadoDe: null, movimientoIds: ['x1'], recibido: 'x',
+    };
+    const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 2, exportado: '', datos: { ...viejos, movimientos: [...viejos.movimientos, a, b, c], detectados: [detectado] } }));
+    expect(datos.movimientos.slice(-3).map((m) => m.etiquetas)).toEqual([['Amazon'], ['Panadería Ñandú'], []]);
+  });
+
   it('una copia hecha en la fase 2 se puede restaurar', () => {
     const viejos = deFase2();
     const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 2, exportado: '2026-02-01T10:00:00.000Z', datos: viejos }));
@@ -199,6 +210,8 @@ describe('copias de seguridad', () => {
       (d) => { d.presupuestos[1]!.id = 'cat-ropa'; },
       (d) => { d.movimientos.find((m) => m.tipo === 'prestamo')!.fijo = true; },
       (d) => { d.ajustes.diaInicioMes = 32; },
+      (d) => { d.movimientos[0]!.etiquetas = ['Una', 'una']; },
+      (d) => { d.movimientos.find((m) => m.tipo === 'prestamo')!.etiquetas = ['Una']; },
     ];
     for (const f of danar) expect(() => leerRespaldo(con((r) => f(r.datos)))).toThrow(/datos dañados/);
   });

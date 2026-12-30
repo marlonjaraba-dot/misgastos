@@ -3,6 +3,7 @@ import {
   TIPOS_MOVIMIENTO, type Ajustes, type Datos, type Movimiento,
 } from '../dominio/tipos';
 import { devueltoPorGasto } from '../dominio/calculos';
+import { limpiarEtiquetas } from '../dominio/etiquetas';
 import { esFechaValida, esHoraValida } from '../dominio/fechas';
 import { esMontoValido } from '../dominio/montos';
 import { ID_GENERAL } from '../dominio/presupuesto';
@@ -129,6 +130,8 @@ function validar(crudos: Crudos): Datos {
           : m.motivoDevolucion === null && (m.cargo ? !!vinculado && !vinculado.cargo : m.vinculoId === null)) &&
         (m.tipo === 'prestamo' ? en(CLASES_PRESTAMO, m.clasePrestamo) : m.clasePrestamo === null) &&
         typeof m.fijo === 'boolean' && (!m.fijo || m.tipo === 'gasto') && nuloO(m.recurrenteId, texto) &&
+        Array.isArray(m.etiquetas) && m.etiquetas.every(texto) && JSON.stringify(limpiarEtiquetas(m.etiquetas)) === JSON.stringify(m.etiquetas) &&
+        (conCategoria && !m.cargo ? true : m.etiquetas.length === 0) &&
         texto(m.creado) && texto(m.actualizado),
       `movimiento ${i + 1}`);
   });

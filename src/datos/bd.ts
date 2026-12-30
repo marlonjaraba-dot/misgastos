@@ -1,3 +1,4 @@
+import { etiquetasPara } from '../dominio/etiquetas';
 import type { Almacen, Cambio, Datos } from '../dominio/tipos';
 import { datosIniciales } from '../dominio/semillas';
 
@@ -35,18 +36,24 @@ export const MIGRACIONES: Migracion[] = [
       ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, categoriasEnAtajos: null })),
     }),
   },
-  // 3: gastos fijos, recurrentes y presupuestos.
+  // 3: gastos fijos, recurrentes, presupuestos y etiquetas.
   {
     esquema(bd) {
       for (const nombre of ['recurrentes', 'presupuestos']) bd.createObjectStore(nombre, { keyPath: 'id' });
     },
-    datos: (crudos) => ({
-      ...crudos,
-      recurrentes: [],
-      presupuestos: [],
-      movimientos: (crudos.movimientos ?? []).map((m) => ({ ...m, fijo: false, recurrenteId: null })),
-      ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, diaInicioMes: 1 })),
-    }),
+    datos: (crudos) => {
+      // Lo que ya habías registrado también queda con la etiqueta de su comercio.
+      const compras = new Set((crudos.detectados ?? []).flatMap((d) => (d.operacion === 'compra' || d.operacion === 'pago' ? d.movimientoIds as string[] : [])));
+      const etiquetar = (m: Record<string, unknown>) =>
+        (m.tipo === 'gasto' && !m.cargo ? etiquetasPara([], String(m.contraparte ?? ''), compras.has(String(m.id))) : []);
+      return {
+        ...crudos,
+        recurrentes: [],
+        presupuestos: [],
+        movimientos: (crudos.movimientos ?? []).map((m) => ({ ...m, fijo: false, etiquetas: etiquetar(m), recurrenteId: null })),
+        ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, diaInicioMes: 1 })),
+      };
+    },
   },
 ];
 

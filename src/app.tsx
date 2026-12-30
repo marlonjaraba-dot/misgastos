@@ -15,6 +15,7 @@ import { Instalar, Mas } from './pantallas/Mas';
 import { Presupuestos } from './pantallas/Presupuestos';
 import { Recurrentes } from './pantallas/Recurrentes';
 import { Estadisticas } from './pantallas/Estadisticas';
+import { Etiquetas } from './pantallas/Etiquetas';
 import { ponerAlDia } from './datos/tienda';
 
 function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
@@ -26,6 +27,7 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
     case 'recurrentes': return <Recurrentes key={consulta.get('desde')} desde={consulta.get('desde')} />;
     case 'estadisticas': return <Estadisticas />;
     case 'categorias': return <Categorias />;
+    case 'etiquetas': return <Etiquetas />;
     case 'copias': return <Copias />;
     case 'pendientes': return <Pendientes />;
     case 'pendiente': return <Clasificar key={id} id={id ?? ''} />;
@@ -43,7 +45,7 @@ const PESTANAS = [
   { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: Wallet, secciones: ['cuentas', 'cuenta'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'categorias', 'copias', 'atajos', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'copias', 'atajos', 'probar-sms'] },
 ];
 
 export function App() {

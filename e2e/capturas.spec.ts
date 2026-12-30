@@ -133,10 +133,17 @@ for (const tema of ['light', 'dark'] as const) {
     await foto('45-estadisticas');
     await page.getByRole('button', { name: 'Comercio' }).click();
     await foto('46-comercios');
-    await page.getByRole('button', { name: 'Mes a mes' }).click();
+    await page.getByRole('button', { name: 'Meses' }).click();
     await page.getByRole('button', { name: 'Mes anterior' }).click();
     await foto('47-mes-a-mes');
     await page.goto('/misgastos/#/mas');
     await foto('48-mas');
+    await page.goto('/misgastos/#/etiquetas');
+    await foto('49-etiquetas');
+    await page.goto('/misgastos/#/movimientos');
+    await page.getByRole('link', { name: /Supermercado Ficticio/ }).first().click();
+    await foto('50-movimiento');
+    await page.getByRole('button', { name: 'Etiqueta', exact: true }).click();
+    await foto('51-elegir-etiqueta');
   });
 }

@@ -4,6 +4,7 @@ import { formatearPesos } from './montos';
 import { guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
 import { leerSms, plegar } from './sms';
 import { diasEntre, enBogota } from './fechas';
+import { etiquetasPara } from './etiquetas';
 import { DIAS_CERCA } from './recurrentes';
 
 /** Movimientos detectados que esperan clasificación, el más antiguo primero. */
@@ -102,6 +103,9 @@ function medioDe(d: Detectado): Medio | null {
   return 'transferencia';
 }
 
+/** En una compra el nombre es de un comercio; en una transferencia suele ser de una persona. */
+export const nombraComercio = (d: Detectado): boolean => d.operacion === 'compra' || d.operacion === 'pago';
+
 export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
   const propia = cuentaPara(d, datos)?.cuenta.id ?? '';
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
@@ -124,6 +128,7 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
     cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? unica('tarjeta') : null,
     nota: '', cuotas: null, vinculoId: gasto?.id ?? null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
     clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0, recurrenteId: null,
+    etiquetas: tipo === 'gasto' ? etiquetasPara(datos.movimientos, d.contraparte, nombraComercio(d)) : [],
     fijo: !!d.contraparte && datos.recurrentes.some((r) => r.fijo && normalizar(r.contraparte) === normalizar(d.contraparte)),
   };
 }

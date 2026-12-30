@@ -196,7 +196,9 @@ Si pasas dinero entre dos bancos tuyos, llegan dos avisos. La app te pregunta si
 
 **Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco. Si un mensaje trae un enlace o te pide aceptar un dinero, la app te avisa de que puede ser una estafa.
 
-### Opcional: pegar en vez de buscar el archivo
+### Opcional: importar sin buscar el archivo
+
+El iPhone no deja que una app web lea un archivo por su cuenta: siempre hace falta un toque tuyo. Esto lo reduce a abrir la app y tocar **Pegar movimientos**.
 
 Crea un atajo **Copiar movimientos** con tres acciones:
 
@@ -204,7 +206,19 @@ Crea un atajo **Copiar movimientos** con tres acciones:
 2. «Obtener texto de la entrada».
 3. «Copiar al portapapeles». En sus opciones, activa **Solo local** para que no pase a tus otros equipos ⚠️.
 
-Ejecútalo, abre **Por clasificar** en MisGastos y toca **Pegar**.
+Ejecútalo y en MisGastos toca **Pegar movimientos**, en Inicio. Aparece después de tu primera importación; antes está en **Por clasificar → Pegar**. Si el iPhone muestra un globo **Pegar**, tócalo también.
+
+Para no tener que ejecutarlo a mano, elige una de estas opciones:
+
+- **Al abrir la app** ⚠️. Agrega al atajo una automatización **App** 🍏, elige MisGastos y **Al abrirse**. Es la más corta, pero no pude confirmar que las apps web aparezcan en esa lista. Si no la ves, usa otra opción.
+- **A una hora fija.** Agrega una automatización **Hora del día** 🍏, por ejemplo a las 8:00 p. m., y al final del atajo la acción «Mostrar notificación» con el texto `Abre MisGastos y toca Pegar movimientos`. Con el iPhone bloqueado puede no copiar ⚠️.
+- **Desde un ícono.** En los detalles del atajo, toca **Agregar a pantalla de inicio** 🍏. Tócalo antes de abrir MisGastos.
+
+Copiar reemplaza lo que tenías en el portapapeles.
+
+### Etiquetas automáticas
+
+Si el pago o el SMS trae el comercio, la app le pone su etiqueta al clasificarlo: `AMZN Mktp US*1A2B` y `AMAZON.COM` quedan como **Amazon**. No tienes que cambiar nada en Atajos. Para ver todo lo de una etiqueta, abre **Más → Etiquetas**.
 
 ## 6. Vaciar el archivo
 
@@ -276,5 +290,5 @@ Una línea JSON por evento. Estos ejemplos son inventados:
 
 ## Fuentes
 
-- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
+- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Disparadores de ajustes, con App](https://support.apple.com/en-euro/guide/shortcuts/apde31e9638b/9.0/ios/26), [Atajo en la pantalla de inicio](https://support.apple.com/guide/shortcuts/add-a-shortcut-to-the-home-screen-apd735880972/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
 - Terceros: [avisos que no llegan a Atajos](https://notikeep.app/en/ios-27-notification-automation-not-working/), [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [avisos y alertas de BBVA Colombia](https://www.bbva.com.co/personas/blog/educacion-financiera/seguridad/consejos-seguridad-financiera-vacaciones.html), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)

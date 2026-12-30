@@ -1,4 +1,5 @@
 import { devueltoPorGasto, normalizar, resumir, type Resumen } from './calculos';
+import { etiquetasDe } from './etiquetas';
 import { conDia, mesDe, sumarMeses, type Rango } from './fechas';
 import type { Movimiento, Pesos, TipoCategoria } from './tipos';
 
@@ -25,8 +26,13 @@ export interface Grupo {
   cantidad: number;
 }
 
-/** Totales por categoría o por comercio, de mayor a menor. Las devoluciones ya van restadas. */
-export function agrupar(movimientos: Movimiento[], tipo: TipoCategoria, por: 'categoria' | 'comercio', { actual, anterior }: Comparacion): Grupo[] {
+export type Agrupacion = 'categoria' | 'comercio' | 'etiqueta';
+
+/**
+ * Totales por categoría, comercio o etiqueta, de mayor a menor. Las devoluciones ya van
+ * restadas. Lo que tiene varias etiquetas cuenta en cada una, y lo que no tiene, en ninguna.
+ */
+export function agrupar(movimientos: Movimiento[], tipo: TipoCategoria, por: Agrupacion, { actual, anterior }: Comparacion): Grupo[] {
   const devuelto = devueltoPorGasto(movimientos);
   const grupos = new Map<string, Grupo & { visto: string }>();
   const dentro = (m: Movimiento, r: Rango) => m.fecha >= r.desde && m.fecha <= r.hasta;
@@ -34,16 +40,18 @@ export function agrupar(movimientos: Movimiento[], tipo: TipoCategoria, por: 'ca
     if (m.tipo !== tipo) continue;
     const ahora = dentro(m, actual);
     if (!ahora && !dentro(m, anterior)) continue;
-    const nombre = por === 'categoria' ? (m.categoriaId ?? '') : m.contraparte;
-    const clave = por === 'categoria' ? nombre : normalizar(nombre);
-    const g = grupos.get(clave) ?? { clave, nombre, total: 0, anterior: 0, cantidad: 0, visto: '' };
     const neto = m.monto - (devuelto.get(m.id) ?? 0);
-    if (ahora) {
-      g.total += neto;
-      g.cantidad++;
-    } else g.anterior += neto;
-    if (m.fecha >= g.visto) Object.assign(g, { nombre, visto: m.fecha });
-    grupos.set(clave, g);
+    const nombres = por === 'categoria' ? [m.categoriaId ?? ''] : por === 'comercio' ? [m.contraparte] : etiquetasDe(m, movimientos);
+    for (const nombre of nombres) {
+      const clave = por === 'categoria' ? nombre : normalizar(nombre);
+      const g = grupos.get(clave) ?? { clave, nombre, total: 0, anterior: 0, cantidad: 0, visto: '' };
+      if (ahora) {
+        g.total += neto;
+        g.cantidad++;
+      } else g.anterior += neto;
+      if (m.fecha >= g.visto) Object.assign(g, { nombre, visto: m.fecha });
+      grupos.set(clave, g);
+    }
   }
   return [...grupos.values()].filter((g) => g.total > 0)
     .map(({ visto: _, ...g }) => g)

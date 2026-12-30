@@ -3,6 +3,7 @@ import type {
   Movimiento, Pesos, Recurrente, TipoMovimiento,
 } from './tipos';
 import { devueltoPorGasto, normalizar } from './calculos';
+import { limpiarEtiquetas } from './etiquetas';
 import { esFechaValida, hoy } from './fechas';
 import { esMontoValido, formatearPesos } from './montos';
 
@@ -28,6 +29,7 @@ export interface Borrador {
   comision: Pesos;
   gmf: Pesos;
   fijo: boolean;
+  etiquetas: string[];
   recurrenteId: Id | null;
 }
 
@@ -72,6 +74,7 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
     motivoDevolucion: b.tipo === 'devolucion' ? b.motivoDevolucion : null,
     clasePrestamo: b.tipo === 'prestamo' ? b.clasePrestamo : null,
     fijo: b.tipo === 'gasto' && b.fijo,
+    etiquetas: conCategoria ? limpiarEtiquetas(b.etiquetas) : [],
     recurrenteId: conCategoria ? b.recurrenteId : null,
     creado: original?.creado ?? momento,
     actualizado: momento,
@@ -103,6 +106,7 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
           cargo,
           motivoDevolucion: null,
           clasePrestamo: null,
+          etiquetas: [],
           recurrenteId: null,
           creado: previo?.creado ?? momento,
         },
@@ -200,7 +204,7 @@ export function ajustarSaldo(cuenta: Cuenta, actual: Pesos, real: Pesos, cuando:
       id: nuevoId(), tipo: 'ajuste', monto: real - actual, ...cuando,
       categoriaId: null, contraparte: '', medio: null, cuentaId: cuenta.id, cuentaDestinoId: null,
       nota: '', cuotas: null, vinculoId: null, cargo: null, motivoDevolucion: null, clasePrestamo: null,
-      fijo: false, recurrenteId: null, creado: momento, actualizado: momento,
+      fijo: false, etiquetas: [], recurrenteId: null, creado: momento, actualizado: momento,
     },
   };
 }

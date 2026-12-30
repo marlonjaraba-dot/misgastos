@@ -258,7 +258,8 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
-  ['estadisticas', 'Estadísticas', ['Mes a mes', 'Comercio', 'Mes anterior', 'Ingresos']],
+  ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Ingresos']],
+  ['etiquetas', 'Etiquetas'], ['movimientos?etiqueta=Amazon', 'Amazon'],
 ];
 
 for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) test(`a ${tamano.width} px todo cabe, los botones miden 44 px y nada sale a otro dominio`, async ({ page }) => {

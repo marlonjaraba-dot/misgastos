@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, descartar, entra, guardarDividido, parecidos, parejaPropia, type Parte,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, descartar, entra, guardarDividido, nombraComercio, parecidos, parejaPropia, type Parte,
 } from '../dominio/bandeja';
 import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
 } from '../dominio/calculos';
+import { etiquetasPara } from '../dominio/etiquetas';
 import { enBogota, fechaCorta, hoy, sumarDias } from '../dominio/fechas';
+import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
 import { calcularGmf, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
@@ -35,7 +37,7 @@ function medioPara(cuenta: Cuenta | undefined, movimientos: Movimiento[]): Medio
 
 function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
   const recurrente = datos.recurrentes.find((r) => r.id === consulta.get('recurrente'));
-  if (recurrente) return { ...borradorRecurrente(recurrente), hora: enBogota().hora };
+  if (recurrente) return { ...borradorRecurrente(recurrente, datos.movimientos), hora: enBogota().hora };
   const repetido = datos.movimientos.find((m) => m.id === consulta.get('repetir'));
   if (repetido) {
     const activa = (id: string | null) => datos.cuentas.some((c) => c.id === id && !c.archivada);
@@ -53,7 +55,7 @@ function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
   return {
     tipo: vinculo ? 'devolucion' : 'gasto', monto: 0, ...enBogota(), categoriaId: null, contraparte: '',
     medio: medioPara(cuenta, datos.movimientos), cuentaId: cuenta?.id ?? '', cuentaDestinoId: null, nota: '', cuotas: null,
-    vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null,
+    vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null,
   };
 }
 
@@ -117,6 +119,8 @@ function Editor({ original, datos, consulta, detectado }: {
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf || b.fijo));
   const recurrente = datos.recurrentes.find((r) => r.id === (original ? original.recurrenteId : b.recurrenteId));
+  /** Hasta que las cambies, siguen al comercio que escribas. */
+  const [misEtiquetas, setMisEtiquetas] = useState<string[] | null>(original || (!detectado && b.etiquetas.length) ? b.etiquetas : null);
   const guardando = useRef(false);
   const abierto = useRef(true);
   useEffect(() => () => { abierto.current = false; }, []);
@@ -159,6 +163,10 @@ function Editor({ original, datos, consulta, detectado }: {
     ? sugerir(datos.movimientos, datos.categorias, b.tipo as 'gasto' | 'ingreso', b.contraparte)
     : null;
   const coincidencias = conCategoria || b.tipo === 'prestamo' ? buscarContrapartes(datos.movimientos, b.contraparte) : [];
+  const etiquetas = useMemo(
+    () => misEtiquetas ?? (b.tipo === 'gasto' ? etiquetasPara(datos.movimientos, b.contraparte, !!detectado && nombraComercio(detectado)) : []),
+    [misEtiquetas, b.tipo, b.contraparte, datos],
+  );
   const gastoOriginal = datos.movimientos.find((m) => m.id === b.vinculoId);
   const sale = b.tipo === 'gasto' || b.tipo === 'transferencia' || (b.tipo === 'prestamo' && (b.clasePrestamo === 'preste' || b.clasePrestamo === 'pague'));
   const reembolsos = original ? datos.movimientos.filter((m) => m.tipo === 'devolucion' && m.vinculoId === original.id) : [];
@@ -199,7 +207,8 @@ function Editor({ original, datos, consulta, detectado }: {
 
   const guardar = async () => {
     if (guardando.current) return;
-    const guardado = completas ? guardarDividido(b, completas, datos) : guardarMovimiento(b, datos, original);
+    const listo = { ...b, etiquetas };
+    const guardado = completas ? guardarDividido(listo, completas, datos) : guardarMovimiento(listo, datos, original);
     const resultado = detectado ? clasificar(detectado, guardado, pareja) : guardado;
     if (!resultado.ok) {
       setErrores(resultado.errores);
@@ -369,6 +378,8 @@ function Editor({ original, datos, consulta, detectado }: {
             </div>
           </section>
         )}
+
+        {conCategoria && !original?.cargo && !teclado && <CampoEtiquetas etiquetas={etiquetas} onCambio={setMisEtiquetas} />}
 
         {(conCategoria || b.tipo === 'prestamo') && (
           <div class="grupo">

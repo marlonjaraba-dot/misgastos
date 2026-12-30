@@ -19,7 +19,7 @@ export function borrador(cambios: Partial<Borrador> = {}): Borrador {
   return {
     tipo: 'gasto', monto: 50_000, fecha: '2026-03-10', hora: '10:00', categoriaId: 'cat-mercado',
     contraparte: 'Tienda Ficticia', medio: 'tarjeta', cuentaId: 'banco', cuentaDestinoId: null, nota: '',
-    cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null,
+    cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null,
     ...cambios,
   };
 }

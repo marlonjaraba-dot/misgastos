@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CalendarClock, ChartColumn, ChevronRight, Database, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tags } from 'lucide-preact';
+import { CalendarClock, ChartColumn, ChevronRight, Database, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { useDatos } from '../datos/tienda';
 import { diasSinCopia } from '../datos/respaldo';
@@ -32,6 +32,7 @@ export function Mas() {
         <a class="fila menu" href="#/presupuesto"><Gauge size={22} aria-hidden="true" /><span class="fila-texto"><strong>Presupuesto</strong><small>General y por categoría</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/recurrentes"><CalendarClock size={22} aria-hidden="true" /><span class="fila-texto"><strong>Recurrentes</strong><small>Gastos fijos, suscripciones y salario</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/estadisticas"><ChartColumn size={22} aria-hidden="true" /><span class="fila-texto"><strong>Estadísticas</strong><small>Por categoría, comercio y mes</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/etiquetas"><Tag size={22} aria-hidden="true" /><span class="fila-texto"><strong>Etiquetas</strong><small>Todo lo de Amazon, un viaje o un proyecto</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/pendientes"><Inbox size={22} aria-hidden="true" /><span class="fila-texto"><strong>Por clasificar</strong><small>{porClasificar === 0 ? 'Importar pagos y SMS' : porClasificar === 1 ? '1 pendiente' : `${porClasificar} pendientes`}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/atajos"><MessageSquareText size={22} aria-hidden="true" /><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/categorias"><Tags size={22} aria-hidden="true" /><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>

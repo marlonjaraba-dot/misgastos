@@ -1,50 +1,20 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Search, SlidersHorizontal } from 'lucide-preact';
-import { compararRecientes, devueltoPorGasto, normalizar, resumir } from '../dominio/calculos';
+import { devueltoPorGasto, resumir } from '../dominio/calculos';
+import { mismaEtiqueta, resumirEtiquetas } from '../dominio/etiquetas';
 import { etiquetaDia } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nombres';
 import { porOrden } from '../dominio/operaciones';
-import { MEDIOS, TIPOS_MOVIMIENTO, type Datos, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
+import { MEDIOS, TIPOS_MOVIMIENTO, type Movimiento } from '../dominio/tipos';
 import { useDatos } from '../datos/tienda';
-import { CampoTexto, Encabezado, Hoja, Selector, Vacio } from '../ui/basicos';
-import { describir, FilaMovimiento } from '../ui/fila';
-
-export interface Filtros {
-  texto: string;
-  tipo: TipoMovimiento | '';
-  categoriaId: string;
-  cuentaId: string;
-  medio: Medio | '';
-  desde: string;
-  hasta: string;
-  /** Nombre exacto: lo usan las estadísticas, porque buscar el texto traería otros parecidos. */
-  comercio: string;
-}
-const SIN_FILTROS: Filtros = { comercio: '', texto: '', tipo: '', categoriaId: '', cuentaId: '', medio: '', desde: '', hasta: '' };
+import { CampoMonto, CampoTexto, Encabezado, Hoja, Selector, Vacio } from '../ui/basicos';
+import { FilaMovimiento } from '../ui/fila';
+import { filtrar, SIN_FILTROS, type Filtros } from '../ui/filtros';
 
 /** Se conservan al abrir un movimiento y volver a la lista. */
 let guardados = SIN_FILTROS;
 let limiteGuardado = 60;
-
-export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
-  const texto = normalizar(f.texto);
-  const cifras = f.texto.replace(/[$.\s]/g, '');
-  const cuentas = new Map(datos.cuentas.map((c) => [c.id, c.nombre]));
-  return datos.movimientos.filter((m) => {
-    if (f.tipo && m.tipo !== f.tipo) return false;
-    if (f.categoriaId && m.categoriaId !== f.categoriaId) return false;
-    if (f.cuentaId && m.cuentaId !== f.cuentaId && m.cuentaDestinoId !== f.cuentaId) return false;
-    if (f.medio && m.medio !== f.medio) return false;
-    if (f.comercio && normalizar(m.contraparte) !== normalizar(f.comercio)) return false;
-    if (f.desde && m.fecha < f.desde) return false;
-    if (f.hasta && m.fecha > f.hasta) return false;
-    if (!texto) return true;
-    if (/^\d+$/.test(cifras) && String(Math.abs(m.monto)).includes(cifras)) return true;
-    const d = describir(m, datos);
-    return normalizar([d.titulo, d.categoria, m.nota, cuentas.get(m.cuentaId), cuentas.get(m.cuentaDestinoId ?? '')].join(' ')).includes(texto);
-  }).sort(compararRecientes);
-}
 
 /** Con `consulta` se abre ya filtrado, sin tocar los filtros que tenías en la pestaña. */
 export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
@@ -62,6 +32,7 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
   };
   const lista = useMemo(() => filtrar(datos, filtros), [datos, filtros]);
   const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
+  const etiquetas = resumirEtiquetas(datos.movimientos).map((e) => e.nombre).sort((a, b) => a.localeCompare(b, 'es'));
 
   const dias = new Map<string, Movimiento[]>();
   for (const m of lista.slice(0, limite)) dias.set(m.fecha, [...(dias.get(m.fecha) ?? []), m]);
@@ -80,7 +51,7 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
 
   return (
     <main class="pantalla">
-      <Encabezado titulo="Movimientos" atras={dirigido ? 'estadisticas' : undefined} />
+      <Encabezado titulo={(dirigido && (filtros.etiqueta || filtros.comercio)) || 'Movimientos'} atras={dirigido ? 'estadisticas' : undefined} />
       <div class="busqueda">
         <label>
           <Search size={20} aria-hidden="true" />
@@ -133,11 +104,17 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
             <Selector etiqueta="Categoría" vacio="Todas" valor={filtros.categoriaId} onCambio={(categoriaId) => cambiar({ categoriaId })}
               opciones={[...datos.categorias].sort((a, b) => a.tipo.localeCompare(b.tipo) || porOrden(a, b))
                 .map((c) => ({ valor: c.id, texto: c.tipo === 'ingreso' ? `${c.nombre} (ingreso)` : c.nombre }))} />
+            {(etiquetas.length > 0 || filtros.etiqueta) && (
+              <Selector etiqueta="Etiqueta" vacio="Todas" valor={etiquetas.find((e) => mismaEtiqueta(e, filtros.etiqueta)) ?? filtros.etiqueta} onCambio={(etiqueta) => cambiar({ etiqueta })}
+                opciones={etiquetas.map((e) => ({ valor: e, texto: e }))} />
+            )}
             <Selector etiqueta="Cuenta" vacio="Todas" valor={filtros.cuentaId} onCambio={(cuentaId) => cambiar({ cuentaId })}
               opciones={[...datos.cuentas].sort(porOrden).map((c) => ({ valor: c.id, texto: c.nombre }))} />
             <Selector etiqueta="Medio" vacio="Todos" valor={filtros.medio} onCambio={(medio) => cambiar({ medio })}
               opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
             {filtros.comercio && <CampoTexto etiqueta="Comercio" value={filtros.comercio} onCambio={(comercio) => cambiar({ comercio })} />}
+            <CampoMonto etiqueta="Monto mínimo" valor={Number(filtros.minimo)} onCambio={(v) => cambiar({ minimo: v ? String(v) : '' })} />
+            <CampoMonto etiqueta="Monto máximo" valor={Number(filtros.maximo)} onCambio={(v) => cambiar({ maximo: v ? String(v) : '' })} />
             <CampoTexto etiqueta="Desde" type="date" value={filtros.desde} onCambio={(desde) => cambiar({ desde })} />
             <CampoTexto etiqueta="Hasta" type="date" value={filtros.hasta} onCambio={(hasta) => cambiar({ hasta })} />
           </div>

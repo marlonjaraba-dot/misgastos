@@ -19,7 +19,7 @@ export function datosFicticios(): Datos {
     const r = guardarMovimiento({
       tipo: 'gasto', monto: 0, fecha: sumarDias(hoy, -diasAtras), hora, categoriaId: null, contraparte: '', medio: 'tarjeta',
       cuentaId: 'banco', cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null, motivoDevolucion: 'comercio',
-      clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null, ...b,
+      clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null, ...b,
     }, datos);
     if (!r.ok) throw new Error(JSON.stringify(r.errores));
     for (const c of r.cambios) if (c.almacen === 'movimientos') datos.movimientos.push(c.despues!);
@@ -54,7 +54,7 @@ export function datosConHistoria(): Datos {
   const agregar = (fecha: string, b: Partial<Borrador>) => {
     const r = guardarMovimiento({
       tipo: 'gasto', monto: 0, fecha, hora: '12:00', categoriaId: null, contraparte: '', medio: 'tarjeta', cuentaId: 'banco', cuentaDestinoId: null,
-      nota: '', cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null, ...b,
+      nota: '', cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null, ...b,
     }, datos);
     if (!r.ok) throw new Error(JSON.stringify(r.errores));
     for (const c of r.cambios) if (c.almacen === 'movimientos') datos.movimientos.push(c.despues!);
@@ -69,6 +69,10 @@ export function datosConHistoria(): Datos {
     agregar(sumarDias(mes, 16), { monto: Math.round(82_000 * vez(4)), categoriaId: 'cat-transporte', contraparte: 'Gasolina Inventada' });
     agregar(sumarDias(mes, 21), { monto: 89_900, categoriaId: 'cat-servicios', contraparte: 'Internet Hogar', medio: 'pse', fijo: true, recurrenteId: 'rec-internet' });
   }
+  for (const [comercio, monto, dias, etiquetas] of [['AMZN Mktp US', 184_000, 40, ['Amazon', 'Regalos']], ['AMAZON.COM', 96_500, 12, ['Amazon']], ['Rappi', 42_300, 9, ['Rappi']], ['Netflix', 38_900, 20, ['Netflix']]] as const) {
+    agregar(sumarDias(hoy, -dias), { monto, contraparte: comercio, categoriaId: 'cat-hogar', cuentaId: 'credito', etiquetas: [...etiquetas] });
+  }
+  for (const m of datos.movimientos) if (m.contraparte === 'Supermercado Ficticio') m.etiquetas = ['Supermercado Ficticio'];
   const presupuesto = (monto: number, categoriaId: string | null, periodo: Presupuesto['periodo'] = 'mensual'): Presupuesto =>
     ({ id: categoriaId ?? 'general', categoriaId, monto, periodo, creado });
   const gastado = datos.movimientos.filter((m) => m.tipo === 'gasto' && !m.fijo && m.fecha >= mesDe(hoy).desde).reduce((t, m) => t + m.monto, 0);

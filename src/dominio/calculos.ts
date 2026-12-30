@@ -123,23 +123,26 @@ export function recordar<T extends object, R>(crear: (lista: T[]) => R): (lista:
 const PASARELA = /^(?:mercado ?pago|merpago|mp|bold|pay ?u|wompi|epayco|dlo|sumup|paypal|placetopay)\s*\*\s*(?=\S)/;
 const RELLENO = new Set(['sas', 'sa', 'ltda', 'calle', 'cll', 'carrera', 'cra', 'kr', 'avenida', 'av', 'local', 'sede', 'suc', 'sucursal', 'colombia', 'col', 'bogota', 'medellin', 'cali']);
 /** Palabras con las que empiezan comercios que no tienen relación entre sí. */
-const GENERICAS = new Set([
+export const GENERICAS = new Set([
   'almacen', 'bar', 'cafe', 'cafeteria', 'casa', 'centro', 'clinica', 'club', 'colegio', 'comercializadora', 'cooperativa', 'corporacion',
   'distribuidora', 'drogueria', 'edificio', 'estacion', 'farmacia', 'ferreteria', 'fundacion', 'grupo', 'hotel', 'inversiones', 'las', 'los',
   'mercado', 'mini', 'minimercado', 'nueva', 'nuevo', 'pago', 'panaderia', 'papeleria', 'parque', 'parqueadero', 'peluqueria', 'restaurante',
   'san', 'santa', 'super', 'supermercado', 'taller', 'tienda', 'universidad', 'cuenta',
 ]);
 
+/** "MERCADOPAGO*TIENDA" → TIENDA, sin cambiar tildes ni mayúsculas. */
+export const sinPasarela = (nombre: string): string => (PASARELA.test(normalizar(nombre)) ? nombre.slice(nombre.indexOf('*') + 1).trim() : nombre);
+
 /** Palabras que identifican al comercio, sin sede, dirección ni códigos: "EXITO CALLE 80" → exito. */
 export function palabrasComercio(nombre: string): string[] {
-  const sinPasarela = normalizar(nombre).replace(PASARELA, '').split('*')[0]!;
-  return sinPasarela.replace(/[^a-z0-9ñ]+/g, ' ').trim().split(' ')
+  const limpio = normalizar(nombre).replace(PASARELA, '').split('*')[0]!;
+  return limpio.replace(/[^a-z0-9ñ]+/g, ' ').trim().split(' ')
     .filter((p, i) => p && (i === 0 || (p.length > 1 && !/\d/.test(p) && !RELLENO.has(p))));
 }
 
 interface Usado { nombre: string; palabras: string[]; movimientos: Movimiento[] }
 /** Gastos e ingresos con categoría, agrupados por comercio y del más reciente al más antiguo. */
-const usadosPor = recordar((movimientos: Movimiento[]) => {
+export const usadosPor = recordar((movimientos: Movimiento[]) => {
   const mapa = new Map<string, Usado>();
   for (const m of [...movimientos].sort(compararRecientes)) {
     if (m.cargo || !m.categoriaId || !m.contraparte) continue;

@@ -9,7 +9,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 | 0 | Prueba de Atajos: guardar Apple Pay y SMS en un archivo | Probada en el iPhone |
 | 1 | Registro manual, cuentas, categorías, inicio, historial y copias | Lista |
 | 2 | Importar movimientos, bandeja «Por clasificar» y lectura de SMS | Lista |
-| 3 | Presupuestos, recurrentes y estadísticas | Lista |
+| 3 | Presupuestos, recurrentes, etiquetas y estadísticas | Lista |
 
 ## Instalar en el iPhone
 
@@ -40,7 +40,7 @@ Cómo cuenta cada cosa:
 | Comisión y 4x1000 | Se guardan como gastos ligados al movimiento |
 | Ajuste de saldo | Iguala la cuenta con la realidad. No es gasto ni ingreso |
 
-## Presupuesto, recurrentes y estadísticas
+## Presupuesto, recurrentes, etiquetas y estadísticas
 
 **Presupuesto** (Más → Presupuesto): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra cuánto te queda y cuánto es por día. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
 
@@ -55,7 +55,9 @@ Cómo cuenta cada cosa:
 - Si ya anotaste uno parecido con hasta 5 días de diferencia, pregunta si es el mismo. Si después llega el aviso del banco, también pregunta.
 - Si toca el 31 y el mes es más corto, usa el último día.
 
-**Estadísticas** (Más → Estadísticas): por categoría, por comercio y mes a mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
+**Etiquetas** (Más → Etiquetas): cada compra de Apple Pay o de un SMS queda con la etiqueta de su comercio, como Amazon, aunque el banco escriba el nombre de varias formas. Puedes quitarla, agregar las tuyas (un viaje, un proyecto), renombrarlas o unirlas. Toca una para ver todos sus movimientos y cuánto suman.
+
+**Estadísticas** (Más → Estadísticas): por categoría, comercio, etiqueta y mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
 
 ## Copias de seguridad
 

@@ -1,5 +1,6 @@
 import { normalizar } from './calculos';
 import { conDia, diasEntre, esFechaValida, mesDe, sumarDias, sumarMeses } from './fechas';
+import { etiquetasPara } from './etiquetas';
 import { esMontoValido } from './montos';
 import { cargosDe, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
 import type { Cambio, Datos, Frecuencia, Movimiento, Pesos, Recurrente } from './tipos';
@@ -28,11 +29,12 @@ export function siguienteFecha(fecha: string, frecuencia: Frecuencia, dia: numbe
 
 const avanzar = (r: Recurrente): Recurrente => ({ ...r, proxima: siguienteFecha(r.proxima, r.frecuencia, r.dia) });
 
-export function borradorRecurrente(r: Recurrente): Borrador {
+export function borradorRecurrente(r: Recurrente, movimientos: Movimiento[]): Borrador {
   return {
     tipo: r.tipo, monto: r.monto, fecha: r.proxima, hora: '00:00', categoriaId: r.categoriaId, contraparte: r.contraparte,
     medio: r.medio, cuentaId: r.cuentaId, cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null,
     motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: r.fijo, recurrenteId: r.id,
+    etiquetas: r.tipo === 'gasto' ? etiquetasPara(movimientos, r.contraparte, false) : [],
   };
 }
 
@@ -61,7 +63,7 @@ export function registrar(r: Recurrente, datos: Datos): Cambio[] {
   const cambios: Cambio[] = [{ almacen: 'recurrentes', antes: r, despues: avanzar(r) }];
   const id = idOcurrencia(r);
   if (datos.movimientos.some((m) => m.id === id)) return cambios;
-  const guardado = guardarMovimiento(borradorRecurrente(r), datos, null, id);
+  const guardado = guardarMovimiento(borradorRecurrente(r, datos.movimientos), datos, null, id);
   return guardado.ok ? [...guardado.cambios, ...cambios] : [];
 }
 

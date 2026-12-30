@@ -76,6 +76,8 @@ export interface Movimiento {
   clasePrestamo: ClasePrestamo | null;
   /** Gasto fijo: suma al total, pero no descuenta del presupuesto. */
   fijo: boolean;
+  /** Para filtrar por comercio, viaje o lo que quieras. No cambian los totales. */
+  etiquetas: string[];
   /** Recurrente que lo originó, aunque después se haya eliminado. */
   recurrenteId: Id | null;
   creado: string;

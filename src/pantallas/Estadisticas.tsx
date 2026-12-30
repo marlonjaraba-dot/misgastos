@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { resumir } from '../dominio/calculos';
-import { agrupar, compararMes, primerMes, resumirMeses, type Grupo } from '../dominio/estadisticas';
+import { agrupar, compararMes, primerMes, resumirMeses, type Agrupacion, type Grupo } from '../dominio/estadisticas';
 import { hoy, mesCorto, mesDe, nombreMes, soloMes, sumarMeses } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { gastoFijo } from '../dominio/presupuesto';
@@ -11,7 +11,7 @@ import { useDatos } from '../datos/tienda';
 import { Encabezado, Segmentado, Vacio } from '../ui/basicos';
 import { Ficha } from '../ui/iconos';
 
-type Vista = 'categoria' | 'comercio' | 'mes';
+type Vista = Agrupacion | 'mes';
 /** Se conservan al abrir un detalle y volver. El mes solo durante la sesión. */
 let guardado: { mes: string | null; tipo: TipoCategoria; vista: Vista } = { mes: null, tipo: 'gasto', vista: 'categoria' };
 
@@ -93,7 +93,7 @@ export function Estadisticas() {
       </section>
 
       <Segmentado etiqueta="Agrupar por" valor={vista} onCambio={(v) => cambiar({ vista: v })}
-        opciones={[{ valor: 'categoria', texto: 'Categoría' }, { valor: 'comercio', texto: tipo === 'gasto' ? 'Comercio' : 'Persona' }, { valor: 'mes', texto: 'Mes a mes' }]} />
+        opciones={[{ valor: 'categoria', texto: 'Categoría' }, { valor: 'comercio', texto: tipo === 'gasto' ? 'Comercio' : 'Persona' }, { valor: 'etiqueta', texto: 'Etiqueta' }, { valor: 'mes', texto: 'Meses' }]} />
 
       {vista === 'mes' ? (
         <div class="tabla">
@@ -107,7 +107,7 @@ export function Estadisticas() {
           </table>
         </div>
       ) : grupos.length === 0 ? (
-        <Vacio><p>{tipo === 'gasto' ? 'No hay gastos' : 'No hay ingresos'} en {soloMes(mes)}.</p></Vacio>
+        <Vacio><p>{tipo === 'gasto' ? 'No hay gastos' : 'No hay ingresos'}{vista === 'etiqueta' && ' con etiqueta'} en {soloMes(mes)}.</p></Vacio>
       ) : (
         <div class="grupo">
           {lista.map((g) => <Barra key={g.clave} g={g} total={total} mayor={mayor} vista={vista} previo={hayPrevio ? mesCorto(comparacion.anterior.desde) : null} rango={comparacion.actual} tipo={tipo} />)}
@@ -115,7 +115,7 @@ export function Estadisticas() {
       )}
       {grupos.length > lista.length && <button type="button" class="boton ancho" onClick={() => setTodos(true)}>Ver los {grupos.length}</button>}
       <p class="ayuda">
-        Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.
+        {vista === 'etiqueta' && 'Lo que tiene varias etiquetas cuenta en cada una. '}Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.
         {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}
       </p>
     </main>
@@ -123,12 +123,12 @@ export function Estadisticas() {
 }
 
 function Barra({ g, total, mayor, vista, previo, rango, tipo }: {
-  g: Grupo; total: number; mayor: number; vista: 'categoria' | 'comercio'; previo: string | null; rango: { desde: string; hasta: string }; tipo: TipoCategoria;
+  g: Grupo; total: number; mayor: number; vista: Agrupacion; previo: string | null; rango: { desde: string; hasta: string }; tipo: TipoCategoria;
 }) {
   const datos = useDatos();
   const categoria = vista === 'categoria' ? datos.categorias.find((c) => c.id === g.clave) : undefined;
   const nombre = vista === 'categoria' ? categoria?.nombre ?? 'Sin categoría' : g.nombre || (tipo === 'gasto' ? 'Sin comercio' : 'Sin nombre');
-  const filtro = new URLSearchParams({ tipo, ...rango, ...(vista === 'categoria' ? { categoriaId: g.clave } : { comercio: g.nombre }) });
+  const filtro = new URLSearchParams({ tipo, ...rango, ...(vista === 'categoria' ? { categoriaId: g.clave } : { [vista]: g.nombre }) });
   const cambio = g.total - g.anterior;
   const contenido = (
     <>

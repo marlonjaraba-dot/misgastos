@@ -197,7 +197,15 @@ test('pegar movimientos copiados', async ({ page, context, browserName }) => {
   await page.goto('/misgastos/#/pendientes');
   await page.evaluate((t) => navigator.clipboard.writeText(t), archivoFicticio());
   await page.getByRole('button', { name: 'Pegar' }).click();
-  await expect(page.getByRole('button', { name: 'Importar 7 movimientos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+
+  // Después de la primera vez se puede pegar desde Inicio, y lleva a lo que falta por clasificar.
+  await page.goto('/misgastos/#/');
+  await page.evaluate((t) => navigator.clipboard.writeText(t), JSON.stringify({ v: '1', tipo: 'sms', id: 'otro-1', fecha: new Date().toISOString(), texto: 'Banco Ficticio: Compraste $12.000 en TIENDA NUEVA con tu tarjeta *0000' }));
+  await page.getByRole('button', { name: 'Pegar movimientos' }).click();
+  await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
+  await expect(page.locator('h1')).toHaveText('Por clasificar');
+  await expect(page.getByText('Pagaste $12.000 en TIENDA NUEVA')).toBeVisible();
 });
 
 test('entiende las líneas que el atajo escribió como texto', async ({ page }) => {

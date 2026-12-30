@@ -186,7 +186,7 @@ a.fila:active, button.fila:active { background: var(--hundido); }
 
 /* Formularios */
 .segmentado { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; background: var(--hundido); border-radius: 14px; }
-.segmentado button { min-height: 44px; border-radius: 11px; font-size: .9375rem; font-weight: 500; color: var(--tinta-2); padding: 0 4px; }
+.segmentado button { min-height: 44px; border-radius: 11px; font-size: .9375rem; font-weight: 500; color: var(--tinta-2); padding: 0 2px; }
 .segmentado button[aria-pressed='true'] { background: var(--papel); color: var(--tinta); font-weight: 700; }
 .campo { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; min-height: 52px; padding: 0 14px; }
 .campo > label { flex: none; color: var(--tinta-2); padding: 12px 0; }
@@ -225,6 +225,15 @@ input[type='date']::-webkit-date-and-time-value { text-align: right; }
 .fichas button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--papel); font-size: .9375rem; }
 .grupo .fichas button { background: var(--fondo); }
 .fichas button[aria-pressed='true'] { background: var(--azul); color: var(--sobre-azul); font-weight: 600; }
+
+.fichas .etiqueta { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.etiqueta > svg { flex: none; color: var(--tinta-2); }
+.etiqueta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja .fichas button { background: var(--fondo); }
+.hoja .fichas button[aria-pressed='true'] { background: var(--azul); }
+.fila-editable { display: flex; align-items: center; }
+.fila-editable .fila { flex: 1; min-width: 0; }
+.fila-editable .fila > svg { flex: none; color: var(--tinta-2); }
 
 .formulario { position: fixed; left: 0; right: 0; top: var(--corrimiento, 0px); height: var(--alto-visible, 100dvh); max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; background: var(--fondo); }
 .formulario > .encabezado { flex: none; padding: var(--arriba) 16px 0; min-height: calc(var(--arriba) + 48px); }
