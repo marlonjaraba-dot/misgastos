@@ -68,6 +68,18 @@ export function useDatos(): Datos {
   return datos;
 }
 
+/** Un valor simple sacado de los datos: solo redibuja si ese valor cambia. */
+export function useDato<T extends string | number | boolean>(calcular: (d: Datos) => T): T {
+  const [valor, setValor] = useState(() => calcular(estado));
+  useEffect(() => {
+    const f = () => setValor(calcular(estado));
+    oyentes.add(f);
+    f();
+    return () => { oyentes.delete(f); };
+  }, []);
+  return valor;
+}
+
 /** Guarda en el iPhone y solo después actualiza la pantalla. Con `mensaje` ofrece deshacer. */
 export async function aplicar(cambios: Cambio[], mensaje?: string): Promise<boolean> {
   if (!cambios.length) return true;

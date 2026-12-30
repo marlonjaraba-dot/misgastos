@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cargar, registrarGasto, tiquete, guardar } from './ayudas';
+import { cargar, entrar, guardar, registrarGasto, tiquete } from './ayudas';
 import { copiaConHistoria } from './ficticio';
 
 const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
@@ -7,7 +7,7 @@ const avanzarA = async (page: Page, fecha: string) => { await page.clock.setFixe
 
 test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos fijos', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
-  await page.goto('/misgastos/');
+  await entrar(page);
   await registrarGasto(page, ['4', '0', '000'], 'Tienda Ficticia', 'Mercado');
   await page.getByRole('link', { name: /Pon un límite/ }).click();
   await page.getByRole('button', { name: 'Poner presupuesto general' }).click();
@@ -60,7 +60,7 @@ test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos
 
 test('recurrente: se registra solo en su fecha, una vez, y se puede eliminar sin que vuelva', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
-  await page.goto('/misgastos/');
+  await entrar(page);
   await registrarGasto(page, ['8', '0', '000'], 'Internet Ficticio', 'Servicios');
   await page.getByRole('link', { name: /Internet Ficticio/ }).click();
   await page.getByRole('button', { name: 'Volverlo recurrente' }).click();

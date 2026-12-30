@@ -14,16 +14,21 @@ import { Cuentas, DetalleCuenta } from './pantallas/Cuentas';
 import { Categorias } from './pantallas/Categorias';
 import { Copias } from './pantallas/Copias';
 import { Exportar } from './pantallas/Exportar';
-import { Instalar, Mas } from './pantallas/Mas';
+import { Empezar, Instalar } from './pantallas/Empezar';
+import { Mas } from './pantallas/Mas';
 import { Presupuestos } from './pantallas/Presupuestos';
 import { Recurrentes } from './pantallas/Recurrentes';
 import { Estadisticas } from './pantallas/Estadisticas';
 import { Etiquetas } from './pantallas/Etiquetas';
 import { ClasificarExtractos, Extractos } from './pantallas/Extractos';
 import { Hallazgos } from './pantallas/Hallazgos';
-import { ponerAlDia } from './datos/tienda';
+import { ponerAlDia, useDato } from './datos/tienda';
+import { esNueva, guiaAbierta } from './dominio/guia';
+import { esIphone, instalada } from './pwa/instalacion';
 
-function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
+function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Ruta & { guiando: boolean; sinInstalar: boolean }) {
+  if (sinInstalar) return <Instalar inicial />;
+  if (guiando) return <Empezar />;
   switch (seccion) {
     case 'movimientos': return <Movimientos key={consulta.toString()} consulta={consulta} />;
     case 'cuentas': return <Cuentas key={id ?? ''} crear={id === 'nueva'} />;
@@ -43,6 +48,7 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
     case 'probar-sms': return <ProbarSms />;
     case 'mas': return <Mas />;
     case 'instalar': return <Instalar />;
+    case 'empezar': return <Empezar />;
     case 'nuevo': return <Formulario key="nuevo" consulta={consulta} />;
     case 'movimiento': return <Formulario key={id} id={id} consulta={consulta} />;
     default: return <Inicio />;
@@ -73,6 +79,13 @@ export function App() {
   }, []);
 
   const seccion = ruta.partes[0];
+  // Solo estos dos datos: redibujar todo con cada cambio cerraría el formulario antes de volver.
+  const nueva = useDato(esNueva);
+  const abierta = useDato(guiaAbierta);
+  // Quien estrena la app ve una sola cosa a la vez. Lo primero es instalarla: Safari guarda sus datos aparte.
+  const enInicio = seccion === undefined;
+  const sinInstalar = enInicio && nueva && esIphone() && !instalada();
+  const guiando = seccion === 'empezar' || (enInicio && !sinInstalar && abierta && (esIphone() || instalada()));
   const enFormulario = seccion === 'nuevo' || seccion === 'movimiento' || seccion === 'pendiente';
   // El aviso anterior taparía el teclado al registrar varios movimientos seguidos.
   useEffect(() => { if (enFormulario) cerrarAviso(); }, [enFormulario]);
@@ -87,15 +100,15 @@ export function App() {
           <button type="button" onClick={activarActualizacion}>Actualizar</button>
         </div>
       )}
-      <Pantalla {...ruta} />
-      {!enFormulario && (
+      <Pantalla {...ruta} guiando={guiando} sinInstalar={sinInstalar} />
+      {!enFormulario && !guiando && !sinInstalar && (
         <nav class="barra" aria-label="Principal">
           {PESTANAS.slice(0, 2).map(enlace)}
           <a class="registrar" href="#/nuevo" aria-label="Registrar movimiento"><Plus size={30} strokeWidth={2.5} aria-hidden="true" /></a>
           {PESTANAS.slice(2).map(enlace)}
         </nav>
       )}
-      <Avisos arriba={enFormulario} />
+      <Avisos arriba={enFormulario || guiando} />
     </>
   );
 }

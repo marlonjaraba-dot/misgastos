@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CalendarClock, ChartColumn, ChevronRight, Database, FileSpreadsheet, FileText, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
+import { CalendarClock, ChartColumn, ChevronRight, Database, FileSpreadsheet, FileText, Gauge, Inbox, MessageSquareText, Send, ShieldCheck, Smartphone, Tag, Tags, WandSparkles } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { esSinClasificar } from '../dominio/conciliar';
 import { useDatos } from '../datos/tienda';
 import { diasSinCopia } from '../datos/respaldo';
-import { instalada } from '../pwa/instalacion';
+import { compartirApp, instalada } from '../pwa/instalacion';
 import { buscarActualizacion } from '../pwa/actualizacion';
 import { avisar } from '../ui/avisos';
 import { Encabezado } from '../ui/basicos';
@@ -24,6 +24,10 @@ export function Mas() {
   const porClasificar = pendientes(datos).length;
   const sinClasificar = datos.movimientos.filter((m) => esSinClasificar(m.categoriaId)).length;
   const desactualizadas = categoriasDesactualizadas(datos);
+  const compartir = async () => {
+    const r = await compartirApp();
+    if (r !== 'compartido') avisar(r === 'copiado' ? 'Enlace copiado. Pégalo en un mensaje.' : 'No se pudo compartir.');
+  };
   const buscar = async () => {
     const r = await buscarActualizacion();
     avisar(r === 'al-dia' ? 'Ya tienes la última versión.' : r === 'hay' ? 'Hay una versión nueva.' : 'No se pudo revisar. Conéctate a internet e intenta de nuevo.');
@@ -50,6 +54,13 @@ export function Mas() {
       </nav>
 
       <section>
+        <div class="seccion"><h2>Ayuda</h2></div>
+        <div class="grupo">
+          <a class="fila menu" href="#/empezar"><Burbuja tono="violeta"><WandSparkles size={19} /></Burbuja><span class="fila-texto"><strong>Configurar paso a paso</strong><small>Cuentas y atajos</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+          <button type="button" class="fila menu" onClick={compartir}><Burbuja tono="azul"><Send size={19} /></Burbuja><span class="fila-texto"><strong>Compartir MisGastos</strong><small>Manda el enlace, sin tus datos</small></span><ChevronRight size={20} aria-hidden="true" /></button>
+        </div>
+      </section>
+      <section>
         <div class="seccion"><h2>Tus datos</h2></div>
         <div class="grupo texto-grupo">
           <ShieldCheck size={22} aria-hidden="true" />
@@ -61,22 +72,6 @@ export function Mas() {
       </section>
       <p class="version">MisGastos {__VERSION__} <button type="button" class="enlace" onClick={buscar}>Buscar actualización</button></p>
       <p class="firma">Powered by Marlon Jaraba</p>
-    </main>
-  );
-}
-
-export function Instalar() {
-  return (
-    <main class="pantalla">
-      <Encabezado titulo="Instalar en el iPhone" atras="" />
-      <ol class="pasos">
-        <li>Abre esta página en <strong>Safari</strong>.</li>
-        <li><span>Toca <strong>Compartir</strong> <Share size={18} aria-label="cuadro con flecha hacia arriba" />. Si no lo ves, toca primero el botón <strong>•••</strong>.</span></li>
-        <li><span>Baja y elige <strong>Agregar a inicio</strong> <SquarePlus size={18} aria-hidden="true" />.</span></li>
-        <li>Si aparece <strong>Abrir como app web</strong>, déjalo activado y toca <strong>Agregar</strong>.</li>
-        <li>Abre MisGastos desde el ícono nuevo y registra siempre desde ahí.</li>
-      </ol>
-      <p class="ayuda">Safari y la app instalada guardan sus datos por separado. Si ya registraste algo aquí, haz una <a href="#/copias">copia</a> y restáurala en la app instalada.</p>
     </main>
   );
 }

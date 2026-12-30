@@ -125,7 +125,7 @@ export function Inicio() {
         {porClasificar.length > 0 && <b class="contador cifra" aria-label={`${porClasificar.length} pendientes`}>{porClasificar.length}</b>}
         <ChevronRight size={20} aria-hidden="true" />
       </a>
-      {datos.detectados.length > 0 && <button type="button" class="boton ancho" onClick={importar}><Download size={18} /> Importar movimientos</button>}
+      {(datos.detectados.length > 0 || !!datos.ajustes.guia?.atajos.length) && <button type="button" class="boton ancho" onClick={importar}><Download size={18} /> Importar movimientos</button>}
 
       <section>
         <div class="seccion"><h2>Cuentas</h2><a href="#/cuentas">Ver todas</a></div>

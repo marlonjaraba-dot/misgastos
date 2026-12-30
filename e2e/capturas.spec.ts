@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { elegirArchivo } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
@@ -20,6 +20,8 @@ for (const tema of ['light', 'dark'] as const) {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     const foto = (n: string, completa = false) => page.screenshot({ path: `capturas/${n}-${tema}.png`, fullPage: completa });
     await page.goto('/misgastos/');
+    await page.getByRole('button', { name: 'Ahora no' }).click();
+    await expect(page.getByText('Llevas gastado')).toBeVisible();
     await foto('00-vacio');
     await cargarFicticios(page);
     await page.goto('/misgastos/#/');

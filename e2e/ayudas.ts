@@ -10,6 +10,16 @@ export const cargar = async (page: Page, app = 'misgastos', copia = copiaFictici
   await page.getByRole('button', { name: 'Reemplazar todo' }).click();
   await page.getByText('Copia restaurada.').click();
 };
+/** Abre la app recién estrenada y se salta la instalación y la puesta en marcha. */
+export const entrar = async (page: Page, app = 'misgastos') => {
+  await page.goto(`/${app}/`);
+  await saltarGuia(page);
+};
+export const saltarGuia = async (page: Page) => {
+  await page.getByRole('link', { name: 'Seguir sin instalar' }).click();
+  await page.getByRole('button', { name: 'Ahora no' }).click();
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+};
 /** Al guardar la app vuelve atrás: hay que esperar a que termine antes de recargar o abrir otra pantalla. */
 export const guardar = async (page: Page, boton: string) => {
   const formulario = page.url();

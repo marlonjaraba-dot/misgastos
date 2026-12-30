@@ -2,7 +2,9 @@
 
 Con esta guía, tu iPhone guarda cada pago de Apple Pay y cada SMS del banco en un archivo de tu iCloud Drive, y te pregunta a qué corresponde. MisGastos lee ese archivo cuando tocas **Importar movimientos**.
 
-Vas a crear dos atajos, uno para SMS y otro para Apple Pay. Si ya hiciste [la prueba de la fase 0](fase-0-atajos.md), puedes partir de los que tienes.
+**Lo más corto es hacerlo desde la app:** abre **Más → Configurar paso a paso**. Elige tus bancos y agrega un solo atajo, que sirve para todo. No necesitas el resto de esta guía.
+
+Lo que sigue es para quien prefiere crear los atajos a mano, acción por acción, o quiere revisar qué hacen. Si ya hiciste [la prueba de la fase 0](fase-0-atajos.md), puedes partir de los que tienes.
 
 **Señales**
 
@@ -254,7 +256,27 @@ Incluye la pregunta de la categoría solo si activas **Preguntar la categoría**
 
 Una app no puede instalar automatizaciones por su cuenta, y ningún enlace acepta la descripción ya escrita: por eso hay que pegarla.
 
-Estos son los textos, con la pregunta incluida:
+**Un solo atajo para todo.** Es el que usa **Configurar paso a paso**: iOS 27 permite varias automatizaciones en el mismo atajo ⚠️. La app solo incluye las de tus bancos. Guarda cada aviso y, cuando la app lo ejecuta, copia lo guardado para importarlo. No pregunta la categoría: la eliges en la app.
+
+```text
+Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el mismo atajo:
+- Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
+- Cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste".
+- Cuando reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje.
+- Cuando haga un pago con mis tarjetas de Apple Pay.
+El atajo hace esto:
+1. Si la Entrada del atajo no tiene ningún valor, obtén el texto del archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, cópialo al portapapeles solo en este iPhone y detén el atajo.
+2. Genera un número aleatorio entre 100000 y 999999.
+3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+4. Si la Entrada del atajo es un pago de Apple Pay: con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Después detén el atajo.
+5. Si la Entrada del atajo es un mensaje, crea un texto AVISO con el contenido del mensaje. Si es una notificación, crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación.
+6. En el texto AVISO, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+7. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto AVISO con los números reemplazados.
+8. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+No muestres nada ni pidas confirmación.
+```
+
+Estos son los textos de los atajos por separado, con la pregunta incluida:
 
 **Nuevo gasto, para el Centro de control** (los pasos están en la sección 8)
 
@@ -349,7 +371,9 @@ No cambies ni borres el archivo, y no muestres nada.
 
 ### Pasarlos a otro iPhone
 
-Desde iOS 27, un atajo compartido lleva sus automatizaciones, y llegan **desactivadas** ⚠️. Cuando los tuyos funcionen, abre cada uno, toca **Compartir → Copiar enlace de iCloud** 🍏 y guarda los enlaces en un lugar privado: quien tenga uno puede ver el contenido del atajo. En el otro iPhone, abre el enlace, agrégalo y activa sus automatizaciones.
+Desde iOS 27, un atajo compartido lleva sus automatizaciones, y llegan **desactivadas** ⚠️. Cuando el tuyo funcione, ábrelo y toca **Compartir → Copiar enlace de iCloud** 🍏. Quien tenga el enlace puede ver el contenido del atajo, así que revisa antes que no lleve nombres ni teléfonos. En el otro iPhone, abre el enlace, toca **Agregar atajo** y enciende sus automatizaciones.
+
+Si el enlace se pone en la app, en `ENLACES` de `src/dominio/textosAtajos.ts`, **Configurar paso a paso** lo abre directamente: ya no hay que pegar ningún texto ni tener Apple Intelligence.
 
 ## 8. Anotar un gasto desde el Centro de control
 

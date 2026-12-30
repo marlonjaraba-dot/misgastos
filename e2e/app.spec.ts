@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { hoy } from '../src/dominio/fechas';
 import { topeExento } from '../src/dominio/gmf';
 import { formatearPesos } from '../src/dominio/montos';
-import { cargar, elegirArchivo, guardar, marcar, registrarGasto, tiquete } from './ayudas';
+import { cargar, elegirArchivo, entrar, guardar, marcar, registrarGasto, saltarGuia, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
@@ -39,7 +39,7 @@ test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
 });
 
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {
-  await page.goto('/misgastos/');
+  await entrar(page);
   await registrarGasto(page, ['5', '0', '000'], 'Tienda Ficticia', 'Mercado');
   await expect(tiquete(page)).toContainText('$50.000');
   await expect(page.getByRole('link', { name: 'Efectivo −$50.000', exact: true })).toBeVisible();
@@ -68,6 +68,7 @@ test('valida antes de guardar y sugiere la categoría sin imponerla', async ({ p
   await expect(page.getByText('Escribe un monto mayor que cero.')).toBeVisible();
   await expect(page.getByText('Elige una categoría.')).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await saltarGuia(page);
 
   await registrarGasto(page, ['8', '000'], 'Café Ficticio', 'Comidas');
   await page.getByRole('link', { name: 'Registrar movimiento' }).click();
@@ -258,7 +259,7 @@ test('buscar y filtrar conserva los filtros al volver', async ({ page }) => {
 });
 
 test('copia cifrada: guardar, equivocarse de contraseña y restaurar en otro iPhone', async ({ page, browser }) => {
-  await page.goto('/misgastos/');
+  await entrar(page);
   await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
   await page.goto('/misgastos/#/copias');
   await expect(page.getByText('Todavía no tienes copias')).toBeVisible();
@@ -295,7 +296,7 @@ test('copia cifrada: guardar, equivocarse de contraseña y restaurar en otro iPh
 });
 
 test('restaurar avisa qué se pierde, se puede cancelar y deshacer', async ({ page }) => {
-  await page.goto('/misgastos/');
+  await entrar(page);
   await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
   await page.goto('/misgastos/#/copias');
   const elegir = (texto: string) => page.getByLabel('Archivo de copia').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(texto) });
@@ -322,6 +323,7 @@ test('funciona sin conexión después de la primera carga', async ({ page, conte
   // En WebKit, Playwright simula la desconexión de forma que tampoco deja usar el service worker.
   if (browserName === 'chromium') await context.setOffline(true);
   await page.reload();
+  await saltarGuia(page);
   await registrarGasto(page, ['7', '000'], 'Tienda Ficticia', 'Mercado');
   await page.reload();
   await expect(tiquete(page)).toContainText('$7.000');
@@ -359,7 +361,7 @@ test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
 const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
-  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['instalar', 'Instalar en el iPhone'],
+  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { limpiarSms } from '../src/dominio/sms';
-import { EJECUTAR_COPIAR, textoAtajo, type ClaseAtajo } from '../src/dominio/textosAtajos';
+import { ATAJO_COPIAR, ejecutarAtajo, textoAtajo, textoTodo, type ClaseAtajo } from '../src/dominio/textosAtajos';
 
 const CLASES: ClaseAtajo[] = ['gasto', 'sms', 'applepay', 'nequi', 'bbva', 'copiar'];
 
@@ -9,6 +9,7 @@ describe('textos para crear los atajos', () => {
   it('la guía trae los mismos textos que copia la app', () => {
     const guia = readFileSync('docs/atajos.md', 'utf8');
     for (const clase of CLASES) expect(guia, clase).toContain(`\`\`\`text\n${textoAtajo(clase, true)}\n\`\`\``);
+    expect(guia).toContain(`\`\`\`text\n${textoTodo(['sms', 'nequi', 'bbva', 'applepay'])}\n\`\`\``);
   });
 
   it('numera los pasos y solo pregunta si lo pides', () => {
@@ -22,7 +23,23 @@ describe('textos para crear los atajos', () => {
       }
     }
     expect(textoAtajo('sms')).toContain('No muestres nada ni pidas confirmación.');
-    expect(EJECUTAR_COPIAR).toBe('shortcuts://run-shortcut?name=Copiar%20movimientos');
+    expect(ejecutarAtajo(ATAJO_COPIAR)).toBe('shortcuts://run-shortcut?name=Copiar%20movimientos');
+  });
+
+  it('el atajo único solo trae las automatizaciones y los pasos de quien lo pide', () => {
+    const completo = textoTodo(['sms', 'nequi', 'bbva', 'applepay']);
+    expect(completo.match(/^- Cuando /gm)).toHaveLength(4);
+    expect(completo).toContain('Crea un solo atajo llamado "MisGastos"');
+    expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
+    const deSms = textoTodo(['sms']);
+    expect(deSms).toContain('con esta automatización:');
+    expect(deSms).not.toMatch(/notificación|Apple Pay|BBVA|Nequi/);
+    expect(textoTodo(['nequi'])).not.toMatch(/contenido del mensaje|BBVA|Apple Pay/);
+    expect(textoTodo(['applepay'])).not.toContain('AVISO');
+    for (const t of [completo, deSms]) {
+      const numeros = [...t.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+      expect(numeros).toEqual(numeros.map((_, i) => i + 1));
+    }
   });
 
   it('la expresión del texto oculta cuentas y respeta montos', () => {

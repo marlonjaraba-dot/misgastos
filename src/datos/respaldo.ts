@@ -166,9 +166,10 @@ function validar(crudos: Crudos): Datos {
       nuloO(e.final, esMontoValido) && !!e.vistos && typeof e.vistos === 'object' && Object.values(e.vistos).every(esFechaValida) && texto(e.creado),
     `extracto ${i + 1}`));
   const ajustes = crudos.ajustes![0]!;
+  const esGuia = (g: unknown) => g === undefined || (esObjeto(g) && en(['avisos', 'final', 'lista'], g.paso) && lista(g.atajos, texto));
   revisar(
     ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&
-      nuloO(ajustes.categoriasEnAtajos, texto) && esDia(ajustes.diaInicioMes) &&
+      nuloO(ajustes.categoriasEnAtajos, texto) && esDia(ajustes.diaInicioMes) && esGuia(ajustes.guia) &&
       tipoCategoria.get(ajustes.categoriaComisionId) === 'gasto' && tipoCategoria.get(ajustes.categoriaGmfId) === 'gasto',
     'ajustes');
 

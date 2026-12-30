@@ -1,15 +1,16 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
+import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, ListChecks, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia, horaCorta } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA, NOMBRE_OPERACION } from '../dominio/nombres';
 import { nombreRepetido, nuevoId, porOrden } from '../dominio/operaciones';
-import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, CREAR_ATAJO, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
+import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, CREAR_ATAJO, ENLACES, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
 import { compilarFrase, EJEMPLOS_FICTICIOS, leerSms, NOMBRE_MOTIVO_IGNORAR, proponerFrase, reglaPara, type Lectura } from '../dominio/sms';
 import { OPERACIONES, type Cambio, type Datos, type Frase, type ReglaBanco } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
+import { abrirAtajo } from '../ui/abrirAtajo';
 import { avisar } from '../ui/avisos';
 import { CampoTexto, Encabezado, Hoja, Selector } from '../ui/basicos';
 import { Entregar } from '../ui/entregar';
@@ -44,9 +45,14 @@ export function Atajos() {
       <Encabezado titulo="Atajos y SMS" atras="mas" />
       <p class="ayuda">Atajos guarda tus pagos de Apple Pay, los avisos del banco y lo que anotes desde el Centro de control en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
+        <a class="fila menu" href="#/empezar">
+          <ListChecks size={22} aria-hidden="true" />
+          <span class="fila-texto"><strong>Configurar paso a paso</strong><small>Un solo atajo para todos tus bancos</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </a>
         <button type="button" class="fila menu" onClick={() => setCreando(true)}>
           <WandSparkles size={22} aria-hidden="true" />
-          <span class="fila-texto"><strong>Crear los atajos</strong><small>Abre Atajos con el texto listo para pegar</small></span>
+          <span class="fila-texto"><strong>Crear los atajos</strong><small>Por separado, uno por uno</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </button>
         <a class="fila menu" href={GUIA} target="_blank" rel="noreferrer">
@@ -126,21 +132,17 @@ const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono:
 
 function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCerrar: () => void }) {
   const [preguntar, setPreguntar] = useState(false);
-  const abrir = async (clase: ClaseAtajo) => {
-    try {
-      await navigator.clipboard.writeText(textoAtajo(clase, preguntar));
-    } catch {
-      return avisar('No se pudo copiar. El texto también está en la guía.', { tono: 'error' });
-    }
-    avisar('Texto copiado. Pégalo en Atajos.');
-    location.href = CREAR_ATAJO;
-  };
+  const conTexto = preguntar || ATAJOS.some((a) => !ENLACES[a.clase]);
   return (
     <Hoja titulo="Crear los atajos" onCerrar={onCerrar}>
-      <p class="ayuda">El iPhone no deja que una app instale automatizaciones. Al tocar uno se copia su descripción y se abre Atajos para que la pegues. Necesita iOS 27 con Apple Intelligence.</p>
+      <p class="ayuda">{conTexto
+        ? 'El iPhone no deja que una app instale automatizaciones. Al tocar uno se abre Atajos: si no aparece «Agregar atajo», pega el texto que quedó copiado. Eso necesita iOS 27 con Apple Intelligence.'
+        : 'Toca uno, elige «Agregar atajo» y enciende su automatización.'}</p>
       <div class="grupo">
         {ATAJOS.map(({ clase, nombre, detalle, Icono }) => (
-          <a key={clase} class="fila menu" href={CREAR_ATAJO} onClick={(e) => { e.preventDefault(); if (clase === 'gasto' && sinCategorias) avisar('Primero toca «Preparar archivo de categorías».', { tono: 'error' }); else void abrir(clase); }}>
+          <a key={clase} class="fila menu" {...(clase === 'gasto' && sinCategorias
+            ? { href: CREAR_ATAJO, onClick: (e: Event) => { e.preventDefault(); avisar('Primero toca «Preparar archivo de categorías».', { tono: 'error' }); } }
+            : abrirAtajo(preguntar ? null : clase, textoAtajo(clase, preguntar)))}>
             <Icono size={22} aria-hidden="true" />
             <span class="fila-texto"><strong>{nombre}</strong><small>{detalle}</small></span>
             <ExternalLink size={20} aria-hidden="true" />

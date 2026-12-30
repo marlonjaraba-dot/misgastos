@@ -17,7 +17,7 @@ test('la app publicada es la versión nueva y abre sin conexión', async ({ page
   page.on('pageerror', (e) => fallos.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') fallos.push(m.text()); });
   await page.goto(sitio!);
-  await expect(page.getByRole('heading', { name: 'MisGastos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Instala MisGastos' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   const manifiesto = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href)).json());
   expect(new URL(manifiesto.start_url, sitio).href).toBe(sitio);
@@ -25,5 +25,5 @@ test('la app publicada es la versión nueva y abre sin conexión', async ({ page
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText('Llevas gastado')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Instala MisGastos' })).toBeVisible();
 });

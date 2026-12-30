@@ -26,9 +26,14 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 ## Primeros pasos
 
-1. En **Cuentas**, abre Efectivo y toca **Editar** para poner lo que tienes hoy.
-2. Agrega tus bancos, billeteras y tarjetas de crédito con su saldo o deuda actual. Si el nombre incluye el de tu banco o billetera, como Nequi, Bancolombia, BBVA, Banco de Bogotá, Nu o Lulo, la cuenta muestra su ícono. Hay 26 entidades colombianas; las demás usan uno genérico. Los íconos son marcas de cada entidad; esta app no tiene relación con ellas.
-3. Registra con el botón amarillo.
+La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas un atajo para que los pagos se anoten solos. Todo se puede saltar, y vuelve a abrirse en **Más → Configurar paso a paso**.
+
+**Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto.
+
+Después:
+
+1. Agrega las cuentas que falten y tus tarjetas de crédito, con su saldo o deuda actual. Si el nombre incluye el de tu banco o billetera, como Nequi, Bancolombia, BBVA, Banco de Bogotá, Nu o Lulo, la cuenta muestra su ícono. Hay 26 entidades colombianas; las demás usan uno genérico. Los íconos son marcas de cada entidad; esta app no tiene relación con ellas.
+2. Registra con el botón amarillo.
 
 Cómo cuenta cada cosa:
 
@@ -130,12 +135,12 @@ El archivo se crea en el iPhone y no se envía a ningún lado. No lleva contrase
 
 ## Automatizaciones de Atajos
 
-La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
+Lo más corto es **Más → Configurar paso a paso**, que usa un solo atajo. La guía completa está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 
 1. Llega un SMS o pagas con Apple Pay. Atajos guarda el movimiento y pregunta «¿A qué corresponde?».
-2. En Inicio, toca **Importar movimientos**. Trae lo que copió el atajo **Copiar movimientos**, omite los repetidos y te lleva a lo que falta por clasificar. Sin ese atajo, usa **Por clasificar → Archivo** y elige `misgastos-movimientos.txt`; ahí verás antes una vista previa.
+2. En Inicio, toca **Importar movimientos**. Trae lo que copió el atajo (**MisGastos**, o **Copiar movimientos** si los creaste por separado), omite los repetidos y te lleva a lo que falta por clasificar. Sin ese atajo, usa **Por clasificar → Archivo** y elige `misgastos-movimientos.txt`; ahí verás antes una vista previa.
 3. Clasifica, corrige, divide, marca como transferencia propia o descarta lo que quede pendiente. Hasta entonces no cuenta en tus totales.
 
 **Bancos.** La app entiende frases comunes de SMS bancarios, incluidos formatos de Bancolombia, Nequi, Nu y DaviPlata publicados por otros proyectos. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.

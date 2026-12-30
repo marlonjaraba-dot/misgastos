@@ -5,7 +5,7 @@ import { cambiosImportacion, prepararImportacion, resumenImportacion, traeMovimi
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_OPERACION } from '../dominio/nombres';
 import { NOMBRE_MOTIVO_IGNORAR } from '../dominio/sms';
-import { ATAJO_COPIAR, EJECUTAR_COPIAR } from '../dominio/textosAtajos';
+import { ATAJO_COPIAR, ATAJO_TODO, ejecutarAtajo } from '../dominio/textosAtajos';
 import type { Datos, Detectado } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { avisar } from '../ui/avisos';
@@ -21,6 +21,7 @@ const TAMANO_MAXIMO = 5_000_000;
  */
 export function useImportar(alTerminar?: () => void) {
   const datos = useDatos();
+  const atajo = datos.ajustes.guia?.atajos.includes('todo') ? ATAJO_TODO : ATAJO_COPIAR;
   const [abierta, setAbierta] = useState<{ previa: Previa; directa: boolean } | null>(null);
   const [falta, setFalta] = useState<'nada' | 'permiso' | 'trayendo' | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ export function useImportar(alTerminar?: () => void) {
   const elegirArchivo = () => { setFalta(null); entrada.current!.click(); };
 
   /** Ejecuta el atajo que copia el archivo. Al volver hace falta otro toque: iOS lo exige para leer lo copiado. */
-  const traer = () => { setFalta('trayendo'); location.href = EJECUTAR_COPIAR; };
+  const traer = () => { setFalta('trayendo'); location.href = ejecutarAtajo(atajo); };
 
   const importar = async () => {
     if (ocupado.current) return;
@@ -70,8 +71,8 @@ export function useImportar(alTerminar?: () => void) {
       {falta && (
         <Hoja titulo={{ nada: 'No hay movimientos copiados', permiso: 'No se pudo leer lo copiado', trayendo: 'Vuelve cuando termine Atajos' }[falta]} onCerrar={() => setFalta(null)}>
           <div class="texto">
-            {falta === 'nada' ? <p>Este botón importa lo que copia tu atajo <strong>{ATAJO_COPIAR}</strong>. Ejecútalo desde aquí y después vuelve a MisGastos.</p>
-              : falta === 'trayendo' ? <p>Cuando el atajo <strong>{ATAJO_COPIAR}</strong> termine, regresa a MisGastos y toca el botón. Si Atajos no lo encontró, todavía hay que crearlo.</p>
+            {falta === 'nada' ? <p>Este botón importa lo que copia tu atajo <strong>{atajo}</strong>. Ejecútalo desde aquí y después vuelve a MisGastos.</p>
+              : falta === 'trayendo' ? <p>Cuando el atajo <strong>{atajo}</strong> termine, regresa a MisGastos y toca el botón. Si Atajos no lo encontró, todavía hay que crearlo.</p>
               : <p>El iPhone no dejó leer lo copiado. Vuelve a tocar <strong>Importar movimientos</strong> y, si aparece un globo que dice <strong>Pegar</strong>, tócalo.</p>}
           </div>
           <div class="acciones">
@@ -79,7 +80,7 @@ export function useImportar(alTerminar?: () => void) {
               ? <button type="button" class="boton principal" onClick={traer}><ArrowDownToLine size={18} /> Ejecutar el atajo</button>
               : <button type="button" class="boton principal" onClick={() => { setFalta(null); void importar(); }}><Download size={18} /> Importar movimientos</button>}
             <button type="button" class="boton" onClick={elegirArchivo}><FileUp size={18} /> Elegir el archivo</button>
-            <a class="enlace" href="#/atajos">Cómo crear el atajo</a>
+            <a class="enlace" href="#/empezar">Cómo crear el atajo</a>
           </div>
         </Hoja>
       )}

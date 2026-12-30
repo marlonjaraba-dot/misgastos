@@ -216,6 +216,8 @@ export interface Ajustes {
   categoriasEnAtajos: string | null;
   /** Día en que empieza el mes del presupuesto, de 1 a 31. */
   diaInicioMes: number;
+  /** Puesta en marcha: por dónde va y qué atajos ya se agregaron. No existe si nunca se abrió. */
+  guia?: { paso: 'avisos' | 'final' | 'lista'; atajos: string[] };
 }
 
 export interface Datos {
