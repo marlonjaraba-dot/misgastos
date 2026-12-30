@@ -63,8 +63,8 @@ const notificacion = (app: string, campo: 'Título' | 'Mensaje', palabra: string
 const CUANDO = {
   sms: ['Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".'],
   nequi: ['envío de plata', 'recibiste', 'pagaste'].map((p) => notificacion('Nequi', 'Mensaje', p)),
-  // Sus avisos se titulan «Compra Exitosa» o «Tu envío con llave fue exitoso».
-  bbva: [notificacion('BBVA', 'Título', 'exitosa'), notificacion('BBVA', 'Título', 'exitoso'), notificacion('BBVA', 'Mensaje', 'recibiste')],
+  // Sus avisos se titulan «Compra Exitosa», «Tu envío con llave fue exitoso» o «¡Gracias por tu pago!», el de la tarjeta de crédito.
+  bbva: [notificacion('BBVA', 'Título', 'exitosa'), notificacion('BBVA', 'Título', 'exitoso'), notificacion('BBVA', 'Título', 'Gracias por tu pago'), notificacion('BBVA', 'Mensaje', 'recibiste')],
   applepay: ['Cuando haga un pago con mis tarjetas de Apple Pay.'],
 };
 export type Aviso = keyof typeof CUANDO;

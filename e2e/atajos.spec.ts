@@ -375,6 +375,26 @@ test('pasar dinero a otro banco propio por llave: propone el destino y ofrece cr
   await guardar(page, 'Guardar transferencia');
 });
 
+test('el pago de la tarjeta de crédito entra como transferencia a la tarjeta', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, JSON.stringify({
+    v: '1', tipo: 'sms', id: 'tc1', fecha: new Date().toISOString(),
+    texto: 'BBVA: ¡Gracias por tu pago!. Realizaste con éxito el pago de tu tarjeta de crédito terminada en *1111 por valor de $80,000.00 el 2026-03-10 a las 17:27',
+  }));
+  const aviso = page.getByRole('article').filter({ hasText: 'Pagaste $80.000 a tu tarjeta de crédito.' });
+  await expect(aviso).toContainText('BBVA *1111');
+  await aviso.getByRole('link').first().click();
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText(/^Tarjeta Ejemplo/);
+  await page.getByRole('button', { name: 'Crear cuenta BBVA' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByLabel('Sale de').locator('option:checked')).toHaveText(/^BBVA/);
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText(/^Tarjeta Ejemplo/);
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/78-pago-tarjeta.png' });
+  await guardar(page, 'Guardar transferencia');
+});
+
 test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un gasto', async ({ page }) => {
   await preparar(page);
   await page.goto('/misgastos/#/');

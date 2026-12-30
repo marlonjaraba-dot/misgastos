@@ -128,6 +128,17 @@ describe('formatos de bancos colombianos', () => {
     ['Recibiste $80.000 por Bre-B de PERSONA PRUEBA', ['recibo', 80_000_00, 'PERSONA PRUEBA', '', '']],
   ])('%s', (texto, esperado) => expect(caso(texto)).toEqual(esperado));
 
+  it('en el pago de la tarjeta de crédito, sus números son los de la cuenta que recibe', () => {
+    const pago = 'BBVA: ¡Gracias por tu pago!. Realizaste con éxito el pago de tu tarjeta de crédito terminada en *1111 por valor de $80,000.00 el 2026-03-10 a las 17:27';
+    expect(leerSms(pago, [], { fecha: '2026-03-10', hora: '17:30' }))
+      .toMatchObject({ operacion: 'pago_tarjeta', monto: 80_000_00, banco: 'BBVA', fuente: 'BBVA', tarjeta: 'BBVA *1111', fecha: '2026-03-10', hora: '17:27', ignorar: null, dudas: [] });
+    expect(leer('Bancolombia: Pagaste $500,000.00 en la tarjeta de credito *2222 desde la cuenta *0000, el 05/01/2026 a las 10:22.'))
+      .toMatchObject({ operacion: 'pago_tarjeta', fuente: 'Bancolombia *0000', tarjeta: 'Bancolombia *2222' });
+    // Un recordatorio todavía no es un pago.
+    expect(leer('BBVA: Recuerda el pago de tu tarjeta de crédito terminada en *1111 por valor de $80,000.00 antes del 2026-03-20').dudas).toContain('interpretacion');
+    expect(leer('Compraste $30.000 en CINE PRUEBA con tu tarjeta de crédito *0000')).not.toHaveProperty('tarjeta');
+  });
+
   it('avisos de la app de BBVA: compra y envío con llave', () => {
     const cuando = { fecha: '2026-03-10', hora: '15:00' };
     const compra = 'BBVA: Compra Exitosa. Hola, realizaste una compra por $84,570.00 en tiendafalsa con tu tarjeta BBVA *4321. El 2026-03-10 a las 12:47.';

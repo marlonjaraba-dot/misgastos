@@ -236,6 +236,7 @@ function Resultado({ l }: { l: Lectura }) {
     ['Monto', l.monto === null ? 'No se entiende' : formatearPesos(l.monto)],
     [l.operacion === 'compra' || l.operacion === 'devolucion' ? 'Comercio' : 'Persona', l.contraparte || 'No aparece'],
     ['Banco o cuenta', l.fuente || 'No aparece'],
+    ...(l.tarjeta ? [['Tarjeta pagada', l.tarjeta] as [string, string]] : []),
     ['Fecha', `${etiquetaDia(l.fecha)}, ${horaCorta(l.hora)}`],
   ];
   return (

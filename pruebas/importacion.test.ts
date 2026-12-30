@@ -530,6 +530,33 @@ describe('una cuenta y una tarjeta de crédito del mismo banco', () => {
     d = importar(d, compra('c3', '4321', '30,000.00')).datos;
     expect(cuentaPara(uno(d, 'c3'), d)).toMatchObject({ cuenta: { id: 'credito' }, segura: true });
   });
+
+  it('el pago de la tarjeta sale de la cuenta y entra a la tarjeta', () => {
+    const pago = (id: string, tarjeta = '4321') => aviso(id, `¡Gracias por tu pago!. Realizaste con éxito el pago de tu tarjeta de crédito terminada en *${tarjeta} por valor de $80,000.00 el 2026-03-10 a las 11:27`);
+    const esperado = { tipo: 'transferencia', monto: 80_000_00, cuentaId: 'ahorros', cuentaDestinoId: 'credito' };
+    // Aunque haya otra tarjeta, el banco dice cuál es.
+    let d = importar(conBbva, pago('p1')).datos;
+    expect(uno(d, 'p1').dudas).toEqual([]);
+    expect(borradorDetectado(uno(d, 'p1'), d)).toMatchObject(esperado);
+    // Pagarla enseña cuál es la tarjeta, y no que sus compras salen de la cuenta.
+    const guardado = guardarComo(d, uno(d, 'p1'), {});
+    d = importar(guardado.datos, compra('c1', '4321')).datos;
+    expect(cuentaPara(uno(d, 'c1'), d)).toMatchObject({ cuenta: { id: 'credito' }, segura: true });
+    // Ni un gasto ni un ingreso: la cuenta baja y la deuda también.
+    const [antes, despues] = [calcularSaldos(conBbva.cuentas, conBbva.movimientos), calcularSaldos(d.cuentas, d.movimientos)];
+    expect(despues.get('credito')! - antes.get('credito')!).toBe(80_000_00);
+    expect(antes.get('ahorros')! - despues.get('ahorros')!).toBeGreaterThanOrEqual(80_000_00);
+    // Con una compra anterior de esa tarjeta, tampoco se toma como la cuenta de la que salió.
+    d = importar(conBbva, compra('c1', '4321')).datos;
+    d = guardarComo(d, uno(d, 'c1'), { cuentaId: 'credito', categoriaId: 'cat-ropa' }).datos;
+    d = importar(d, pago('p1')).datos;
+    expect(borradorDetectado(uno(d, 'p1'), d)).toMatchObject(esperado);
+    // Con otro nombre y sin el banco en él, vale lo que se recuerda de sus números.
+    const otras: Datos = { ...d, cuentas: d.cuentas.map((c) => (c.id === 'credito' ? { ...c, nombre: 'La morada' } : c)) };
+    expect(borradorDetectado(uno(otras, 'p1'), otras)).toMatchObject(esperado);
+    const nueva = importar(otras, pago('p2', '9999')).datos;
+    expect(borradorDetectado(uno(nueva, 'p2'), nueva)).toMatchObject({ cuentaId: 'ahorros', cuentaDestinoId: null });
+  });
 });
 
 describe('correos del banco', () => {

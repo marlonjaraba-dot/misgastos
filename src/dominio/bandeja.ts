@@ -67,6 +67,7 @@ const deRecurrentes = recordar((lista: Movimiento[]) => lista.filter((m) => m.re
 const deteccion = recordar((lista: Detectado[]) => ({
   porMonto: agrupar(lista, (d) => d.monto),
   clasificadosPorFuente: agrupar(lista, (d) => (d.estado === 'clasificado' && d.fuente ? normalizar(d.fuente) : null)),
+  clasificadosPorTarjeta: agrupar(lista, (d) => (d.estado === 'clasificado' && d.tarjeta ? normalizar(d.tarjeta) : null)),
   clasificadosPorNombre: agrupar(lista, (d) => (d.estado === 'clasificado' && d.contraparte ? normalizar(d.contraparte) : null)),
   movimientos: new Set(lista.flatMap((d) => d.movimientoIds)),
 }));
@@ -77,9 +78,38 @@ export interface CuentaProbable {
   segura: boolean;
 }
 
+/** Cuentas que elegiste antes en avisos con ese banco y esos últimos números, de la más reciente a la más vieja. */
+function cuentasRecordadas(fuente: string, datos: Datos): Id[] {
+  const clave = normalizar(fuente);
+  const { clasificadosPorFuente, clasificadosPorTarjeta } = deteccion(datos.detectados);
+  const porId = movimientosPorId(datos.movimientos);
+  const con = (lista: Detectado[] | undefined, cual: (x: Detectado, m: Movimiento) => Id | null) => (lista ?? []).flatMap((x) => {
+    const m = porId.get(x.movimientoIds[0] ?? '');
+    const id = m && cual(x, m);
+    return m && id ? [{ m, id }] : [];
+  });
+  return [
+    // En un ingreso detectado que se guardó como transferencia, la cuenta propia es la de destino.
+    // Antes, en el pago de una tarjeta, estos números podían ser los de la tarjeta: no dicen de dónde salió.
+    ...con(clasificadosPorFuente.get(clave), (x, m) => (x.operacion === 'pago_tarjeta' && x.tarjeta === undefined ? null
+      : entra(x) && m.cuentaDestinoId ? m.cuentaDestinoId : m.cuentaId)),
+    ...con(clasificadosPorTarjeta.get(clave), (_, m) => m.cuentaDestinoId),
+  ].sort((a, b) => compararRecientes(a.m, b.m)).map((a) => a.id);
+}
+
+/** La tarjeta de crédito que recibió el pago: la que ya conoces por sus números, la de ese banco o la única. */
+function tarjetaPagada(d: Detectado, datos: Datos): Id | null {
+  const tarjetas = datos.cuentas.filter((c) => !c.archivada && c.tipo === 'tarjeta');
+  const recordada = d.tarjeta ? cuentasRecordadas(d.tarjeta, datos).find((id) => tarjetas.some((c) => c.id === id)) : undefined;
+  if (recordada) return recordada;
+  const delBanco = d.banco ? tarjetas.filter((c) => normalizar(c.nombre).includes(normalizar(d.banco))) : [];
+  return delBanco.length === 1 ? delBanco[0]!.id : tarjetas.length === 1 ? tarjetas[0]!.id : null;
+}
+
 /** Cuenta más probable: la de la regla, la usada antes con esa tarjeta, o la que se llama igual. */
 export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
-  const activas = datos.cuentas.filter((c) => !c.archivada);
+  // Una tarjeta de crédito no se paga a sí misma: el dinero salió de otra cuenta.
+  const activas = datos.cuentas.filter((c) => !c.archivada && (d.operacion !== 'pago_tarjeta' || c.tipo !== 'tarjeta'));
   const activa = (id: Id | null | undefined) => activas.find((c) => c.id === id) ?? null;
   if (d.origen === 'manual') {
     // Elegiste la cuenta de tu propia lista: solo vale la que se llama igual.
@@ -89,16 +119,7 @@ export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const regla = esMensaje(d) ? datos.reglas.find((r) => r.nombre === d.banco) : undefined;
   const deRegla = activa(regla?.cuentaId);
   if (deRegla) return { cuenta: deRegla, segura: true };
-  const clave = normalizar(d.fuente);
-  const porId = movimientosPorId(datos.movimientos);
-  const anteriores = (deteccion(datos.detectados).clasificadosPorFuente.get(clave) ?? [])
-    .flatMap((x) => {
-      const m = porId.get(x.movimientoIds[0] ?? '');
-      // En un ingreso detectado que se guardó como transferencia, la cuenta propia es la de destino.
-      return m ? [{ m, id: entra(x) && m.cuentaDestinoId ? m.cuentaDestinoId : m.cuentaId }] : [];
-    })
-    .sort((a, b) => compararRecientes(a.m, b.m));
-  const usada = anteriores.map((a) => activa(a.id)).find(Boolean);
+  const usada = cuentasRecordadas(d.fuente, datos).map(activa).find(Boolean);
   if (usada) return { cuenta: usada, segura: true };
   // Cuentas que se llaman como el banco o la tarjeta, o que el mensaje nombra.
   const limpio = (t: string) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
@@ -159,9 +180,10 @@ export function cuentasPropias(d: Detectado, datos: Datos, elegida = ''): Pick<B
   const anterior = anteriorCon(d, datos);
   const previa = anterior?.tipo === 'transferencia' ? anterior : null;
   const propia = activa(elegida) || (cuentaPara(d, datos)?.cuenta.id ?? '');
-  const sirve = (c: Cuenta) => (d.operacion === 'retiro' ? c.tipo === 'efectivo' : d.operacion === 'pago_tarjeta' ? c.tipo === 'tarjeta'
+  const sirve = (c: Cuenta) => (d.operacion === 'retiro' ? c.tipo === 'efectivo'
     : c.tipo === 'banco' || c.tipo === 'billetera');
   const posibles = activas.filter((c) => c.id !== propia && sirve(c));
+  if (d.operacion === 'pago_tarjeta') return { cuentaId: propia, cuentaDestinoId: tarjetaPagada(d, datos) };
   const recordada = activa(entra(d) ? previa?.cuentaId : previa?.cuentaDestinoId);
   // La llave dice el banco de destino: vale más que lo que elegiste la vez anterior.
   const banco = entra(d) ? '' : normalizar(bancoDeLlave(d.texto));
@@ -210,7 +232,7 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
   return {
     tipo, monto: d.monto ?? 0, fecha: d.fecha, hora: d.hora, categoriaId: categoria?.id ?? null,
     contraparte: d.contraparte, medio: medioDe(d, probable), cuentaId: propia,
-    cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? unica('tarjeta') : null,
+    cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? tarjetaPagada(d, datos) : null,
     nota: '', cuotas: null, vinculoId: gasto?.id ?? null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
     clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0, recurrenteId: null,
     etiquetas: tipo === 'gasto' ? etiquetasPara(datos.movimientos, d.contraparte, nombraComercio(d)) : [],

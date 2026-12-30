@@ -136,16 +136,17 @@ Si la app está protegida con Face ID desde la pantalla de inicio, es posible qu
 
 ### 2E. Los avisos de la app de BBVA (iOS 27)
 
-La app de BBVA avisa de las compras y de los envíos con llave, tanto de la tarjeta de crédito como de la cuenta de ahorros. La notificación trae el valor, el comercio o la persona, los últimos números de la tarjeta, la fecha y la hora, así que no hace falta el correo.
+La app de BBVA avisa de las compras, de los envíos con llave y del pago de la tarjeta de crédito, tanto de la tarjeta de crédito como de la cuenta de ahorros. La notificación trae el valor, el comercio o la persona, los últimos números de la tarjeta, la fecha y la hora, así que no hace falta el correo.
 
 **Antes:** en la app de BBVA, revisa que las notificaciones de tus movimientos estén activadas. En **Configuración → Apps → BBVA → Notificaciones** del iPhone, permítelas.
 
 1. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Avisos de BBVA** y pega el texto en Atajos.
-2. Revisa el disparador **Notificación** 🍏: la app **BBVA** y los textos `exitosa`, `exitoso` y `recibiste`. Atajos puede crear una automatización por cada uno. No lo dejes sin texto: guardaría también los códigos y la publicidad.
+2. Revisa el disparador **Notificación** 🍏: la app **BBVA** y los textos `exitosa`, `exitoso`, `Gracias por tu pago` (el de la tarjeta de crédito) y `recibiste`. Atajos puede crear una automatización por cada uno. No lo dejes sin texto: guardaría también los códigos y la publicidad.
 3. En cada una, enciende **Automatización**. Si arriba dice «Configura "Título"» o «Configura "Subtítulo"», no se ejecuta: hay una línea vacía. Quítala con **⊖**. Si la vacía es **Título** y no tiene ese botón, toca la palabra **Título**, cámbiala por **Mensaje** y escribe ahí el texto; después quita la otra línea de **Mensaje**, que queda repetida. Al guardar, el atajo muestra **«Guardado en MisGastos»**. Después, en **ⓘ → Privacidad**, permite ejecutarlo con el iPhone bloqueado.
 4. Espera el siguiente movimiento e importa.
 
 - **Varias cuentas:** la primera vez que llegue un aviso de cada tarjeta, elige su cuenta. Después la app la reconoce por sus últimos cuatro números.
+- **Pago de la tarjeta de crédito:** entra como transferencia de tu cuenta a la tarjeta. No cuenta como gasto, porque las compras ya se contaron.
 - **Apple Pay:** si pagas con una tarjeta de BBVA desde el iPhone, llegan dos avisos. La app te pregunta si son el mismo.
 - **De BBVA a otra cuenta tuya:** si el otro banco también avisa, la app junta los dos y te pregunta si fue entre tus cuentas.
 - **No molestar:** no encontré si Atajos recibe los avisos silenciados ⚠️. Si falta alguno, regístralo a mano o espera el extracto.
@@ -266,6 +267,7 @@ Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el m
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitoso".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "Gracias por tu pago".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando haga un pago con mis tarjetas de Apple Pay.
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
@@ -366,6 +368,7 @@ El atajo hace esto:
 Crea un solo atajo llamado "MisGastos BBVA" con estas automatizaciones, todas en el mismo atajo:
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitoso".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "Gracias por tu pago".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Mensaje contiene "recibiste".
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
 El atajo hace esto:

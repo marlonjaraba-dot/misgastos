@@ -141,7 +141,7 @@ function validar(crudos: Crudos): Datos {
   crudos.detectados!.forEach((d, i) => revisar(
     en(ORIGENES, d.origen) && en(ESTADOS_DETECTADO, d.estado) && nuloO(d.operacion, (x) => en(OPERACIONES, x)) &&
       nuloO(d.monto, (x) => esMontoValido(x) && x > 0) && esFechaValida(d.fecha) && esHoraValida(d.hora) &&
-      [d.contraparte, d.banco, d.fuente, d.texto, d.recibido].every(texto) && lista(d.dudas, (x) => en(DUDAS, x)) &&
+      [d.contraparte, d.banco, d.fuente, d.tarjeta ?? '', d.texto, d.recibido].every(texto) && lista(d.dudas, (x) => en(DUDAS, x)) &&
       nuloO(d.respuesta, texto) && nuloO(d.duplicadoDe, texto) && lista(d.distintoDe, texto) && lista(d.movimientoIds, texto),
     `detectado ${i + 1}`));
   crudos.reglas!.forEach((r, i) => revisar(

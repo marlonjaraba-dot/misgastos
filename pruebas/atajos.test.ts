@@ -28,7 +28,7 @@ describe('textos para crear los atajos', () => {
 
   it('el atajo único solo trae las automatizaciones y los pasos de quien lo pide', () => {
     const completo = textoTodo(['sms', 'nequi', 'bbva', 'applepay']);
-    expect(completo.match(/^- Cuando /gm)).toHaveLength(8);
+    expect(completo.match(/^- Cuando /gm)).toHaveLength(9);
     expect(completo).toContain('Crea un solo atajo llamado "MisGastos"');
     expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
     const deSms = textoTodo(['sms']);

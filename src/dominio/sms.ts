@@ -143,6 +143,7 @@ export const FRASES_GENERALES: Frase[] = [
   { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} a la tarjeta de credito' },
   { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} a tu tarjeta' },
   { operacion: 'pago_tarjeta', plantilla: 'pago {...} por {monto} a tu tarjeta de credito' },
+  { operacion: 'pago_tarjeta', plantilla: 'realizaste con exito el pago de tu tarjeta de credito {...} por valor de {monto}' },
   { operacion: 'pago_tarjeta', plantilla: 'pago de tarjeta de credito {...} por {monto}' },
   { operacion: 'pago_tarjeta', plantilla: 'pago de tu tarjeta de credito {...} por {monto}' },
   { operacion: 'devolucion', plantilla: 'reversamos {monto} de tu compra en {comercio}' },
@@ -313,6 +314,7 @@ export interface Lectura {
   contraparte: string;
   banco: string;
   fuente: string;
+  tarjeta?: string;
   fecha: string;
   hora: string;
   dudas: Duda[];
@@ -333,8 +335,8 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
   };
   // "A su llave *****1234" es de quien recibe.
   const sinLlave = plegado.replace(/\bllave \*+\s?\d{4}\b/g, (t) => ' '.repeat(t.length));
-  const propia = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(sinLlave)
-    ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(sinLlave) ?? /\*+\s?(\d{4})\b/.exec(sinLlave);
+  const desde = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(sinLlave);
+  const propia = desde ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(sinLlave) ?? /\*+\s?(\d{4})\b/.exec(sinLlave);
   lectura.fuente = [lectura.banco, propia && `*${propia[1]}`].filter(Boolean).join(' ');
 
   let montoTexto: string | null = null;
@@ -390,6 +392,12 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
   }
   if (DEVUELTO.test(plegado) && !propias.includes(lectura.frase!) && (lectura.operacion === null || ['compra', 'pago', 'recibo'].includes(lectura.operacion))) {
     lectura.operacion = 'devolucion';
+  }
+  if (lectura.operacion === 'pago_tarjeta') {
+    // "El pago de tu tarjeta de crédito *1111": esa tarjeta recibe el dinero. De dónde salió lo dice «desde», si está.
+    const pagada = /\btarjeta de credito\b[^.\n*]{0,30}\*+\s?(\d{4})\b/.exec(sinLlave);
+    lectura.tarjeta = pagada ? [lectura.banco, `*${pagada[1]}`].filter(Boolean).join(' ') : '';
+    if (!desde) lectura.fuente = lectura.banco;
   }
   if (SOSPECHOSO.test(plegado)) dudas.add('sospechoso');
   lectura.dudas = [...dudas];

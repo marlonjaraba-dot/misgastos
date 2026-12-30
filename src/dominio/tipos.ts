@@ -126,6 +126,8 @@ export interface Detectado {
   banco: string;
   /** Tarjeta de Cartera, banco y últimos dígitos o el nombre de la cuenta: sirve para recordarla. */
   fuente: string;
+  /** En el pago de una tarjeta de crédito, la que se pagó: recibe el dinero, no lo pone. */
+  tarjeta?: string;
   /** SMS sin números de cuenta ni enlaces, o la línea original si no se entendió. */
   texto: string;
   dudas: Duda[];

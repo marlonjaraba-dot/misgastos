@@ -11,7 +11,7 @@ const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms
 
 export function detalleDetectado(d: Detectado): string {
   const dia = etiquetaDia(d.fecha);
-  return [ORIGEN[d.origen], d.fuente || d.banco, `${dia === 'Hoy' || dia === 'Ayer' ? dia : fechaCorta(d.fecha)} ${horaCorta(d.hora)}`].filter(Boolean).join(' · ');
+  return [ORIGEN[d.origen], d.tarjeta || d.fuente || d.banco, `${dia === 'Hoy' || dia === 'Ayer' ? dia : fechaCorta(d.fecha)} ${horaCorta(d.hora)}`].filter(Boolean).join(' · ');
 }
 
 /** Lo que se detectó, lo que se duda y el mensaje original como texto sin enlaces. */
