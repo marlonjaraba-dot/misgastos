@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { hoy } from '../src/dominio/fechas';
+import { ENTRE_PROPIAS_DESDE } from '../src/dominio/gmf';
 import { elegirArchivo, guardar } from './ayudas';
 import { archivoFicticio, copiaFicticia } from './ficticio';
 
@@ -351,8 +353,8 @@ test('transferencia propia sin tener las cuentas: se crean sin salir y después 
   await guardar(page, 'Guardar transferencia');
   await page.goto('/misgastos/#/cuentas');
   await expect(page.getByRole('link', { name: /Bancolombia/ })).toContainText('$8.000');
-  // Salieron $8.000 y el 4x1000 de las dos transferencias.
-  await expect(page.getByRole('link', { name: /Nequi/ })).toContainText('−$8.032');
+  // Salieron $8.000 y, hasta 2026, el 4x1000 de las dos transferencias.
+  await expect(page.getByRole('link', { name: /Nequi/ })).toContainText(hoy() < ENTRE_PROPIAS_DESDE ? '−$8.032' : '−$8.000');
 });
 
 test('pasar dinero a otro banco propio por llave: propone el destino y ofrece crearlo', async ({ page }) => {
@@ -418,10 +420,11 @@ test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un g
   await page.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(page.getByText('No queda nada por clasificar.')).toBeVisible();
   await page.goto('/misgastos/#/');
-  // La transferencia no cuenta como ingreso ni gasto; el 4x1000 sí es un gasto.
+  // La transferencia no cuenta como ingreso ni gasto. Hasta 2026 pagaba 4x1000, que sí es un gasto.
   expect(await ingresos.innerText()).toBe(antes);
   await page.goto('/misgastos/#/movimientos');
-  await expect(page.getByRole('link', { name: /70\.000/ }).first()).toContainText('4x1000 $280');
+  const pasada = expect(page.getByRole('link', { name: /70\.000/ }).first());
+  await (hoy() < ENTRE_PROPIAS_DESDE ? pasada : pasada.not).toContainText('4x1000 $280');
   await page.goto('/misgastos/#/');
   await expect(page.getByText('Último aviso importado: hoy')).toBeVisible();
 

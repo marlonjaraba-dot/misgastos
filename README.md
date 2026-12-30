@@ -44,6 +44,7 @@ Cómo cuenta cada cosa:
 | Devolución, o alguien me pagó su parte | Reduce el gasto original, en el mes de ese gasto |
 | Préstamo | Cambia saldos y muestra quién debe a quién |
 | 4x1000 | Se suma solo a lo que sale de un banco o una billetera, al centavo. Se puede quitar en un movimiento |
+| Transferencia entre tus cuentas, desde el 1 de enero de 2027 | No paga 4x1000 si va de un banco o billetera a otro. Los retiros en efectivo y el pago de la tarjeta de crédito sí |
 | Cuenta exenta de 4x1000 | No lo cobra hasta 350 UVT al mes, o 65 UVT en un depósito de bajo monto. Después lo cobra solo sobre lo que pase |
 | Comisión | Se guarda como un gasto ligado al movimiento |
 | Ajuste de saldo | Iguala la cuenta con la realidad. No es gasto ni ingreso |
@@ -59,10 +60,11 @@ Vale solo para las cuentas que marques como exentas, y empieza de cero el primer
 
 - La cuenta muestra cuánto te queda en el mes. Cuentan los gastos, los préstamos y las transferencias que salen de ella.
 - El tope de 350 UVT es uno solo por persona. Si marcas dos cuentas, la app lo reparte entre las dos. El de bajo monto es de cada depósito.
+- Desde 2027, lo que pasas entre tus cuentas no paga y tampoco gasta el tope.
 - Marcarla en la app no la marca en el banco: eso se pide allá.
 - La UVT cambia cada año. La de 2028 se agrega en `src/dominio/gmf.ts` cuando la DIAN la publique; mientras tanto se usa la última.
 
-Norma: artículo 879 del Estatuto Tributario, numerales 1 y 25 y parágrafo 4; [Concepto DIAN 362 de 2024](https://incp.org.co/publicaciones/infoincp-publicaciones/impuestos/nacionales/2024/06/cual-es-la-exencion-del-gmf-para-depositos-de-bajo-monto/); [UVT de 2027](https://actualicese.com/dian-fijo-en-55-673-el-valor-de-la-uvt-que-regira-durante-2027/).
+Norma: artículo 879 del Estatuto Tributario, numerales 1, 14 y 25 y parágrafo 4; [Ley 2646 de 2026](https://www.goyenlegal.com/ley-de-rescate), artículo 137, que cambió el numeral 14. La prensa da el 1 de enero de 2027 como inicio, y no encontré que nombre el pago de tarjetas de crédito ⚠️; [Concepto DIAN 362 de 2024](https://incp.org.co/publicaciones/infoincp-publicaciones/impuestos/nacionales/2024/06/cual-es-la-exencion-del-gmf-para-depositos-de-bajo-monto/); [UVT de 2027](https://actualicese.com/dian-fijo-en-55-673-el-valor-de-la-uvt-que-regira-durante-2027/).
 
 ## Presupuesto, recurrentes, etiquetas y estadísticas
 

@@ -129,7 +129,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       {conGmf && (
         <div class="grupo">
           <label class="interruptor">
-            <span><strong>Exenta de 4x1000</strong><small>{exentaGmf ? `Hasta ${formatearPesos(topeExento({ bajoMonto: esBajoMonto }, hoy()))} al mes. Después se cobra solo sobre lo que pase` : 'La app lo suma a todo lo que salga de aquí'}</small></span>
+            <span><strong>Exenta de 4x1000</strong><small>{exentaGmf ? `Hasta ${formatearPesos(topeExento({ bajoMonto: esBajoMonto }, hoy()))} al mes. Después se cobra solo sobre lo que pase` : 'La app lo suma a lo que salga de aquí. Desde 2027, no a lo que pases entre tus cuentas'}</small></span>
             <input type="checkbox" role="switch" checked={exentaGmf} onChange={(e) => setExentaGmf(e.currentTarget.checked)} />
           </label>
         </div>

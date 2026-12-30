@@ -143,6 +143,21 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await expect(tiquete(page)).toContainText('Ingresos$0');
 });
 
+test('desde 2027 no se cobra 4x1000 entre cuentas propias, pero sí al pagar la tarjeta', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-10T10:00:00-05:00'));
+  await cargar(page, copiaFicticia());
+  await page.goto('/misgastos/#/nuevo?cuenta=banco');
+  await marcar(page, ['5', '0', '000']);
+  await page.getByRole('button', { name: 'Transferir' }).click();
+  await page.getByLabel('Entra a').selectOption('billetera');
+  await expect(page.getByText('y desde 2027 no paga 4x1000.')).toBeVisible();
+  await expect(page.getByText(/Más el 4x1000/)).toBeHidden();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/79-propias-2027.png' });
+  await page.getByLabel('Entra a').selectOption('credito');
+  await expect(page.getByText('Más el 4x1000: $200')).toBeVisible();
+  await expect(page.getByText(/no paga 4x1000/)).toBeHidden();
+});
+
 test('centavos y 4x1000: se escriben, se cobran solos y se pueden quitar', async ({ page }) => {
   await cargar(page);
   await page.goto('/misgastos/#/nuevo?cuenta=billetera');

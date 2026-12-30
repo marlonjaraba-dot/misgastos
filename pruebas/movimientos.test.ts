@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buscarContrapartes, calcularSaldos, dineroEnCuentas, palabrasComercio, plegarCargos, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
 import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
 import { conGmf, gmfAutomatico, topeExento, usoExento } from '../src/dominio/gmf';
@@ -132,6 +132,10 @@ describe('comisiones y 4x1000', () => {
   });
 });
 
+/** Una fecha futura no se puede guardar: estas pruebas ocurren cuando la norma ya rige. */
+const enEnero = () => vi.useFakeTimers({ now: new Date('2027-01-10T15:00:00Z'), toFake: ['Date'] });
+afterEach(() => { vi.useRealTimers(); });
+
 describe('4x1000 automático', () => {
   const datos = { ...datosPrueba() };
   datos.cuentas = [...datos.cuentas, { ...cuenta('exenta', 'banco'), exentaGmf: true }];
@@ -150,6 +154,19 @@ describe('4x1000 automático', () => {
       { tipo: 'ingreso' }, { tipo: 'devolucion' }, { tipo: 'ajuste' }, { tipo: 'prestamo', clasePrestamo: 'me_pagaron' }, { tipo: 'prestamo', clasePrestamo: 'me_prestaron' },
       { cuentaId: 'cta-efectivo' }, { cuentaId: 'visa' }, { cuentaId: 'exenta' }, { tipo: 'transferencia', cuentaId: 'exenta', cuentaDestinoId: 'banco' }, { cuentaId: 'no-existe' },
     ] as Array<Partial<Borrador>>) expect(cobra(b), JSON.stringify(b)).toBe(0);
+  });
+
+  it('desde 2027 no se cobra entre cuentas propias, pero sí en retiros, en el pago de la tarjeta y a otras personas', () => {
+    enEnero();
+    const pasar = (cuentaId: string, cuentaDestinoId: string | null, fecha = '2027-01-01') => cobra({ tipo: 'transferencia', monto: 200_000_00, cuentaId, cuentaDestinoId, fecha });
+    expect([pasar('banco', 'nequi'), pasar('nequi', 'banco'), pasar('banco', 'exenta')]).toEqual([0, 0, 0]);
+    expect(pasar('banco', 'nequi', '2026-12-31')).toBe(800_00);
+    expect([pasar('banco', 'cta-efectivo'), pasar('banco', 'visa'), pasar('banco', null)]).toEqual([800_00, 800_00, 800_00]);
+    expect(cobra({ monto: 200_000_00, fecha: '2027-01-01', cuentaDestinoId: 'nequi' })).toBe(800_00);
+    // Guardada, no deja un cobro aparte y los saldos quedan exactos.
+    const d = registrar(datos, conGmf(borrador({ tipo: 'transferencia', monto: 200_000_00, cuentaDestinoId: 'nequi', fecha: '2027-01-01' }), datos)).datos;
+    expect(d.movimientos).toHaveLength(1);
+    expect(calcularSaldos(d.cuentas, d.movimientos).get('banco')).toBe(1_000_000_00 - 200_000_00);
   });
 
   it('queda ligado a su movimiento, suma al gasto y se ve dentro de su fila', () => {
@@ -204,6 +221,16 @@ describe('tope de la cuenta exenta de 4x1000', () => {
     expect(usoExento(datos.cuentas.at(-1)!, '2026-03-10', datos)).toBe(0);
     datos = registrar(datos, borrador({ tipo: 'transferencia', monto: 100_000_00, fecha: '2026-03-10', cuentaId: 'marcada', cuentaDestinoId: 'banco' })).datos;
     expect(usoExento(datos.cuentas.find((c) => c.id === 'marcada')!, '2026-03-10', datos)).toBe(100_000_00);
+  });
+
+  it('desde 2027, pasar dinero entre tus cuentas no gasta el tope', () => {
+    enEnero();
+    let datos = conCuentas(exenta('marcada'));
+    const mover = (cuentaDestinoId: string) => { datos = registrar(datos, borrador({ tipo: 'transferencia', monto: 100_000_00, fecha: '2027-01-05', cuentaId: 'marcada', cuentaDestinoId })).datos; };
+    mover('banco');
+    expect(usoExento(datos.cuentas.at(-1)!, '2027-01-05', datos)).toBe(0);
+    mover('cta-efectivo');
+    expect(usoExento(datos.cuentas.at(-1)!, '2027-01-05', datos)).toBe(100_000_00);
   });
 
   it('dos cuentas marcadas comparten un solo tope; un depósito de bajo monto tiene el suyo', () => {

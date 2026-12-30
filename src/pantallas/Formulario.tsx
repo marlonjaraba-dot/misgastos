@@ -11,7 +11,7 @@ import { etiquetasPara } from '../dominio/etiquetas';
 import { enBogota, fechaCorta, hoy, SIN_HORA, sumarDias } from '../dominio/fechas';
 import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
-import { gmfAutomatico, saleDinero } from '../dominio/gmf';
+import { entrePropiasSinGmf, gmfAutomatico, saleDinero } from '../dominio/gmf';
 import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
 import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
@@ -338,7 +338,7 @@ function Editor({ original, datos, consulta, detectado }: {
               <div class="ayuda con-boton">
                 <span>
                   {b.cuentaDestinoId && <strong>{describirTransferencia(cuenta, cuentas.find((c) => c.id === b.cuentaDestinoId))}. </strong>}
-                  Es dinero tuyo que cambia de cuenta: no cuenta como gasto ni ingreso.
+                  Es dinero tuyo que cambia de cuenta: no cuenta como gasto ni ingreso{entrePropiasSinGmf(b, cuentas) && ', y desde 2027 no paga 4x1000'}.
                 </span>
                 {b.cuentaDestinoId && (
                   <button type="button" class="boton" aria-label="Invertir cuentas"
