@@ -63,6 +63,8 @@ const CUANDO = {
   applepay: 'haga un pago con mis tarjetas de Apple Pay',
 };
 export type Aviso = keyof typeof CUANDO;
+/** Atajos suele añadir un filtro «Subtítulo» vacío, y con él la automatización no se activa. */
+const SIN_VACIOS = 'En las automatizaciones de notificación, crea una por cada texto y deja solo ese filtro: sin Subtítulo ni otros filtros vacíos.';
 const PAGO = 'monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo';
 const obtener = `el texto del archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos`;
 
@@ -76,6 +78,7 @@ export function textoTodo(avisos: Aviso[]): string {
   return [
     `Crea un solo atajo llamado "${ATAJO_TODO}" con ${avisos.length === 1 ? 'esta automatización' : 'estas automatizaciones, todas en el mismo atajo'}:`,
     ...avisos.map((a) => `- Cuando ${CUANDO[a]}.`),
+    ...(app ? [SIN_VACIOS] : []),
     escribir('El atajo hace esto:', [
       `Si la Entrada del atajo no tiene ningún valor, obtén ${obtener}, cópialo al portapapeles solo en este iPhone y detén el atajo.`,
       ...ID,
@@ -110,9 +113,9 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
       [...ID, diccionario('applepay', PAGO), AGREGAR], SOLO_GASTO,
       `Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando ${CUANDO.applepay}:`);
     case 'nequi': return cerrar(avisoDe('Nequi'), SEGUN_MENSAJE,
-      `Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando ${CUANDO.nequi}:`);
+      `Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando ${CUANDO.nequi}. ${SIN_VACIOS} Pasos:`);
     case 'bbva': return cerrar(avisoDe('BBVA'), SEGUN_MENSAJE,
-      `Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando ${CUANDO.bbva}:`);
+      `Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando ${CUANDO.bbva}. ${SIN_VACIOS} Pasos:`);
     case 'copiar': return escribir(`Crea un atajo llamado "${ATAJO_COPIAR}":`, [
       `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.`,
       'Obtén el texto de ese archivo.',

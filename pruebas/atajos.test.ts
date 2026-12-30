@@ -36,6 +36,9 @@ describe('textos para crear los atajos', () => {
     expect(deSms).not.toMatch(/notificación|Apple Pay|BBVA|Nequi/);
     expect(textoTodo(['nequi'])).not.toMatch(/contenido del mensaje|BBVA|Apple Pay/);
     expect(textoTodo(['applepay'])).not.toContain('AVISO');
+    // Con un filtro vacío, la automatización de una notificación no se activa.
+    for (const t of [completo, textoTodo(['bbva']), textoAtajo('nequi'), textoAtajo('bbva')]) expect(t).toContain('sin Subtítulo ni otros filtros vacíos');
+    expect(textoAtajo('sms')).not.toContain('Subtítulo');
     for (const t of [completo, deSms]) {
       const numeros = [...t.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
       expect(numeros).toEqual(numeros.map((_, i) => i + 1));

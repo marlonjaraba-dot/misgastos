@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { Check, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
+import { Check, CircleMinus, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
 import { CLAVES_BANCO, esBilletera, nombreBanco, type Banco } from '../dominio/bancos';
 import { avisosNecesarios, BANCOS_COMUNES, bancosConCuenta, crearCuentas } from '../dominio/guia';
 import { conCambios } from '../dominio/operaciones';
@@ -106,6 +106,7 @@ export function Empezar() {
           {conEnlace
             ? <li><span>Toca <strong>Agregar atajo</strong>.</span></li>
             : <li><span>Mantén el dedo en el cuadro de texto, toca <strong>Pegar</strong> y envíalo. Espera a que termine.</span></li>}
+          {!conEnlace && <li><span>Si dice <strong>Configura «Subtítulo»</strong>, toca <CircleMinus size={24} aria-label="el círculo con un menos" /> en esa línea vacía.</span></li>}
           <li><span>Si ves interruptores apagados, <strong>enciéndelos</strong>. Después vuelve a MisGastos.</span></li>
         </ol>
         {!conEnlace && (

@@ -156,7 +156,7 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
       <h3>En Atajos</h3>
       <ol class="pasos">
         <li><span>Pega el texto donde te pide describir el atajo. Si no ves dónde, toca <strong>+</strong>.</span></li>
-        <li><span>Revisa que cada automatización quede <strong>activada</strong> y que no pida confirmación.</span></li>
+        <li><span>Revisa que cada automatización quede <strong>activada</strong>. Si dice <strong>Configura «Subtítulo»</strong>, quita esa línea vacía con el botón <strong>−</strong>: mientras esté, no funciona.</span></li>
         <li><span>Para <strong>Nuevo gasto</strong>, abre el Centro de control y toca <strong>+ → Agregar control → Atajo</strong>.</span></li>
         <li><span>En <strong>ⓘ → Privacidad</strong>, permite ejecutarlo con el dispositivo bloqueado.</span></li>
         <li><span>Si ya tenías uno igual, prueba el nuevo y borra el anterior. Con los dos, cada aviso llega dos veces.</span></li>
