@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownUp, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
+import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
   borradorDetectado, borradorPareja, clasificar, categoriaRespondida, descartar, entra, guardarDividido, parecidos, parejaPropia, type Parte,
 } from '../dominio/bandeja';
@@ -7,6 +7,7 @@ import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
 } from '../dominio/calculos';
 import { enBogota, fechaCorta, hoy, sumarDias } from '../dominio/fechas';
+import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
 import { calcularGmf, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
@@ -33,12 +34,14 @@ function medioPara(cuenta: Cuenta | undefined, movimientos: Movimiento[]): Medio
 }
 
 function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
+  const recurrente = datos.recurrentes.find((r) => r.id === consulta.get('recurrente'));
+  if (recurrente) return { ...borradorRecurrente(recurrente), hora: enBogota().hora };
   const repetido = datos.movimientos.find((m) => m.id === consulta.get('repetir'));
   if (repetido) {
     const activa = (id: string | null) => datos.cuentas.some((c) => c.id === id && !c.archivada);
     const categoria = datos.categorias.find((c) => c.id === repetido.categoriaId && !c.archivada);
     return {
-      ...borradorDe(repetido, datos.movimientos), ...enBogota(), vinculoId: null, categoriaId: categoria?.id ?? null,
+      ...borradorDe(repetido, datos.movimientos), ...enBogota(), vinculoId: null, recurrenteId: null, categoriaId: categoria?.id ?? null,
       cuentaId: activa(repetido.cuentaId) ? repetido.cuentaId : '', cuentaDestinoId: activa(repetido.cuentaDestinoId) ? repetido.cuentaDestinoId : null,
     };
   }
@@ -50,7 +53,7 @@ function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
   return {
     tipo: vinculo ? 'devolucion' : 'gasto', monto: 0, ...enBogota(), categoriaId: null, contraparte: '',
     medio: medioPara(cuenta, datos.movimientos), cuentaId: cuenta?.id ?? '', cuentaDestinoId: null, nota: '', cuotas: null,
-    vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0,
+    vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null,
   };
 }
 
@@ -112,7 +115,8 @@ function Editor({ original, datos, consulta, detectado }: {
   const [pareja, setPareja] = useState<Detectado | null>(null);
   const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
-  const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf));
+  const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf || b.fijo));
+  const recurrente = datos.recurrentes.find((r) => r.id === (original ? original.recurrenteId : b.recurrenteId));
   const guardando = useRef(false);
   const abierto = useRef(true);
   useEffect(() => () => { abierto.current = false; }, []);
@@ -205,7 +209,9 @@ function Editor({ original, datos, consulta, detectado }: {
       return;
     }
     guardando.current = true;
-    const ok = await aplicar(resultado.cambios, original ? 'Cambios guardados.' : GUARDADO[b.tipo]);
+    // El que venía a registrar ya quedó hecho: pasa a la fecha que sigue.
+    const extra = recurrente && !original ? omitir(recurrente) : [];
+    const ok = await aplicar([...resultado.cambios, ...extra], original ? 'Cambios guardados.' : GUARDADO[b.tipo]);
     guardando.current = false;
     if (ok && abierto.current) volver(detectado && 'pendientes');
   };
@@ -390,10 +396,16 @@ function Editor({ original, datos, consulta, detectado }: {
 
         {!verMas ? (
           <button type="button" class="enlace" onClick={() => { setTeclado(false); setVerMas(true); }}>
-            {admiteCargos(b.tipo) ? 'Agregar nota, comisión o 4x1000' : 'Agregar nota'}
+            {b.tipo === 'gasto' ? 'Gasto fijo, nota, comisión o 4x1000' : admiteCargos(b.tipo) ? 'Agregar nota, comisión o 4x1000' : 'Agregar nota'}
           </button>
         ) : (
           <div class="grupo">
+            {b.tipo === 'gasto' && (
+              <label class="interruptor">
+                <span><strong>Gasto fijo</strong><small>Suma al total, pero no descuenta del presupuesto</small></span>
+                <input type="checkbox" role="switch" checked={b.fijo} onChange={(e) => cambiar({ fijo: e.currentTarget.checked })} />
+              </label>
+            )}
             <CampoTexto etiqueta="Nota" placeholder="Opcional" maxLength={300} value={b.nota} onFocus={() => setTeclado(false)} onCambio={(nota) => cambiar({ nota })} />
             {admiteCargos(b.tipo) && <CampoMonto etiqueta="Comisión" valor={b.comision} onCambio={(comision) => cambiar({ comision })} />}
             {admiteCargos(b.tipo) && sale && (
@@ -409,6 +421,15 @@ function Editor({ original, datos, consulta, detectado }: {
           </div>
         )}
 
+        {recurrente && (
+          <p class="ayuda">
+            {original ? <>Es de tu recurrente <a href="#/recurrentes">{recurrente.contraparte}</a>.</>
+              : `Al guardar, el próximo queda para el ${fechaCorta(siguienteFecha(recurrente.proxima, recurrente.frecuencia, recurrente.dia))}.`}
+          </p>
+        )}
+        {original && (original.tipo === 'gasto' || original.tipo === 'ingreso') && !original.cargo && !recurrente && (
+          <button type="button" class="boton ancho" onClick={() => ir(`recurrentes?desde=${original.id}`)}><CalendarClock size={18} /> Volverlo recurrente</button>
+        )}
         {original && (original.tipo === 'gasto' || original.tipo === 'ingreso' || original.tipo === 'transferencia') && !original.cargo && (
           <button type="button" class="boton ancho" onClick={() => ir(`nuevo?repetir=${original.id}`)}><Repeat size={18} /> Repetir con fecha de hoy</button>
         )}

@@ -1,12 +1,12 @@
 import { test, type Page } from '@playwright/test';
-import { archivoFicticio, copiaFicticia } from './ficticio';
+import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 /** Solo para revisar el diseño: CAPTURAS=1 npx playwright test capturas */
 test.skip(!process.env.CAPTURAS, 'Se ejecuta a pedido');
 
-export async function cargarFicticios(page: Page) {
+export async function cargarFicticios(page: Page, copia = copiaFicticia()) {
   await page.goto('/misgastos/#/copias');
-  await page.getByLabel('Archivo de copia').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(copiaFicticia()) });
+  await page.getByLabel('Archivo de copia').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(copia) });
   await page.getByRole('button', { name: 'Reemplazar todo' }).click();
   await page.getByText('Copia restaurada.').click();
 }
@@ -107,5 +107,36 @@ for (const tema of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await page.goto('/misgastos/#/mas');
     await foto('32-mas');
+  });
+}
+
+for (const tema of ['light', 'dark'] as const) {
+  test(`capturas de la fase 3 ${tema}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: tema });
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const foto = async (n: string, completa = false) => { await page.waitForTimeout(250); await page.screenshot({ path: `capturas/${n}-${tema}.png`, fullPage: completa }); };
+    await cargarFicticios(page, copiaConHistoria());
+    await page.goto('/misgastos/#/');
+    await foto('40-inicio', true);
+    await page.goto('/misgastos/#/presupuesto');
+    await foto('41-presupuesto');
+    await page.getByRole('button', { name: 'Cambiar el presupuesto general' }).click();
+    await foto('42-presupuesto-editar');
+    await page.keyboard.press('Escape');
+    await page.goto('/misgastos/#/recurrentes');
+    await foto('43-recurrentes', true);
+    await page.getByRole('button', { name: /^Arriendo/ }).click();
+    await foto('44-recurrente-editar');
+    await page.keyboard.press('Escape');
+    await page.goto('/misgastos/#/estadisticas');
+    await foto('45-estadisticas');
+    await page.getByRole('button', { name: 'Comercio' }).click();
+    await foto('46-comercios');
+    await page.getByRole('button', { name: 'Mes a mes' }).click();
+    await page.getByRole('button', { name: 'Mes anterior' }).click();
+    await foto('47-mes-a-mes');
+    await page.goto('/misgastos/#/mas');
+    await foto('48-mas');
   });
 }

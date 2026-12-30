@@ -39,9 +39,11 @@ export function datosIniciales(momento: string = new Date().toISOString()): Dato
     movimientos: [],
     detectados: [],
     reglas: [],
+    recurrentes: [],
+    presupuestos: [],
     ajustes: {
       id: 'general', instaladoEn: momento, ultimaCopia: null,
-      categoriaComisionId: 'cat-comisiones', categoriaGmfId: 'cat-gmf', categoriasEnAtajos: null,
+      categoriaComisionId: 'cat-comisiones', categoriaGmfId: 'cat-gmf', categoriasEnAtajos: null, diaInicioMes: 1,
     },
   };
 }

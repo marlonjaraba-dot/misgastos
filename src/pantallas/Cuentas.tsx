@@ -135,7 +135,7 @@ export function DetalleCuenta({ id }: { id: string }) {
   if (!cuenta) return <main class="pantalla"><Encabezado titulo="Cuenta" atras="cuentas" /><Vacio><p>Esta cuenta ya no existe.</p></Vacio></main>;
 
   const saldo = calcularSaldos(datos.cuentas, datos.movimientos).get(id) ?? 0;
-  const enUso = usaCuenta(id, datos.movimientos);
+  const enUso = usaCuenta(id, datos);
   const archivar = () => {
     setHoja(null);
     return aplicar([{ almacen: 'cuentas', antes: cuenta, despues: { ...cuenta, archivada: !cuenta.archivada } }], cuenta.archivada ? 'Cuenta restaurada.' : 'Cuenta archivada.');

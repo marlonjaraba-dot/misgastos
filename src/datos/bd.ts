@@ -1,7 +1,7 @@
 import type { Almacen, Cambio, Datos } from '../dominio/tipos';
 import { datosIniciales } from '../dominio/semillas';
 
-export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'ajustes'];
+export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos', 'ajustes'];
 
 export type Crudos = Record<string, Array<Record<string, unknown>>>;
 
@@ -33,6 +33,19 @@ export const MIGRACIONES: Migracion[] = [
       detectados: [],
       reglas: [],
       ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, categoriasEnAtajos: null })),
+    }),
+  },
+  // 3: gastos fijos, recurrentes y presupuestos.
+  {
+    esquema(bd) {
+      for (const nombre of ['recurrentes', 'presupuestos']) bd.createObjectStore(nombre, { keyPath: 'id' });
+    },
+    datos: (crudos) => ({
+      ...crudos,
+      recurrentes: [],
+      presupuestos: [],
+      movimientos: (crudos.movimientos ?? []).map((m) => ({ ...m, fijo: false, recurrenteId: null })),
+      ajustes: (crudos.ajustes ?? []).map((a) => ({ ...a, diaInicioMes: 1 })),
     }),
   },
 ];

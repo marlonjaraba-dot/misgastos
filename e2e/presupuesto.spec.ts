@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test';
+import { cargar, registrarGasto, tiquete } from './ayudas';
+import { copiaConHistoria } from './ficticio';
+
+const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
+const avanzarA = async (page: Page, fecha: string) => { await page.clock.setFixedTime(new Date(`${fecha}T09:00:00-05:00`)); await page.reload(); };
+
+test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos fijos', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
+  await page.goto('/misgastos/');
+  await registrarGasto(page, ['4', '0', '000'], 'Tienda Ficticia', 'Mercado');
+  await page.getByRole('link', { name: /Pon un límite/ }).click();
+  await page.getByRole('button', { name: 'Poner presupuesto general' }).click();
+  await page.getByRole('button', { name: 'Guardar presupuesto' }).click();
+  await expect(page.getByText('Escribe un monto mayor que cero.')).toBeVisible();
+  await page.getByLabel('Quiero gastar').fill('100000');
+  await page.getByRole('button', { name: 'Guardar presupuesto' }).click();
+  await expect(page.getByText('Gastaste $40.000 de $100.000')).toBeVisible();
+  await page.getByText('Presupuesto guardado.').click();
+
+  // Una categoría aparte, por semana.
+  await page.getByRole('button', { name: 'Agregar categoría' }).click();
+  await page.getByLabel('Categoría', { exact: true }).selectOption('Comidas');
+  await page.getByRole('button', { name: 'Cada semana' }).click();
+  await page.getByLabel('Quiero gastar').fill('20000');
+  await page.getByRole('button', { name: 'Guardar presupuesto' }).click();
+  await expect(page.getByText('Quedan $20.000 de $20.000 esta semana')).toBeVisible();
+
+  await abrir(page, '');
+  const gastar = async (miles: string[], donde: string, categoria: string, aviso: string) => {
+    await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+    for (const t of [...miles, '000']) await page.getByRole('button', { name: t, exact: true }).click();
+    await page.getByLabel('Dónde o a quién').fill(donde);
+    await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: categoria }).click();
+    await page.getByRole('button', { name: 'Guardar gasto' }).click();
+    await expect(page.getByRole('status')).toContainText(aviso);
+  };
+  await gastar(['1', '5'], 'Tienda Dos', 'Mercado', 'Gasto guardado. Ya usaste el 55 % del presupuesto del mes.');
+  await gastar(['2', '6'], 'Fogón Ficticio', 'Comidas', 'Te pasaste por $6.000 del presupuesto de Comidas.');
+  await expect(page.getByRole('link', { name: /Te queda para gastar/ })).toContainText('$19.000');
+  await expect(page.getByRole('link', { name: /Te pasaste.*Comidas/ })).toBeVisible();
+  await gastar(['2', '0'], 'Tienda Tres', 'Mercado', 'Te pasaste por $1.000 del presupuesto del mes.');
+
+  // Al marcarlo como fijo sigue en el total del mes, pero ya no descuenta.
+  await page.getByRole('link', { name: /Tienda Tres/ }).click();
+  await page.getByRole('button', { name: 'Gasto fijo, nota, comisión o 4x1000' }).click();
+  await page.getByRole('switch', { name: /Gasto fijo/ }).check();
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(tiquete(page)).toContainText('$101.000');
+  await expect(page.getByRole('link', { name: /Te queda para gastar/ })).toContainText('$19.000');
+
+  // El mes puede empezar el día de pago: el 10 de abril aún es el mes que empezó el 15 de marzo.
+  await abrir(page, 'presupuesto');
+  await expect(page.getByText('Aparte van $20.000 en gastos fijos')).toBeVisible();
+  await page.getByLabel('Empieza el').selectOption('Día 15');
+  await expect(page.getByText('Este va del 15 de mar al 14 de abr.')).toBeVisible();
+  await avanzarA(page, '2026-04-15');
+  await expect(page.getByText('Gastaste $0 de $100.000')).toBeVisible();
+});
+
+test('recurrente: se registra solo en su fecha, una vez, y se puede eliminar sin que vuelva', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
+  await page.goto('/misgastos/');
+  await registrarGasto(page, ['8', '0', '000'], 'Internet Ficticio', 'Servicios');
+  await page.getByRole('link', { name: /Internet Ficticio/ }).click();
+  await page.getByRole('button', { name: 'Volverlo recurrente' }).click();
+  const hoja = page.getByRole('dialog');
+  await expect(hoja.getByLabel('Nombre')).toHaveValue('Internet Ficticio');
+  await expect(hoja.getByLabel('Próxima fecha')).toHaveValue('2026-05-10');
+  await hoja.getByRole('button', { name: 'Guardar recurrente' }).click();
+  await expect(page.getByRole('button', { name: /Internet Ficticio.*Cada mes/ })).toBeVisible();
+
+  await abrir(page, '');
+  await avanzarA(page, '2026-05-09');
+  await expect(page.getByText('Toca mañana')).toBeVisible();
+  await expect(tiquete(page)).toContainText('$0');
+  await avanzarA(page, '2026-05-10');
+  await expect(page.getByRole('status')).toContainText('Se registró Internet Ficticio: $80.000.');
+  await expect(tiquete(page)).toContainText('$80.000');
+  for (let i = 0; i < 2; i++) await avanzarA(page, '2026-05-10');
+  await expect(tiquete(page)).toContainText('$80.000');
+  await abrir(page, 'movimientos');
+  await expect(page.getByRole('link', { name: /Internet Ficticio/ })).toHaveCount(2);
+
+  await page.getByRole('link', { name: /Internet Ficticio/ }).first().click();
+  await expect(page.getByText('Es de tu recurrente')).toBeVisible();
+  await page.getByRole('button', { name: 'Eliminar movimiento' }).click();
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('eliminado');
+  await avanzarA(page, '2026-05-11');
+  await abrir(page, 'movimientos');
+  await expect(page.getByRole('link', { name: /Internet Ficticio/ })).toHaveCount(1);
+});
+
+test('recurrente que pregunta: registrar con otro monto, omitir, pausar y no duplicar lo ya registrado', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
+  await page.goto('/misgastos/#/recurrentes');
+  await page.getByRole('button', { name: 'Agregar recurrente' }).click();
+  await page.getByRole('button', { name: 'Guardar recurrente' }).click();
+  await expect(page.getByText('Escribe un monto mayor que cero.')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Energía Ficticia');
+  await page.getByLabel('Monto').fill('90000');
+  await page.getByLabel('Categoría').selectOption('Servicios');
+  await page.getByRole('switch', { name: /Registrarlo solo/ }).uncheck();
+  await page.getByRole('button', { name: 'Guardar recurrente' }).click();
+
+  const tarjeta = page.getByRole('region', { name: 'Recurrente por confirmar: Energía Ficticia' });
+  await expect(tarjeta).toContainText('$90.000, toca hoy.');
+  await tarjeta.getByRole('button', { name: 'Otro monto' }).click();
+  await page.getByRole('button', { name: /^Monto/ }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Borrar' }).click();
+  for (const t of ['7', '000']) await page.getByRole('button', { name: t, exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(tarjeta).toBeHidden();
+  await abrir(page, 'recurrentes');
+  await expect(page.getByRole('button', { name: /Energía Ficticia.*10 de may/ })).toContainText('$90.000');
+
+  // En mayo se omite; en junio ya estaba anotado a mano.
+  await avanzarA(page, '2026-05-12');
+  await expect(tarjeta).toContainText('tocaba el 10 de may');
+  await tarjeta.getByRole('button', { name: 'Esta vez no' }).click();
+  await expect(tarjeta).toBeHidden();
+  await avanzarA(page, '2026-06-09');
+  await registrarGasto(page, ['8', '8', '000'], 'energia ficticia', 'Servicios');
+  await abrir(page, '');
+  await avanzarA(page, '2026-06-10');
+  await expect(tarjeta).toContainText('¿Ya registraste Energía Ficticia?');
+  await tarjeta.getByRole('button', { name: 'Sí, es ese' }).click();
+  await expect(tarjeta).toBeHidden();
+  await expect(tiquete(page)).toContainText('$88.000');
+
+  await abrir(page, 'recurrentes');
+  await page.getByRole('button', { name: /Energía Ficticia/ }).click();
+  await page.getByRole('button', { name: 'Pausar' }).click();
+  await expect(page.getByRole('heading', { name: 'En pausa' })).toBeVisible();
+  await avanzarA(page, '2026-09-20');
+  await expect(tarjeta).toBeHidden();
+  await page.getByRole('button', { name: /Energía Ficticia/ }).click();
+  await page.getByRole('button', { name: 'Reanudar' }).click();
+  await expect(page.getByRole('button', { name: /Energía Ficticia.*10 de oct/ })).toBeVisible();
+});
+
+test('estadísticas: cambiar de mes, agrupar y abrir el detalle sin perder dónde estabas', async ({ page }) => {
+  await cargar(page, 'misgastos', copiaConHistoria());
+  await abrir(page, '');
+  await page.getByRole('link', { name: 'Ver en qué se fue' }).click();
+  const total = page.locator('.mes-total');
+  const esteMes = await total.innerText();
+  await page.getByRole('button', { name: 'Mes anterior' }).click();
+  await expect(total).not.toHaveText(esteMes);
+  await expect(page.locator('.mes-cambio')).toContainText(/(más|menos) que en/);
+  const deCategoria = page.getByRole('link', { name: /^Vivienda/ });
+  await expect(deCategoria).toContainText('$1.100.000');
+  await page.getByRole('button', { name: 'Comercio' }).click();
+  await page.getByRole('link', { name: /^Supermercado Ficticio/ }).click();
+  await expect(page.getByText('1 movimiento ·')).toBeVisible();
+  await page.getByRole('link', { name: /Supermercado Ficticio/ }).click();
+  await page.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(page.getByText('1 movimiento ·')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Comercio' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Mes siguiente' })).toBeEnabled();
+  // Los filtros que abre una estadística no se quedan pegados en la pestaña.
+  await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Quitar filtros' })).toBeHidden();
+});

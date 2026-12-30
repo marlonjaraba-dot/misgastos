@@ -53,6 +53,7 @@ export function FilaMovimiento({ m, datos, devuelto, conFecha, verDesde }: {
       : !verDesde ? `${nombre(m.cuentaId)} → ${nombre(m.cuentaDestinoId)}`
         : m.cuentaId === verDesde ? `Hacia ${nombre(m.cuentaDestinoId)}` : `Desde ${nombre(m.cuentaId)}`,
     m.cuotas && m.cuotas > 1 && `${m.cuotas} cuotas`,
+    m.fijo && !m.cargo && 'Fijo',
   ].filter(Boolean).join(' · ');
   const efecto = efectos(m).find(([id]) => id === verDesde)?.[1];
   const neutro = m.tipo === 'transferencia' && efecto === undefined;

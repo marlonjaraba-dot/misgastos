@@ -55,16 +55,40 @@ export function mesDe(fecha: string): Rango {
   return { desde: `${fecha.slice(0, 7)}-01`, hasta: ultimo };
 }
 
+/** Esa fecha con otro día del mes. Si el mes es más corto, el último día. */
+export function conDia(fecha: string, dia: number): string {
+  const ultimo = Number(mesDe(fecha).hasta.slice(8));
+  return `${fecha.slice(0, 8)}${String(Math.min(dia, ultimo)).padStart(2, '0')}`;
+}
+
+/** Avanza o retrocede meses. `dia` evita que del 31 de enero se quede en 28 para siempre. */
+export function sumarMeses(fecha: string, meses: number, dia: number = Number(fecha.slice(8))): string {
+  const [a, m] = fecha.split('-').map(Number) as [number, number];
+  return conDia(new Date(Date.UTC(a, m - 1 + meses, 1)).toISOString().slice(0, 10), dia);
+}
+
+/** Mes del presupuesto que contiene la fecha, cuando empieza en el día elegido. */
+export function mesDesde(fecha: string, dia: number): Rango {
+  const inicio = conDia(fecha, dia);
+  const desde = fecha >= inicio ? inicio : sumarMeses(fecha, -1, dia);
+  return { desde, hasta: sumarDias(sumarMeses(desde, 1, dia), -1) };
+}
+
 const crearFormato = (opciones: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('es-CO', { ...opciones, timeZone: 'UTC' });
 const formatoDia = crearFormato({ weekday: 'long', day: 'numeric', month: 'long' });
 const formatoDiaAnio = crearFormato({ day: 'numeric', month: 'long', year: 'numeric' });
 const formatoCorto = crearFormato({ day: 'numeric', month: 'short' });
+const formatoSoloMes = crearFormato({ month: 'long' });
+const formatoMesCorto = crearFormato({ month: 'short' });
 const formatoMes = crearFormato({ month: 'long', year: 'numeric' });
 
 const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const nombreMes = (fecha: string): string => mayuscula(formatoMes.format(aUtc(fecha)));
+/** "noviembre", sin año. */
+export const soloMes = (fecha: string): string => formatoSoloMes.format(aUtc(fecha));
+export const mesCorto = (fecha: string): string => formatoMesCorto.format(aUtc(fecha)).replace('.', '');
 export const fechaCorta = (fecha: string): string => formatoCorto.format(aUtc(fecha));
 export const fechaLarga = (fecha: string): string => formatoDiaAnio.format(aUtc(fecha));
 

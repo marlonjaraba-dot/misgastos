@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Cambio, Datos } from '../dominio/tipos';
 import { releerPendientes } from '../dominio/bandeja';
+import { hoy } from '../dominio/fechas';
+import { formatearPesos } from '../dominio/montos';
 import { invertir } from '../dominio/operaciones';
+import { avisoAlCruzar } from '../dominio/presupuesto';
+import { registrarVencidos } from '../dominio/recurrentes';
 import { abrirBD, escribirCambios, leerTodo, reemplazarTodo } from './bd';
 import { avisar } from '../ui/avisos';
 
@@ -31,6 +35,24 @@ export async function iniciar(): Promise<void> {
     console.error(error);
   }
   if (canal) canal.onmessage = async () => publicar(await leerTodo(bd));
+  await ponerAlDia();
+}
+
+/**
+ * Registra los recurrentes que ya llegaron a su fecha. Se llama al abrir la app y al
+ * volver a ella; como cada uno avanza de fecha al registrarse, repetirlo no duplica nada.
+ */
+export async function ponerAlDia(): Promise<void> {
+  try {
+    const cambios = registrarVencidos(estado, hoy());
+    if (!cambios.length || !(await aplicar(cambios))) return;
+    const nuevos = cambios.flatMap((c) => (c.almacen === 'movimientos' && c.despues ? [c.despues] : []));
+    if (nuevos.length === 1) avisar(`Se registró ${nuevos[0]!.contraparte}: ${formatearPesos(nuevos[0]!.monto)}.`);
+    else if (nuevos.length) avisar(`Se registraron ${nuevos.length} movimientos recurrentes.`);
+  } catch (error) {
+    // Nunca debe impedir que la app abra.
+    console.error(error);
+  }
 }
 
 export const datosActuales = (): Datos => estado;
@@ -48,7 +70,7 @@ export function useDatos(): Datos {
 
 function conCambios(datos: Datos, cambios: Cambio[]): Datos {
   const nuevo: Datos = { ...datos };
-  for (const almacen of ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas'] as const) {
+  for (const almacen of ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos'] as const) {
     const propios = cambios.filter((c) => c.almacen === almacen);
     if (!propios.length) continue;
     const mapa = new Map<string, unknown>(datos[almacen].map((x) => [x.id, x]));
@@ -72,9 +94,10 @@ export async function aplicar(cambios: Cambio[], mensaje?: string): Promise<bool
     avisar('No se pudo guardar. Revisa si el iPhone tiene espacio libre.', { tono: 'error' });
     return false;
   }
+  const previo = estado;
   publicar(conCambios(estado, cambios));
   canal?.postMessage('cambio');
-  if (mensaje) avisar(mensaje, { deshacer: () => aplicar(invertir(cambios)).then((ok) => { if (ok) avisar('Listo, quedó como estaba.'); }) });
+  if (mensaje) avisar([mensaje, avisoAlCruzar(previo, estado, hoy())].filter(Boolean).join(' '), { deshacer: () => aplicar(invertir(cambios)).then((ok) => { if (ok) avisar('Listo, quedó como estaba.'); }) });
   void navigator.storage?.persist?.().catch(() => false);
   return true;
 }

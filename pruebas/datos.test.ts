@@ -6,18 +6,23 @@ import { crearCsv } from '../src/datos/csv';
 import { crearRespaldo, debeAvisarCopia, leerRespaldo } from '../src/datos/respaldo';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
 import type { Datos } from '../src/dominio/tipos';
-import { borrador, datosPrueba, registrar } from './ayudas';
+import { borrador, datosPrueba, presupuesto, recurrente, registrar } from './ayudas';
 
 let n = 0;
 const nombreBD = () => `prueba-${++n}`;
 const ordenar = (d: Datos) => {
   const por = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
-  return { ...d, cuentas: [...d.cuentas].sort(por), categorias: [...d.categorias].sort(por), movimientos: [...d.movimientos].sort(por) };
+  return { ...d, cuentas: [...d.cuentas].sort(por), categorias: [...d.categorias].sort(por), movimientos: [...d.movimientos].sort(por), presupuestos: [...(d.presupuestos ?? [])].sort(por) };
 };
 function conMovimientos(): Datos {
   const uno = registrar(datosPrueba(), { nota: 'Con "comillas"; tildes á ñ y\nsalto', comision: 500 });
   const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 10_000, vinculoId: uno.movimiento.id });
-  return registrar(dos.datos, { tipo: 'prestamo', contraparte: 'Persona Uno' }).datos;
+  const { datos } = registrar(dos.datos, { tipo: 'prestamo', contraparte: 'Persona Uno' });
+  return {
+    ...datos,
+    recurrentes: [recurrente()],
+    presupuestos: [presupuesto(1_000_000), presupuesto(200_000, 'cat-mercado', 'semanal')],
+  };
 }
 const plano = (texto: string, m?: Migracion[]) => {
   const c = leerRespaldo(texto, m);
@@ -45,7 +50,7 @@ describe('base de datos', () => {
 
   // Simula una versión futura del esquema: agrega un almacén y un campo nuevo.
   const FUTURA: Migracion = {
-    esquema: (bd) => { bd.createObjectStore('recurrentes', { keyPath: 'id' }); },
+    esquema: (bd) => { bd.createObjectStore('futuros', { keyPath: 'id' }); },
     datos: (c) => ({ ...c, movimientos: c.movimientos!.map((m) => ({ ...m, etiqueta: 'nueva' })) }),
   };
 
@@ -57,7 +62,7 @@ describe('base de datos', () => {
     bd.close();
     bd = await abrirBD(nombre, [...MIGRACIONES, FUTURA]);
     expect(bd.version).toBe(MIGRACIONES.length + 1);
-    expect([...bd.objectStoreNames]).toContain('recurrentes');
+    expect([...bd.objectStoreNames]).toContain('futuros');
     const leidos = ordenar(await leerTodo(bd));
     const esperado = ordenar(original);
     expect(leidos).toEqual({ ...esperado, movimientos: esperado.movimientos.map((m) => ({ ...m, etiqueta: 'nueva' })) });
@@ -83,10 +88,18 @@ describe('base de datos', () => {
   });
 });
 
-describe('paso de la fase 1 a la fase 2', () => {
+/** Los datos tal como los guardaba la versión con la bandeja, antes de los recurrentes. */
+const deFase2 = () => {
+  const { recurrentes: _, presupuestos: __, movimientos, ajustes, ...resto } = conMovimientos();
+  const { diaInicioMes: ___, ...ajustesViejos } = ajustes;
+  return { ...resto, movimientos: movimientos.map(({ fijo: _f, recurrenteId: _r, ...m }) => m), ajustes: ajustesViejos };
+};
+const sinFase3 = <T extends object>(movimientos: T[]) => movimientos.map((m) => ({ ...m, fijo: false, recurrenteId: null }));
+
+describe('paso de la fase 1 a la actual', () => {
   /** Los datos tal como los guardaba la primera versión publicada. */
   const deFase1 = () => {
-    const { detectados: _, reglas: __, ajustes, ...resto } = conMovimientos();
+    const { detectados: _, reglas: __, ajustes, ...resto } = deFase2();
     const { categoriasEnAtajos: ___, ...ajustesViejos } = ajustes;
     return { ...resto, ajustes: { ...ajustesViejos, ultimaCopia: '2026-02-01T10:00:00.000Z' } };
   };
@@ -102,13 +115,16 @@ describe('paso de la fase 1 a la fase 2', () => {
     bd.close();
     bd = await abrirBD(nombre);
     const leidos = await leerTodo(bd);
-    expect(ordenar(leidos)).toEqual(ordenar({ ...viejos, detectados: [], reglas: [], ajustes: { ...viejos.ajustes, categoriasEnAtajos: null } } as Datos));
+    expect(ordenar(leidos)).toEqual(ordenar({
+      ...viejos, movimientos: sinFase3(viejos.movimientos), detectados: [], reglas: [], recurrentes: [], presupuestos: [],
+      ajustes: { ...viejos.ajustes, categoriasEnAtajos: null, diaInicioMes: 1 },
+    } as Datos));
   });
 
   it('una copia hecha en la fase 1 se puede restaurar', () => {
     const viejos = deFase1();
     const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 1, exportado: '2026-02-01T10:00:00.000Z', datos: viejos }));
-    expect(datos).toMatchObject({ movimientos: viejos.movimientos, detectados: [], reglas: [] });
+    expect(datos).toMatchObject({ movimientos: sinFase3(viejos.movimientos), detectados: [], reglas: [], recurrentes: [], presupuestos: [] });
     expect(datos.ajustes.categoriasEnAtajos).toBeNull();
   });
 
@@ -118,6 +134,34 @@ describe('paso de la fase 1 a la fase 2', () => {
     expect(() => leerRespaldo(JSON.stringify(copia))).toThrow(/faltan detectados/);
     copia.datos.detectados = [{ id: 'x', origen: 'sms', estado: 'pendiente', monto: 1.5 }];
     expect(() => leerRespaldo(JSON.stringify(copia))).toThrow(/detectado 1/);
+  });
+});
+
+describe('paso de la fase 2 a la fase 3', () => {
+  it('actualizar conserva movimientos, bandeja y reglas, y agrega lo nuevo vacío', async () => {
+    const nombre = nombreBD();
+    const viejos = deFase2();
+    const detectado = { id: 'd1', origen: 'sms', estado: 'pendiente', texto: 'inventado' };
+    const regla = { id: 'r1', nombre: 'Banco Ficticio', palabras: [], frases: [], cuentaId: null, creado: 'x' };
+    let bd = await abrirBD(nombre, MIGRACIONES.slice(0, 2));
+    const tx = bd.transaction([...bd.objectStoreNames], 'readwrite');
+    for (const a of ['cuentas', 'categorias', 'movimientos'] as const) for (const r of viejos[a]) tx.objectStore(a).put(r);
+    tx.objectStore('detectados').put(detectado);
+    tx.objectStore('reglas').put(regla);
+    tx.objectStore('ajustes').put(viejos.ajustes);
+    await new Promise((ok) => { tx.oncomplete = ok; });
+    bd.close();
+    bd = await abrirBD(nombre);
+    expect(ordenar(await leerTodo(bd))).toEqual(ordenar({
+      ...viejos, movimientos: sinFase3(viejos.movimientos), detectados: [detectado], reglas: [regla], recurrentes: [], presupuestos: [],
+      ajustes: { ...viejos.ajustes, diaInicioMes: 1 },
+    } as unknown as Datos));
+  });
+
+  it('una copia hecha en la fase 2 se puede restaurar', () => {
+    const viejos = deFase2();
+    const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 2, exportado: '2026-02-01T10:00:00.000Z', datos: viejos }));
+    expect(datos).toMatchObject({ movimientos: sinFase3(viejos.movimientos), recurrentes: [], presupuestos: [], ajustes: { diaInicioMes: 1 } });
   });
 });
 
@@ -148,6 +192,13 @@ describe('copias de seguridad', () => {
       (d) => { d.movimientos = d.movimientos.filter((m) => m.tipo !== 'gasto'); },
       (d) => { d.ajustes.categoriaGmfId = 'no-existe'; },
       (d) => { d.cuentas[0]!.saldoInicial = NaN; },
+      (d) => { d.recurrentes[0]!.proxima = '2026-13-01'; },
+      (d) => { d.recurrentes[0]!.categoriaId = 'cat-salario'; },
+      (d) => { d.recurrentes[0]!.cuentaId = 'no-existe'; },
+      (d) => { d.presupuestos[0]!.monto = 0; },
+      (d) => { d.presupuestos[1]!.id = 'cat-ropa'; },
+      (d) => { d.movimientos.find((m) => m.tipo === 'prestamo')!.fijo = true; },
+      (d) => { d.ajustes.diaInicioMes = 32; },
     ];
     for (const f of danar) expect(() => leerRespaldo(con((r) => f(r.datos)))).toThrow(/datos dañados/);
   });

@@ -82,7 +82,9 @@ export function FormCategoria({ tipo, categoria = null, onCerrar, onGuardada }: 
   if (categoria && eliminando) {
     const uso = usoCategoria(categoria.id, datos);
     const n = uso.movimientos.length;
-    const enUso = n > 0 || uso.reservada;
+    const recurrentes = uso.recurrentes.length;
+    const enUso = n > 0 || recurrentes > 0 || uso.reservada;
+    const conPresupuesto = datos.presupuestos.some((p) => p.categoriaId === categoria.id);
     const opciones = hermanas.filter((c) => c.id !== categoria.id && !c.archivada).sort(porOrden);
     const eliminar = async () => {
       const nueva = opciones.find((c) => c.id === destino) ?? null;
@@ -93,6 +95,8 @@ export function FormCategoria({ tipo, categoria = null, onCerrar, onGuardada }: 
       <Hoja titulo={`Eliminar ${categoria.nombre}`} onCerrar={onCerrar}>
         <div class="texto">
           {n > 0 && <p>{n === 1 ? 'Hay 1 movimiento' : `Hay ${n} movimientos`} en esta categoría. ¿A cuál los pasamos?</p>}
+          {recurrentes > 0 && <p>{recurrentes === 1 ? 'También la usa 1 recurrente, que pasará' : `También la usan ${recurrentes} recurrentes, que pasarán`} a la categoría que elijas.</p>}
+          {conPresupuesto && <p>Su presupuesto se eliminará.</p>}
           {!n && uso.reservada && <p>La app guarda aquí las comisiones o el 4x1000. ¿Qué categoría la reemplaza?</p>}
           {!enUso && <p>Ningún movimiento la usa.</p>}
         </div>

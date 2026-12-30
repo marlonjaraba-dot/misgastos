@@ -1,25 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
-import { archivoFicticio, copiaFicticia } from './ficticio';
-
-const marcar = async (page: Page, teclas: string[]) => {
-  for (const t of teclas) await page.getByRole('button', { name: t, exact: true }).click();
-};
-const cargar = async (page: Page, app = 'misgastos') => {
-  await page.goto(`/${app}/#/copias`);
-  await page.getByLabel('Archivo de copia').setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(copiaFicticia()) });
-  await page.getByRole('button', { name: 'Reemplazar todo' }).click();
-  await page.getByText('Copia restaurada.').click();
-};
-const registrarGasto = async (page: Page, teclas: string[], donde: string, categoria: string) => {
-  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
-  await marcar(page, teclas);
-  if (donde) await page.getByLabel('Dónde o a quién').fill(donde);
-  await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: categoria }).click();
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
-  await expect(page.getByText('Gasto guardado.')).toBeVisible();
-};
-const tiquete = (page: Page) => page.getByRole('region', { name: /^Resumen de/ });
+import { expect, test } from '@playwright/test';
+import { cargar, marcar, registrarGasto, tiquete } from './ayudas';
+import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {
   await page.goto('/misgastos/');
@@ -274,13 +256,15 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar'], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
-  ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Agregar nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
+  ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
+  ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
+  ['estadisticas', 'Estadísticas', ['Mes a mes', 'Comercio', 'Mes anterior', 'Ingresos']],
 ];
 
 for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) test(`a ${tamano.width} px todo cabe, los botones miden 44 px y nada sale a otro dominio`, async ({ page }) => {
   const ajenas: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4179/') && !/^(blob|data):/.test(r.url())) ajenas.push(r.url()); });
-  await cargar(page);
+  await cargar(page, 'misgastos', copiaConHistoria());
   await page.goto('/misgastos/#/pendientes');
   await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
   await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();

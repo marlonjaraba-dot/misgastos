@@ -4,7 +4,7 @@ import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nom
 
 const COLUMNAS = [
   'Fecha', 'Hora', 'Tipo', 'Monto', 'Efecto en la cuenta', 'Categoría', 'Comercio o persona', 'Medio',
-  'Cuenta', 'Cuenta de destino', 'Cuotas', 'Nota', 'Vinculado a', 'ID',
+  'Cuenta', 'Cuenta de destino', 'Cuotas', 'Gasto fijo', 'Nota', 'Vinculado a', 'ID',
 ];
 
 function celda(valor: string | number | null): string {
@@ -26,7 +26,7 @@ export function crearCsv(datos: Datos): string {
     m.categoriaId ? (categorias.get(m.categoriaId) ?? '') : '',
     m.contraparte, m.medio ? NOMBRE_MEDIO[m.medio] : '',
     cuentas.get(m.cuentaId) ?? '', m.cuentaDestinoId ? (cuentas.get(m.cuentaDestinoId) ?? '') : '',
-    m.cuotas, m.nota, m.vinculoId, m.id,
+    m.cuotas, m.fijo ? 'Sí' : '', m.nota, m.vinculoId, m.id,
   ]);
   return '\uFEFF' + [COLUMNAS, ...filas].map((f) => f.map(celda).join(';')).join('\r\n') + '\r\n';
 }

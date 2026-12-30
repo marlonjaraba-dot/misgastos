@@ -74,6 +74,10 @@ export interface Movimiento {
   cargo: 'comision' | 'gmf' | null;
   motivoDevolucion: MotivoDevolucion | null;
   clasePrestamo: ClasePrestamo | null;
+  /** Gasto fijo: suma al total, pero no descuenta del presupuesto. */
+  fijo: boolean;
+  /** Recurrente que lo originó, aunque después se haya eliminado. */
+  recurrenteId: Id | null;
   creado: string;
   actualizado: string;
 }
@@ -138,6 +142,44 @@ export interface ReglaBanco {
   creado: string;
 }
 
+export const FRECUENCIAS = ['semanal', 'catorcenal', 'quincenal', 'mensual', 'bimestral', 'trimestral', 'semestral', 'anual'] as const;
+export type Frecuencia = (typeof FRECUENCIAS)[number];
+
+/** Gasto o ingreso que se repite, como el arriendo o el salario. */
+export interface Recurrente {
+  id: Id;
+  tipo: TipoCategoria;
+  monto: Pesos;
+  categoriaId: Id;
+  contraparte: string;
+  medio: Medio | null;
+  cuentaId: Id;
+  frecuencia: Frecuencia;
+  /** Próxima fecha sin resolver. Avanza al registrar u omitir: por eso no se repite. */
+  proxima: string;
+  /** Día del mes elegido. Si es 31, en los meses cortos cae el último día. */
+  dia: number;
+  /** Se registra solo al llegar la fecha. Si no, la app pregunta. */
+  automatico: boolean;
+  /** No descuenta del presupuesto. */
+  fijo: boolean;
+  pausado: boolean;
+  creado: string;
+}
+
+export const PERIODOS = ['mensual', 'semanal'] as const;
+export type Periodo = (typeof PERIODOS)[number];
+
+/** Uno general y, si se quiere, uno por categoría. */
+export interface Presupuesto {
+  /** "general" o el ID de la categoría: así no puede haber dos iguales. */
+  id: Id;
+  categoriaId: Id | null;
+  monto: Pesos;
+  periodo: Periodo;
+  creado: string;
+}
+
 export interface Ajustes {
   id: 'general';
   instaladoEn: string;
@@ -146,6 +188,8 @@ export interface Ajustes {
   categoriaGmfId: Id;
   /** Última lista de categorías entregada a Atajos, para avisar cuando cambie. */
   categoriasEnAtajos: string | null;
+  /** Día en que empieza el mes del presupuesto, de 1 a 31. */
+  diaInicioMes: number;
 }
 
 export interface Datos {
@@ -154,10 +198,12 @@ export interface Datos {
   movimientos: Movimiento[];
   detectados: Detectado[];
   reglas: ReglaBanco[];
+  recurrentes: Recurrente[];
+  presupuestos: Presupuesto[];
   ajustes: Ajustes;
 }
 
-export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'detectados' | 'reglas' | 'ajustes';
+export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'detectados' | 'reglas' | 'recurrentes' | 'presupuestos' | 'ajustes';
 
 /** Cambio reversible: `antes` es null al crear y `despues` es null al eliminar. */
 export type Cambio =
@@ -166,4 +212,6 @@ export type Cambio =
   | { almacen: 'movimientos'; antes: Movimiento | null; despues: Movimiento | null }
   | { almacen: 'detectados'; antes: Detectado | null; despues: Detectado | null }
   | { almacen: 'reglas'; antes: ReglaBanco | null; despues: ReglaBanco | null }
+  | { almacen: 'recurrentes'; antes: Recurrente | null; despues: Recurrente | null }
+  | { almacen: 'presupuestos'; antes: Presupuesto | null; despues: Presupuesto | null }
   | { almacen: 'ajustes'; antes: Ajustes | null; despues: Ajustes | null };

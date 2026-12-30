@@ -3,7 +3,8 @@ import { compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComer
 import { formatearPesos } from './montos';
 import { guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
 import { leerSms, plegar } from './sms';
-import { enBogota } from './fechas';
+import { diasEntre, enBogota } from './fechas';
+import { DIAS_CERCA } from './recurrentes';
 
 /** Movimientos detectados que esperan clasificación, el más antiguo primero. */
 export const pendientes = (datos: Datos): Detectado[] =>
@@ -54,6 +55,7 @@ const agrupar = <T,>(lista: T[], clave: (x: T) => string | number | null): Map<s
   return mapa;
 };
 const movimientosPorMonto = recordar((lista: Movimiento[]) => agrupar(lista, (m) => m.monto));
+const deRecurrentes = recordar((lista: Movimiento[]) => lista.filter((m) => m.recurrenteId));
 const deteccion = recordar((lista: Detectado[]) => ({
   porMonto: agrupar(lista, (d) => d.monto),
   clasificadosPorFuente: agrupar(lista, (d) => (d.estado === 'clasificado' && d.fuente ? normalizar(d.fuente) : null)),
@@ -121,7 +123,8 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
     contraparte: d.contraparte, medio: medioDe(d), cuentaId: propia,
     cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? unica('tarjeta') : null,
     nota: '', cuotas: null, vinculoId: gasto?.id ?? null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
-    clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0,
+    clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0, recurrenteId: null,
+    fijo: !!d.contraparte && datos.recurrentes.some((r) => r.fijo && normalizar(r.contraparte) === normalizar(d.contraparte)),
   };
 }
 
@@ -229,15 +232,20 @@ export function parecidos(d: Detectado, datos: Datos): Parecido[] {
       ? diferencia <= 2 && normalizar(o.contraparte) === normalizar(d.contraparte)
       : diferencia <= MINUTOS_DETECTADOS;
   });
-  const aMano = (movimientosPorMonto(datos.movimientos).get(d.monto) ?? []).filter((m) => {
+  const libre = (m: Movimiento) => {
     if (m.cargo || m.tipo === 'ajuste' || indice.movimientos.has(m.id) || distintos(m.id)) return false;
-    const suma = efectos(m)[0]![1] > 0;
-    if (m.tipo !== 'transferencia' && lado !== null && suma !== lado) return false;
-    return Math.abs(minutos(m) - cuando) <= MINUTOS_MANUAL;
-  });
+    return m.tipo === 'transferencia' || lado === null || efectos(m)[0]![1] > 0 === lado;
+  };
+  const aMano = (movimientosPorMonto(datos.movimientos).get(d.monto) ?? [])
+    .filter((m) => libre(m) && !m.recurrenteId && Math.abs(minutos(m) - cuando) <= MINUTOS_MANUAL);
+  // Un recurrente se registra con el monto y la fecha previstos; el banco avisa con los reales.
+  const persona = normalizar(d.contraparte);
+  const previstos = deRecurrentes(datos.movimientos).filter((m) =>
+    libre(m) && Math.abs(diasEntre(m.fecha, d.fecha)) <= DIAS_CERCA
+    && (m.monto === d.monto || (persona !== '' && normalizar(m.contraparte) === persona)));
   return [
     ...deDetectados.map((otro): Parecido => ({ tipo: 'detectado', otro })),
-    ...aMano.map((otro): Parecido => ({ tipo: 'movimiento', otro })),
+    ...[...previstos, ...aMano].map((otro): Parecido => ({ tipo: 'movimiento', otro })),
   ];
 }
 
@@ -270,9 +278,15 @@ export const sonDistintos = (d: Detectado, otro: Id): Cambio[] => [
 ];
 
 /** Deja uno solo. Entre dos pendientes se queda el de Apple Pay, que trae mejor el comercio. */
-export function sonElMismo(d: Detectado, p: Parecido): { cambios: Cambio[]; queda: Id } {
+export function sonElMismo(d: Detectado, p: Parecido, datos: Datos): { cambios: Cambio[]; queda: Id } {
   if (p.tipo === 'movimiento' || p.otro.estado !== 'pendiente') {
-    return { cambios: [resolver(d, { estado: 'descartado', duplicadoDe: p.otro.id })], queda: p.otro.id };
+    const cambios = [resolver(d, { estado: 'descartado', duplicadoDe: p.otro.id })];
+    // El recurrente tenía un monto previsto: se corrige con el que dice el banco.
+    if (p.tipo === 'movimiento' && p.otro.recurrenteId && d.monto !== null && d.monto !== p.otro.monto
+      && d.monto >= (devueltoPorGasto(datos.movimientos).get(p.otro.id) ?? 0)) {
+      cambios.unshift({ almacen: 'movimientos', antes: p.otro, despues: { ...p.otro, monto: d.monto, fecha: d.fecha, hora: d.hora } });
+    }
+    return { cambios, queda: p.otro.id };
   }
   const [queda, sobra] = p.otro.origen === 'applepay' && d.origen !== 'applepay' ? [p.otro, d] : [d, p.otro];
   const completo: Detectado = {

@@ -1,5 +1,5 @@
 import { datosIniciales } from '../src/dominio/semillas';
-import type { Cambio, Cuenta, Datos, Movimiento } from '../src/dominio/tipos';
+import type { Cambio, Cuenta, Datos, Movimiento, Periodo, Presupuesto, Recurrente } from '../src/dominio/tipos';
 import { guardarMovimiento, type Borrador } from '../src/dominio/operaciones';
 
 const MOMENTO = '2026-01-01T12:00:00.000Z';
@@ -19,10 +19,19 @@ export function borrador(cambios: Partial<Borrador> = {}): Borrador {
   return {
     tipo: 'gasto', monto: 50_000, fecha: '2026-03-10', hora: '10:00', categoriaId: 'cat-mercado',
     contraparte: 'Tienda Ficticia', medio: 'tarjeta', cuentaId: 'banco', cuentaDestinoId: null, nota: '',
-    cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0,
+    cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null,
     ...cambios,
   };
 }
+
+export const recurrente = (cambios: Partial<Recurrente> = {}): Recurrente => ({
+  id: 'r1', tipo: 'gasto', monto: 1_100_000, categoriaId: 'cat-vivienda', contraparte: 'Arriendo Ficticio', medio: 'pse', cuentaId: 'banco',
+  frecuencia: 'mensual', proxima: '2026-03-05', dia: 5, automatico: true, fijo: true, pausado: false, creado: MOMENTO, ...cambios,
+});
+
+export const presupuesto = (monto: number, categoriaId: string | null = null, periodo: Periodo = 'mensual'): Presupuesto => ({
+  id: categoriaId ?? 'general', categoriaId, monto, periodo, creado: MOMENTO,
+});
 
 export function aplicar(datos: Datos, cambios: Cambio[]): Datos {
   const copia: Datos = { ...datos, cuentas: [...datos.cuentas], categorias: [...datos.categorias], movimientos: [...datos.movimientos] };

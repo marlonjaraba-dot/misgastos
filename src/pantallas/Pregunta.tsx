@@ -1,6 +1,7 @@
 import { ArrowDownUp, CopyCheck } from 'lucide-preact';
 import { describirDetectado, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
 import { etiquetaDia, fechaCorta } from '../dominio/fechas';
+import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA } from '../dominio/nombres';
 import type { Datos, Detectado } from '../dominio/tipos';
 import { aplicar } from '../datos/tienda';
@@ -51,10 +52,12 @@ export function PreguntaParecido({ d, parecido, datos, onResuelto }: {
   const { otro } = parecido;
   const texto = parecido.tipo === 'detectado'
     ? describirDetectado(parecido.otro)
-    : `Ya registraste «${describir(parecido.otro, datos).titulo}» por el mismo monto.`;
-  const detalle = parecido.tipo === 'detectado' ? detalleDetectado(parecido.otro) : `${etiquetaDia(otro.fecha)} ${otro.hora}`;
+    : parecido.otro.monto === d.monto
+      ? `Ya registraste «${describir(parecido.otro, datos).titulo}» por el mismo monto.`
+      : `Tu recurrente «${describir(parecido.otro, datos).titulo}» ya se registró por ${formatearPesos(parecido.otro.monto)}. Si es el mismo, queda con el monto de este aviso.`;
+  const detalle = parecido.tipo === 'detectado' ? detalleDetectado(parecido.otro) : `${etiquetaDia(otro.fecha)}${parecido.otro.recurrenteId ? '' : ` ${otro.hora}`}`;
   const mismo = async () => {
-    const r = sonElMismo(d, parecido);
+    const r = sonElMismo(d, parecido, datos);
     if (await aplicar(r.cambios, 'Quedó uno solo.')) onResuelto(r.queda);
   };
   return (

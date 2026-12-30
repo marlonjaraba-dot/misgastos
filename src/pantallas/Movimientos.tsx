@@ -18,8 +18,10 @@ export interface Filtros {
   medio: Medio | '';
   desde: string;
   hasta: string;
+  /** Nombre exacto: lo usan las estadísticas, porque buscar el texto traería otros parecidos. */
+  comercio: string;
 }
-const SIN_FILTROS: Filtros = { texto: '', tipo: '', categoriaId: '', cuentaId: '', medio: '', desde: '', hasta: '' };
+const SIN_FILTROS: Filtros = { comercio: '', texto: '', tipo: '', categoriaId: '', cuentaId: '', medio: '', desde: '', hasta: '' };
 
 /** Se conservan al abrir un movimiento y volver a la lista. */
 let guardados = SIN_FILTROS;
@@ -34,6 +36,7 @@ export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
     if (f.categoriaId && m.categoriaId !== f.categoriaId) return false;
     if (f.cuentaId && m.cuentaId !== f.cuentaId && m.cuentaDestinoId !== f.cuentaId) return false;
     if (f.medio && m.medio !== f.medio) return false;
+    if (f.comercio && normalizar(m.contraparte) !== normalizar(f.comercio)) return false;
     if (f.desde && m.fecha < f.desde) return false;
     if (f.hasta && m.fecha > f.hasta) return false;
     if (!texto) return true;
@@ -43,15 +46,18 @@ export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
   }).sort(compararRecientes);
 }
 
-export function Movimientos() {
+/** Con `consulta` se abre ya filtrado, sin tocar los filtros que tenías en la pestaña. */
+export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
   const datos = useDatos();
-  const [filtros, setFiltros] = useState(guardados);
+  const dirigido = consulta.toString() !== '';
+  const [filtros, setFiltros] = useState<Filtros>(() => (dirigido ? { ...SIN_FILTROS, ...Object.fromEntries(consulta) } : guardados));
   const [limite, setLimite] = useState(limiteGuardado);
   const [abierto, setAbierto] = useState(false);
   const cambiar = (parcial: Partial<Filtros>) => {
-    guardados = { ...filtros, ...parcial };
+    const nuevos = { ...filtros, ...parcial };
+    if (!dirigido) guardados = nuevos;
     limiteGuardado = 60;
-    setFiltros(guardados);
+    setFiltros(nuevos);
     setLimite(60);
   };
   const lista = useMemo(() => filtrar(datos, filtros), [datos, filtros]);
@@ -74,7 +80,7 @@ export function Movimientos() {
 
   return (
     <main class="pantalla">
-      <Encabezado titulo="Movimientos" />
+      <Encabezado titulo="Movimientos" atras={dirigido ? 'estadisticas' : undefined} />
       <div class="busqueda">
         <label>
           <Search size={20} aria-hidden="true" />
@@ -131,6 +137,7 @@ export function Movimientos() {
               opciones={[...datos.cuentas].sort(porOrden).map((c) => ({ valor: c.id, texto: c.nombre }))} />
             <Selector etiqueta="Medio" vacio="Todos" valor={filtros.medio} onCambio={(medio) => cambiar({ medio })}
               opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
+            {filtros.comercio && <CampoTexto etiqueta="Comercio" value={filtros.comercio} onCambio={(comercio) => cambiar({ comercio })} />}
             <CampoTexto etiqueta="Desde" type="date" value={filtros.desde} onCambio={(desde) => cambiar({ desde })} />
             <CampoTexto etiqueta="Hasta" type="date" value={filtros.hasta} onCambio={(hasta) => cambiar({ hasta })} />
           </div>

@@ -114,6 +114,27 @@ try {
     await tocar('Guardar ingreso');
     await ve('No queda nada por clasificar.');
   });
+  await paso('pone un presupuesto, agrega un recurrente y muestra estadísticas', async () => {
+    await js("location.hash = '#/presupuesto'");
+    await tocar('Poner presupuesto general');
+    await escribir('Quiero gastar', '80000');
+    await tocar('Guardar presupuesto');
+    await ve('Gastaste $50.000 de $80.000');
+    await foto('presupuesto');
+    await js("location.hash = '#/recurrentes'");
+    await tocar('Agregar recurrente');
+    await escribir('Nombre', 'Internet Ficticio');
+    await escribir('Monto', '90000');
+    const servicios = await elemento('//select[@id=//label[normalize-space(.)="Categoría"]/@for]/option[.="Servicios"]');
+    await wd('POST', `/element/${servicios}/click`, {});
+    await foto('recurrente');
+    await tocar('Guardar recurrente');
+    await ve('Cada mes');
+    await js("location.hash = '#/estadisticas'");
+    await ve('$140.000');
+    await ve('Fijos $90.000');
+    await foto('estadisticas');
+  });
   await paso('prepara una copia cifrada', async () => {
     await js("location.hash = '#/copias'");
     const id = await elemento('//input[@role="switch"]');

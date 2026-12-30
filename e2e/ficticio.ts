@@ -1,9 +1,9 @@
 /** Datos inventados para pruebas y capturas. Ningún comercio, persona o monto es real. */
 import { crearRespaldo } from '../src/datos/respaldo';
-import { enBogota, sumarDias } from '../src/dominio/fechas';
+import { enBogota, mesDe, sumarDias, sumarMeses } from '../src/dominio/fechas';
 import { ajustarSaldo, guardarMovimiento, type Borrador } from '../src/dominio/operaciones';
 import { datosIniciales } from '../src/dominio/semillas';
-import type { Color, Datos, TipoCuenta } from '../src/dominio/tipos';
+import type { Color, Datos, Presupuesto, Recurrente, TipoCuenta } from '../src/dominio/tipos';
 
 export function datosFicticios(): Datos {
   const datos = datosIniciales();
@@ -19,7 +19,7 @@ export function datosFicticios(): Datos {
     const r = guardarMovimiento({
       tipo: 'gasto', monto: 0, fecha: sumarDias(hoy, -diasAtras), hora, categoriaId: null, contraparte: '', medio: 'tarjeta',
       cuentaId: 'banco', cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null, motivoDevolucion: 'comercio',
-      clasePrestamo: 'preste', comision: 0, gmf: 0, ...b,
+      clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null, ...b,
     }, datos);
     if (!r.ok) throw new Error(JSON.stringify(r.errores));
     for (const c of r.cambios) if (c.almacen === 'movimientos') datos.movimientos.push(c.despues!);
@@ -45,6 +45,50 @@ export function datosFicticios(): Datos {
 }
 
 export const copiaFicticia = (): string => JSON.stringify(crearRespaldo(datosFicticios()));
+
+/** Lo mismo, con cinco meses anteriores, presupuestos y recurrentes. */
+export function datosConHistoria(): Datos {
+  const datos = datosFicticios();
+  const { fecha: hoy } = enBogota();
+  const creado = datos.ajustes.instaladoEn;
+  const agregar = (fecha: string, b: Partial<Borrador>) => {
+    const r = guardarMovimiento({
+      tipo: 'gasto', monto: 0, fecha, hora: '12:00', categoriaId: null, contraparte: '', medio: 'tarjeta', cuentaId: 'banco', cuentaDestinoId: null,
+      nota: '', cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, recurrenteId: null, ...b,
+    }, datos);
+    if (!r.ok) throw new Error(JSON.stringify(r.errores));
+    for (const c of r.cambios) if (c.almacen === 'movimientos') datos.movimientos.push(c.despues!);
+  };
+  for (let i = 1; i <= 5; i++) {
+    const mes = sumarMeses(`${hoy.slice(0, 7)}-01`, -i);
+    const vez = (n: number) => 1 + ((i * n) % 5) / 10;
+    agregar(mes, { tipo: 'ingreso', monto: 3_200_000, categoriaId: 'cat-salario', contraparte: 'Empresa Inventada', medio: 'transferencia' });
+    agregar(sumarDias(mes, 4), { monto: 1_100_000, categoriaId: 'cat-vivienda', contraparte: 'Arriendo', medio: 'pse', fijo: true, recurrenteId: 'rec-arriendo' });
+    agregar(sumarDias(mes, 7), { monto: Math.round(310_000 * vez(3)), categoriaId: 'cat-mercado', contraparte: 'Supermercado Ficticio' });
+    agregar(sumarDias(mes, 12), { monto: Math.round(145_000 * vez(2)), categoriaId: 'cat-restaurantes', contraparte: 'Fogón Ejemplo', cuentaId: 'credito' });
+    agregar(sumarDias(mes, 16), { monto: Math.round(82_000 * vez(4)), categoriaId: 'cat-transporte', contraparte: 'Gasolina Inventada' });
+    agregar(sumarDias(mes, 21), { monto: 89_900, categoriaId: 'cat-servicios', contraparte: 'Internet Hogar', medio: 'pse', fijo: true, recurrenteId: 'rec-internet' });
+  }
+  const presupuesto = (monto: number, categoriaId: string | null, periodo: Presupuesto['periodo'] = 'mensual'): Presupuesto =>
+    ({ id: categoriaId ?? 'general', categoriaId, monto, periodo, creado });
+  const gastado = datos.movimientos.filter((m) => m.tipo === 'gasto' && !m.fijo && m.fecha >= mesDe(hoy).desde).reduce((t, m) => t + m.monto, 0);
+  // Relativos a lo gastado, para que cada uno quede siempre en un nivel distinto.
+  datos.presupuestos = [presupuesto(Math.round(gastado / 0.62 / 1000) * 1000, null), presupuesto(60_000, 'cat-mercado', 'semanal'), presupuesto(200_000, 'cat-ropa')];
+  const recurrente = (id: string, contraparte: string, monto: number, categoriaId: string, proxima: string, extra: Partial<Recurrente> = {}): Recurrente => ({
+    id: `rec-${id}`, tipo: 'gasto', monto, categoriaId, contraparte, medio: 'pse', cuentaId: 'banco', frecuencia: 'mensual', proxima,
+    dia: Number(proxima.slice(8)), automatico: true, fijo: true, pausado: false, creado, ...extra,
+  });
+  datos.recurrentes = [
+    recurrente('energia', 'Energía Ficticia', 87_000, 'cat-servicios', hoy, { automatico: false, frecuencia: 'bimestral' }),
+    recurrente('arriendo', 'Arriendo', 1_100_000, 'cat-vivienda', sumarDias(hoy, 3)),
+    recurrente('musica', 'Música Inventada', 17_900, 'cat-suscripciones', sumarDias(hoy, 6), { medio: 'tarjeta', cuentaId: 'credito' }),
+    recurrente('internet', 'Internet Hogar', 89_900, 'cat-servicios', sumarDias(hoy, 19)),
+    recurrente('salario', 'Empresa Inventada', 1_600_000, 'cat-salario', sumarDias(hoy, 12), { tipo: 'ingreso', frecuencia: 'quincenal', fijo: false }),
+    recurrente('gimnasio', 'Gimnasio de Mentira', 95_000, 'cat-salud', sumarDias(hoy, 9), { pausado: true }),
+  ];
+  return datos;
+}
+export const copiaConHistoria = (): string => JSON.stringify(crearRespaldo(datosConHistoria()));
 
 const RARO = 'BancoInventado informa: mov. débito VR 32.500 saldo 910.000 comercio PANADERIA DE MENTIRA ref 88';
 

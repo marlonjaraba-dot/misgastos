@@ -307,7 +307,7 @@ describe('posibles duplicados', () => {
   it('"es el mismo" deja el de Apple Pay con los datos del SMS', () => {
     const { datos, a1, s1 } = par();
     for (const [uno, otro] of [[a1, s1], [s1, a1]] as const) {
-      const r = sonElMismo(uno, { tipo: 'detectado', otro });
+      const r = sonElMismo(uno, { tipo: 'detectado', otro }, datos);
       const listo = aplicar(datos, r.cambios);
       expect(r.queda).toBe('a1');
       expect(pendientes(listo)).toMatchObject([{ id: 'a1', banco: '', contraparte: 'Tienda Ejemplo' }]);
@@ -322,7 +322,7 @@ describe('posibles duplicados', () => {
     const d = pendientes(datos)[0]!;
     const [p] = parecidos(d, datos);
     expect(p).toMatchObject({ tipo: 'movimiento', otro: { id: manual.movimiento.id } });
-    const listo = aplicar(datos, sonElMismo(d, p!).cambios);
+    const listo = aplicar(datos, sonElMismo(d, p!, datos).cambios);
     expect(listo.movimientos).toHaveLength(1);
     expect(pendientes(listo)).toHaveLength(0);
   });

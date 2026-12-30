@@ -130,6 +130,18 @@ Nequi, Nu y otras apps pueden avisar con una notificación en vez de un SMS. Des
 
 Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
+### 2E. Si tu banco no te avisa, como BBVA
+
+1. **Compras con Apple Pay:** no necesitas que el banco avise. Las guarda el atajo de la sección 3.
+2. **Lo demás, como transferencias o compras con la tarjeta física:** activa los avisos del banco. En BBVA Colombia, su guía indica entrar a la app y abrir **Configuración → Avisos y Alertas** ⚠️. Elige tus cuentas y tarjetas y, si te deja escoger el canal, **SMS**.
+3. En el iPhone, revisa que **Ajustes → Notificaciones → BBVA** permita notificaciones.
+4. Haz un movimiento pequeño y mira por dónde llega el aviso:
+   - **SMS:** agrega sus palabras en el paso 2C.
+   - **Notificación:** sigue el paso 2D.
+   - **Correo:** Atajos tiene un disparador de correo con filtros por remitente y asunto 🍏. No lo he probado con este atajo ⚠️.
+
+Si no llega ninguno, registra esos movimientos a mano. Para los que se repiten, usa **Más → Recurrentes**.
+
 ## 3. Atajo para Apple Pay
 
 Crea un atajo llamado **MisGastos Apple Pay**. Lo más rápido es duplicar el de SMS y cambiar esto:
@@ -265,4 +277,4 @@ Una línea JSON por evento. Estos ejemplos son inventados:
 ## Fuentes
 
 - Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
-- Terceros: [avisos que no llegan a Atajos](https://notikeep.app/en/ios-27-notification-automation-not-working/), [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)
+- Terceros: [avisos que no llegan a Atajos](https://notikeep.app/en/ios-27-notification-automation-not-working/), [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [avisos y alertas de BBVA Colombia](https://www.bbva.com.co/personas/blog/educacion-financiera/seguridad/consejos-seguridad-financiera-vacaciones.html), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)

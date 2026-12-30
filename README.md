@@ -9,7 +9,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 | 0 | Prueba de Atajos: guardar Apple Pay y SMS en un archivo | Probada en el iPhone |
 | 1 | Registro manual, cuentas, categorías, inicio, historial y copias | Lista |
 | 2 | Importar movimientos, bandeja «Por clasificar» y lectura de SMS | Lista |
-| 3 | Presupuestos, recurrentes y estadísticas | Pendiente |
+| 3 | Presupuestos, recurrentes y estadísticas | Lista |
 
 ## Instalar en el iPhone
 
@@ -39,6 +39,23 @@ Cómo cuenta cada cosa:
 | Préstamo | Cambia saldos y muestra quién debe a quién |
 | Comisión y 4x1000 | Se guardan como gastos ligados al movimiento |
 | Ajuste de saldo | Iguala la cuenta con la realidad. No es gasto ni ingreso |
+
+## Presupuesto, recurrentes y estadísticas
+
+**Presupuesto** (Más → Presupuesto): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra cuánto te queda y cuánto es por día. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
+
+- En **Mi mes** eliges el día en que empieza, por ejemplo el día de pago. Eso cambia el presupuesto; el resumen de Inicio y las estadísticas siguen el mes del calendario.
+- Un **gasto fijo** suma al total del mes, pero no descuenta del presupuesto.
+- Lo que esté por clasificar no descuenta hasta que lo clasifiques.
+
+**Recurrentes** (Más → Recurrentes): arriendo, suscripciones, salario y todo lo que se repite. También puedes abrir un movimiento y tocar **Volverlo recurrente**.
+
+- Con **Registrarlo solo**, la app lo registra al abrirla en esa fecha o después, con la fecha que tocaba. Sin eso, te pregunta.
+- Cada fecha se registra una sola vez, aunque abras la app muchas veces o elimines el movimiento.
+- Si ya anotaste uno parecido con hasta 5 días de diferencia, pregunta si es el mismo. Si después llega el aviso del banco, también pregunta.
+- Si toca el 31 y el mes es más corto, usa el último día.
+
+**Estadísticas** (Más → Estadísticas): por categoría, por comercio y mes a mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
 
 ## Copias de seguridad
 

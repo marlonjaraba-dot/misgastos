@@ -12,12 +12,19 @@ import { Cuentas, DetalleCuenta } from './pantallas/Cuentas';
 import { Categorias } from './pantallas/Categorias';
 import { Copias } from './pantallas/Copias';
 import { Instalar, Mas } from './pantallas/Mas';
+import { Presupuestos } from './pantallas/Presupuestos';
+import { Recurrentes } from './pantallas/Recurrentes';
+import { Estadisticas } from './pantallas/Estadisticas';
+import { ponerAlDia } from './datos/tienda';
 
 function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
   switch (seccion) {
-    case 'movimientos': return <Movimientos />;
+    case 'movimientos': return <Movimientos key={consulta.toString()} consulta={consulta} />;
     case 'cuentas': return <Cuentas key={id ?? ''} crear={id === 'nueva'} />;
     case 'cuenta': return <DetalleCuenta key={id} id={id ?? ''} />;
+    case 'presupuesto': return <Presupuestos />;
+    case 'recurrentes': return <Recurrentes key={consulta.get('desde')} desde={consulta.get('desde')} />;
+    case 'estadisticas': return <Estadisticas />;
     case 'categorias': return <Categorias />;
     case 'copias': return <Copias />;
     case 'pendientes': return <Pendientes />;
@@ -33,20 +40,24 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
 }
 
 const PESTANAS = [
-  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar', 'pendientes'] },
+  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: Wallet, secciones: ['cuentas', 'cuenta'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'categorias', 'copias', 'atajos', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'categorias', 'copias', 'atajos', 'probar-sms'] },
 ];
 
 export function App() {
   const ruta = useRuta();
   const [hayNueva, setHayNueva] = useState(false);
   useEffect(() => { void registrarServicio(() => setHayNueva(true)).catch(console.error); }, []);
-  // Al volver a la app después de medianoche, "hoy" debe recalcularse.
+  // Al volver a la app después de medianoche, "hoy" debe recalcularse y puede tocar un recurrente.
   const [, pintar] = useState(0);
   useEffect(() => {
-    const f = () => { if (document.visibilityState === 'visible') pintar((n) => n + 1); };
+    const f = () => {
+      if (document.visibilityState !== 'visible') return;
+      pintar((n) => n + 1);
+      void ponerAlDia();
+    };
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
   }, []);

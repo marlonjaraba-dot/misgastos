@@ -1,4 +1,4 @@
-import type { ClasePrestamo, Duda, Medio, MotivoDevolucion, Operacion, TipoCuenta, TipoMovimiento } from './tipos';
+import type { ClasePrestamo, Duda, Frecuencia, Medio, MotivoDevolucion, Operacion, TipoCuenta, TipoMovimiento } from './tipos';
 
 export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
   gasto: 'Gasto',
@@ -35,6 +35,17 @@ export const NOMBRE_CLASE_PRESTAMO: Record<ClasePrestamo, string> = {
 export const NOMBRE_MOTIVO: Record<MotivoDevolucion, string> = {
   comercio: 'Devolución del comercio',
   compartido: 'Me pagaron su parte',
+};
+
+export const NOMBRE_FRECUENCIA: Record<Frecuencia, string> = {
+  semanal: 'Cada semana',
+  catorcenal: 'Cada 2 semanas',
+  quincenal: 'Cada quincena',
+  mensual: 'Cada mes',
+  bimestral: 'Cada 2 meses',
+  trimestral: 'Cada 3 meses',
+  semestral: 'Cada 6 meses',
+  anual: 'Cada año',
 };
 
 export const NOMBRE_OPERACION: Record<Operacion, string> = {

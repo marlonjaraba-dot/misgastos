@@ -1,6 +1,6 @@
 import type {
   Ajustes, Cambio, Categoria, ClasePrestamo, Cuenta, Datos, Id, Medio, MotivoDevolucion,
-  Movimiento, Pesos, TipoMovimiento,
+  Movimiento, Pesos, Recurrente, TipoMovimiento,
 } from './tipos';
 import { devueltoPorGasto, normalizar } from './calculos';
 import { esFechaValida, hoy } from './fechas';
@@ -27,6 +27,8 @@ export interface Borrador {
   clasePrestamo: ClasePrestamo;
   comision: Pesos;
   gmf: Pesos;
+  fijo: boolean;
+  recurrenteId: Id | null;
 }
 
 export type CampoError =
@@ -45,7 +47,7 @@ export function cargosDe(movimientos: Movimiento[], id: Id) {
   };
 }
 
-export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimiento | null = null): Resultado {
+export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimiento | null = null, idNuevo: Id = nuevoId()): Resultado {
   const errores = validarBorrador(b, datos, original);
   if (Object.keys(errores).length) return { ok: false, errores };
 
@@ -53,7 +55,7 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
   const conCategoria = b.tipo === 'gasto' || b.tipo === 'ingreso';
   const cuenta = datos.cuentas.find((c) => c.id === b.cuentaId)!;
   const movimiento: Movimiento = {
-    id: original?.id ?? nuevoId(),
+    id: original?.id ?? idNuevo,
     tipo: b.tipo,
     monto: b.monto,
     fecha: b.fecha,
@@ -69,6 +71,8 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
     cargo: null,
     motivoDevolucion: b.tipo === 'devolucion' ? b.motivoDevolucion : null,
     clasePrestamo: b.tipo === 'prestamo' ? b.clasePrestamo : null,
+    fijo: b.tipo === 'gasto' && b.fijo,
+    recurrenteId: conCategoria ? b.recurrenteId : null,
     creado: original?.creado ?? momento,
     actualizado: momento,
   };
@@ -99,6 +103,7 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
           cargo,
           motivoDevolucion: null,
           clasePrestamo: null,
+          recurrenteId: null,
           creado: previo?.creado ?? momento,
         },
       });
@@ -195,16 +200,17 @@ export function ajustarSaldo(cuenta: Cuenta, actual: Pesos, real: Pesos, cuando:
       id: nuevoId(), tipo: 'ajuste', monto: real - actual, ...cuando,
       categoriaId: null, contraparte: '', medio: null, cuentaId: cuenta.id, cuentaDestinoId: null,
       nota: '', cuotas: null, vinculoId: null, cargo: null, motivoDevolucion: null, clasePrestamo: null,
-      creado: momento, actualizado: momento,
+      fijo: false, recurrenteId: null, creado: momento, actualizado: momento,
     },
   };
 }
 
-export const usaCuenta = (id: Id, movimientos: Movimiento[]): boolean =>
-  movimientos.some((m) => m.cuentaId === id || m.cuentaDestinoId === id);
+export const usaCuenta = (id: Id, datos: Datos): boolean =>
+  datos.movimientos.some((m) => m.cuentaId === id || m.cuentaDestinoId === id) || datos.recurrentes.some((r) => r.cuentaId === id);
 
 export interface UsoCategoria {
   movimientos: Movimiento[];
+  recurrentes: Recurrente[];
   /** La app la usa para guardar comisiones o el 4x1000. */
   reservada: boolean;
 }
@@ -212,14 +218,15 @@ export interface UsoCategoria {
 export function usoCategoria(id: Id, datos: Datos): UsoCategoria {
   return {
     movimientos: datos.movimientos.filter((m) => m.categoriaId === id),
+    recurrentes: datos.recurrentes.filter((r) => r.categoriaId === id),
     reservada: datos.ajustes.categoriaComisionId === id || datos.ajustes.categoriaGmfId === id,
   };
 }
 
-/** Elimina la categoría y pasa todo lo que la usaba a `destino`. */
+/** Elimina la categoría con su presupuesto, y pasa todo lo que la usaba a `destino`. */
 export function eliminarCategoria(categoria: Categoria, destino: Categoria | null, datos: Datos): Cambio[] {
   const uso = usoCategoria(categoria.id, datos);
-  if (uso.movimientos.length || uso.reservada) {
+  if (uso.movimientos.length || uso.recurrentes.length || uso.reservada) {
     if (!destino || destino.id === categoria.id || destino.tipo !== categoria.tipo) {
       throw new Error('Hace falta otra categoría del mismo tipo para mover los movimientos.');
     }
@@ -230,6 +237,9 @@ export function eliminarCategoria(categoria: Categoria, destino: Categoria | nul
     antes: m,
     despues: { ...m, categoriaId: destino!.id, actualizado: momento },
   }));
+  cambios.push(...uso.recurrentes.map((r): Cambio => ({ almacen: 'recurrentes', antes: r, despues: { ...r, categoriaId: destino!.id } })));
+  const presupuesto = datos.presupuestos.find((p) => p.categoriaId === categoria.id);
+  if (presupuesto) cambios.push({ almacen: 'presupuestos', antes: presupuesto, despues: null });
   if (uso.reservada) {
     const a = datos.ajustes;
     const despues: Ajustes = {

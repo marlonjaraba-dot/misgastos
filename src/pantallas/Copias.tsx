@@ -145,7 +145,7 @@ function Desbloquear({ sobre, onAbierta, onCerrar }: { sobre: Sobre; onAbierta: 
 
 function Reemplazar({ actual, copia, onCerrar }: { actual: Datos; copia: Respaldo; onCerrar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
-  const contar = (d: Datos) => [d.movimientos.length, d.cuentas.length, d.categorias.length, pendientes(d).length];
+  const contar = (d: Datos) => [d.movimientos.length, d.cuentas.length, d.categorias.length, pendientes(d).length, d.recurrentes.length, d.presupuestos.length];
   const antes = contar(actual);
   const despues = contar(copia.datos);
   const ultimo = (d: Datos) => d.movimientos.reduce((max, m) => (m.fecha > max ? m.fecha : max), '');
@@ -169,7 +169,7 @@ function Reemplazar({ actual, copia, onCerrar }: { actual: Datos; copia: Respald
       <table class="comparar">
         <thead><tr><td /><th scope="col">Ahora</th><th scope="col">En la copia</th></tr></thead>
         <tbody>
-          {['Movimientos', 'Cuentas', 'Categorías', 'Por clasificar'].map((n, i) => <tr key={n}><th scope="row">{n}</th><td class="cifra">{antes[i]}</td><td class="cifra">{despues[i]}</td></tr>)}
+          {['Movimientos', 'Cuentas', 'Categorías', 'Por clasificar', 'Recurrentes', 'Presupuestos'].map((n, i) => <tr key={n}><th scope="row">{n}</th><td class="cifra">{antes[i]}</td><td class="cifra">{despues[i]}</td></tr>)}
           <tr><th scope="row">Último registro</th>{[actual, copia.datos].map((d, i) => <td key={i}>{ultimo(d) ? fechaLarga(ultimo(d)) : 'Ninguno'}</td>)}</tr>
         </tbody>
       </table>

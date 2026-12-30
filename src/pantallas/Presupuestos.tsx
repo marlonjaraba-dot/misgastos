@@ -1,0 +1,177 @@
+import { useMemo, useState } from 'preact/hooks';
+import { CircleAlert, Plus, TriangleAlert } from 'lucide-preact';
+import { pendientes } from '../dominio/bandeja';
+import { fechaCorta, hoy } from '../dominio/fechas';
+import { esMontoValido, formatearPesos } from '../dominio/montos';
+import { porOrden } from '../dominio/operaciones';
+import {
+  estados, gastoFijo, ID_GENERAL, promedioVariable, rangoPeriodo, type EstadoPresupuesto,
+} from '../dominio/presupuesto';
+import type { Periodo, Presupuesto } from '../dominio/tipos';
+import { aplicar, datosActuales, useDatos } from '../datos/tienda';
+import { CampoMonto, Encabezado, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
+import { Ficha } from '../ui/iconos';
+
+export function Medidor({ e }: { e: EstadoPresupuesto }) {
+  return (
+    <span class={`medidor nivel-${e.nivel}`} role="img" aria-label={`${e.porcentaje} % usado`}>
+      <i style={{ width: `${Math.min(100, Math.max(e.porcentaje, e.gastado > 0 ? 2 : 0))}%` }} />
+    </span>
+  );
+}
+
+const NIVEL = { 0: '', 50: 'Pasaste la mitad', 80: 'Queda poco', 100: 'Se acabó' } as const;
+
+export function AvisoNivel({ e }: { e: EstadoPresupuesto }) {
+  if (!e.nivel) return null;
+  const Dibujo = e.nivel === 100 ? CircleAlert : TriangleAlert;
+  return (
+    <span class={`aviso-nivel nivel-${e.nivel}`}>
+      {e.nivel > 50 && <Dibujo size={16} aria-hidden="true" />}{e.queda < 0 ? 'Te pasaste' : NIVEL[e.nivel]}
+    </span>
+  );
+}
+
+/** Lo que queda para gastar. Se usa igual en Inicio y en Presupuesto. */
+export function QuedaParaGastar({ e }: { e: EstadoPresupuesto }) {
+  return (
+    <>
+      <span class="queda-titulo">{e.queda < 0 ? 'Te pasaste por' : 'Te queda para gastar'} <AvisoNivel e={e} /></span>
+      <span class={`queda cifra ${e.queda < 0 ? 'pasado' : ''}`}>{formatearPesos(Math.abs(e.queda))}</span>
+      <Medidor e={e} />
+      <span class="queda-detalle">
+        <span>Gastaste {formatearPesos(e.gastado)} de {formatearPesos(e.presupuesto.monto)}</span><span class="cifra">{e.porcentaje}&nbsp;%</span>
+      </span>
+      <small>{e.porDia > 0 ? `${formatearPesos(e.porDia)} por día hasta el ${fechaCorta(e.rango.hasta)}` : `Hasta el ${fechaCorta(e.rango.hasta)}`}</small>
+    </>
+  );
+}
+
+export function Presupuestos() {
+  const datos = useDatos();
+  const dia = hoy();
+  const [editar, setEditar] = useState<Presupuesto | 'general' | 'categoria' | null>(null);
+  const lista = useMemo(() => estados(datos, dia), [datos, dia]);
+  const general = lista.find((e) => e.presupuesto.categoriaId === null);
+  const categorias = lista.filter((e) => e !== general);
+  const mes = rangoPeriodo('mensual', dia, datos.ajustes.diaInicioMes);
+  const rango = general?.rango ?? mes;
+  const fijos = gastoFijo(datos.movimientos, rango);
+  const porClasificar = pendientes(datos).length;
+  const suma = categorias.reduce((t, e) => t + (e.presupuesto.periodo === general?.presupuesto.periodo ? e.presupuesto.monto : 0), 0);
+  const libres = datos.categorias.filter((c) => c.tipo === 'gasto' && !c.archivada && !datos.presupuestos.some((p) => p.categoriaId === c.id));
+
+  return (
+    <main class="pantalla">
+      <Encabezado titulo="Presupuesto" atras="" />
+      {general ? (
+        <button type="button" class="tarjeta-queda" onClick={() => setEditar(general.presupuesto)} aria-label="Cambiar el presupuesto general"><QuedaParaGastar e={general} /></button>
+      ) : (
+        <Vacio>
+          <p>Pon cuánto quieres gastar y verás cuánto te queda cada día. Los gastos fijos, como el arriendo, no descuentan.</p>
+          <button type="button" class="boton principal" onClick={() => setEditar('general')}>Poner presupuesto general</button>
+        </Vacio>
+      )}
+      {general && (
+        <p class="ayuda">
+          {fijos > 0 ? `Aparte van ${formatearPesos(fijos)} en gastos fijos, que no descuentan.` : 'Marca un gasto como fijo para que no descuente de aquí.'}
+          {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}
+        </p>
+      )}
+
+      <section>
+        <div class="seccion"><h2>Por categoría</h2></div>
+        {categorias.length > 0 && (
+          <div class="grupo">
+            {categorias.map((e) => {
+              const c = datos.categorias.find((x) => x.id === e.presupuesto.categoriaId)!;
+              return (
+                <button key={c.id} type="button" class="fila alta" onClick={() => setEditar(e.presupuesto)}>
+                  <Ficha icono={c.icono} color={c.color} />
+                  <span class="fila-texto">
+                    <span class="fila-doble"><strong>{c.nombre}</strong><AvisoNivel e={e} /></span>
+                    <Medidor e={e} />
+                    <small>
+                      {e.queda < 0 ? `${formatearPesos(-e.queda)} de más` : `Quedan ${formatearPesos(e.queda)}`} de {formatearPesos(e.presupuesto.monto)}
+                      {e.presupuesto.periodo === 'semanal' ? ' esta semana' : ''}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {general && suma > general.presupuesto.monto && <p class="ayuda">Tus categorías suman {formatearPesos(suma)}, más que el presupuesto general.</p>}
+        {libres.length > 0 && <button type="button" class="boton ancho" onClick={() => setEditar('categoria')}><Plus size={18} /> Agregar categoría</button>}
+      </section>
+
+      <section>
+        <div class="seccion"><h2>Mi mes</h2></div>
+        <div class="grupo">
+          <Selector
+            etiqueta="Empieza el" valor={String(datos.ajustes.diaInicioMes)}
+            opciones={Array.from({ length: 31 }, (_, i) => ({ valor: String(i + 1), texto: i === 30 ? 'Último día del mes' : `Día ${i + 1}` }))}
+            onCambio={(v) => aplicar([{ almacen: 'ajustes', antes: datos.ajustes, despues: { ...datos.ajustes, diaInicioMes: Number(v) } }], 'Cambió el inicio de tu mes.')}
+          />
+        </div>
+        <p class="ayuda">Elige el día en que te pagan. Este va del {fechaCorta(mes.desde)} al {fechaCorta(mes.hasta)}. La semana siempre va de lunes a domingo.</p>
+      </section>
+
+      {editar && <FormPresupuesto inicial={editar} onCerrar={() => setEditar(null)} />}
+    </main>
+  );
+}
+
+function FormPresupuesto({ inicial, onCerrar }: { inicial: Presupuesto | 'general' | 'categoria'; onCerrar: () => void }) {
+  const datos = datosActuales();
+  const previo = typeof inicial === 'string' ? null : inicial;
+  const general = inicial === 'general' || previo?.categoriaId === null;
+  const [categoriaId, setCategoriaId] = useState<string | null>(previo?.categoriaId ?? null);
+  const [monto, setMonto] = useState(previo?.monto ?? 0);
+  const [periodo, setPeriodo] = useState<Periodo>(previo?.periodo ?? 'mensual');
+  const [errores, setErrores] = useState<{ monto?: string; categoria?: string }>({});
+  const categoria = datos.categorias.find((c) => c.id === categoriaId);
+  const libres = datos.categorias.filter((c) => c.tipo === 'gasto' && !c.archivada && !datos.presupuestos.some((p) => p.categoriaId === c.id)).sort(porOrden);
+  const promedio = useMemo(() => (general || categoriaId ? promedioVariable(datos, periodo, categoriaId, hoy()) : null), [periodo, categoriaId]);
+  const propuesto = promedio && Math.ceil(promedio.monto / 1000) * 1000;
+
+  const guardar = async () => {
+    const e = {
+      ...(!general && !categoriaId && { categoria: 'Elige una categoría.' }),
+      ...(!(esMontoValido(monto) && monto > 0) && { monto: 'Escribe un monto mayor que cero.' }),
+    };
+    if (Object.keys(e).length) return setErrores(e);
+    const id = general ? ID_GENERAL : categoriaId!;
+    const despues: Presupuesto = { id, categoriaId: general ? null : categoriaId, monto, periodo, creado: previo?.creado ?? new Date().toISOString() };
+    if (await aplicar([{ almacen: 'presupuestos', antes: previo, despues }], 'Presupuesto guardado.')) onCerrar();
+  };
+  const quitar = async () => {
+    if (previo && await aplicar([{ almacen: 'presupuestos', antes: previo, despues: null }], 'Presupuesto eliminado.')) onCerrar();
+  };
+  return (
+    <Hoja titulo={general ? 'Presupuesto general' : previo ? `Presupuesto de ${categoria?.nombre}` : 'Presupuesto por categoría'} onCerrar={onCerrar}>
+      <Segmentado etiqueta="Cada cuánto" valor={periodo} onCambio={setPeriodo} opciones={[{ valor: 'mensual', texto: 'Cada mes' }, { valor: 'semanal', texto: 'Cada semana' }]} />
+      <div class="grupo">
+        {!general && !previo && (
+          <Selector etiqueta="Categoría" valor={categoriaId} error={errores.categoria} onCambio={(v) => { setCategoriaId(v); setErrores({}); }}
+            opciones={libres.map((c) => ({ valor: c.id, texto: c.nombre }))} />
+        )}
+        <CampoMonto etiqueta="Quiero gastar" valor={monto} error={errores.monto} onCambio={(v) => { setMonto(v); setErrores({}); }} />
+      </div>
+      {promedio && propuesto && (
+        <div class="ayuda con-boton">
+          <span>
+            Sin contar fijos, gastaste {formatearPesos(promedio.monto)} {promedio.periodos === 1
+              ? (periodo === 'mensual' ? 'el mes pasado' : 'la semana pasada')
+              : `en promedio, en ${periodo === 'mensual' ? `los últimos ${promedio.periodos} meses` : `las últimas ${promedio.periodos} semanas`}`}.
+          </span>
+          {monto !== propuesto && <button type="button" class="boton" onClick={() => { setMonto(propuesto); setErrores({}); }}>Usar {formatearPesos(propuesto)}</button>}
+        </div>
+      )}
+      <div class="acciones">
+        <button type="button" class="boton principal" onClick={guardar}>Guardar presupuesto</button>
+        {previo && <button type="button" class="boton peligro" onClick={quitar}>Quitar presupuesto</button>}
+      </div>
+    </Hoja>
+  );
+}

@@ -1,10 +1,11 @@
 import {
-  CLASES_PRESTAMO, COLORES, DUDAS, ESTADOS_DETECTADO, MEDIOS, MOTIVOS_DEVOLUCION, OPERACIONES, ORIGENES, TIPOS_CUENTA,
+  CLASES_PRESTAMO, COLORES, DUDAS, ESTADOS_DETECTADO, FRECUENCIAS, MEDIOS, MOTIVOS_DEVOLUCION, OPERACIONES, ORIGENES, PERIODOS, TIPOS_CUENTA,
   TIPOS_MOVIMIENTO, type Ajustes, type Datos, type Movimiento,
 } from '../dominio/tipos';
 import { devueltoPorGasto } from '../dominio/calculos';
 import { esFechaValida, esHoraValida } from '../dominio/fechas';
 import { esMontoValido } from '../dominio/montos';
+import { ID_GENERAL } from '../dominio/presupuesto';
 import { ALMACENES, MIGRACIONES, VERSION_ESQUEMA, type Crudos, type Migracion } from './bd';
 import type { Sobre } from './cifrado';
 
@@ -22,7 +23,7 @@ export function crearRespaldo(datos: Datos, exportado: string = new Date().toISO
 }
 
 /** Versión en la que apareció cada almacén que no estaba en la primera. */
-const DESDE: Partial<Record<string, number>> = { detectados: 2, reglas: 2 };
+const DESDE: Partial<Record<string, number>> = { detectados: 2, reglas: 2, recurrentes: 3, presupuestos: 3 };
 
 type Objeto = Record<string, unknown>;
 const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -127,6 +128,7 @@ function validar(crudos: Crudos): Datos {
           ? vinculado?.tipo === 'gasto' && en(MOTIVOS_DEVOLUCION, m.motivoDevolucion)
           : m.motivoDevolucion === null && (m.cargo ? !!vinculado && !vinculado.cargo : m.vinculoId === null)) &&
         (m.tipo === 'prestamo' ? en(CLASES_PRESTAMO, m.clasePrestamo) : m.clasePrestamo === null) &&
+        typeof m.fijo === 'boolean' && (!m.fijo || m.tipo === 'gasto') && nuloO(m.recurrenteId, texto) &&
         texto(m.creado) && texto(m.actualizado),
       `movimiento ${i + 1}`);
   });
@@ -143,10 +145,22 @@ function validar(crudos: Crudos): Datos {
     texto(r.nombre) && lista(r.palabras, texto) && nuloO(r.cuentaId, texto) && texto(r.creado) &&
       lista(r.frases, (f) => esObjeto(f) && en(OPERACIONES, f.operacion) && texto(f.plantilla)),
     `regla ${i + 1}`));
+  unicos('recurrentes');
+  unicos('presupuestos');
+  const esDia = (x: unknown) => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 31;
+  crudos.recurrentes!.forEach((r, i) => revisar(
+    en(['gasto', 'ingreso'], r.tipo) && esMontoValido(r.monto) && r.monto > 0 && tipoCategoria.get(r.categoriaId) === r.tipo &&
+      texto(r.contraparte) && nuloO(r.medio, (x) => en(MEDIOS, x)) && idsCuenta.has(String(r.cuentaId)) && en(FRECUENCIAS, r.frecuencia) &&
+      esFechaValida(r.proxima) && esDia(r.dia) && [r.automatico, r.fijo, r.pausado].every((x) => typeof x === 'boolean') && texto(r.creado),
+    `recurrente ${i + 1}`));
+  crudos.presupuestos!.forEach((p, i) => revisar(
+    (p.categoriaId === null ? p.id === ID_GENERAL : p.id === p.categoriaId && tipoCategoria.get(p.categoriaId) === 'gasto') &&
+      esMontoValido(p.monto) && p.monto > 0 && en(PERIODOS, p.periodo) && texto(p.creado),
+    `presupuesto ${i + 1}`));
   const ajustes = crudos.ajustes![0]!;
   revisar(
     ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&
-      nuloO(ajustes.categoriasEnAtajos, texto) &&
+      nuloO(ajustes.categoriasEnAtajos, texto) && esDia(ajustes.diaInicioMes) &&
       tipoCategoria.get(ajustes.categoriaComisionId) === 'gasto' && tipoCategoria.get(ajustes.categoriaGmfId) === 'gasto',
     'ajustes');
 

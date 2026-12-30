@@ -1,16 +1,20 @@
 import { useMemo } from 'preact/hooks';
-import { Bell, ChevronRight, Inbox, Smartphone } from 'lucide-preact';
+import { Bell, ChevronRight, Gauge, Inbox, Smartphone } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, resumir } from '../dominio/calculos';
-import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe } from '../dominio/fechas';
+import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { porOrden } from '../dominio/operaciones';
+import { describirNivel, estados } from '../dominio/presupuesto';
+import { porConfirmar, proximas } from '../dominio/recurrentes';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
 import { useDatos } from '../datos/tienda';
 import { esIphone, instalada } from '../pwa/instalacion';
 import { Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
 import { ICONO_CUENTA, Icono } from '../ui/iconos';
+import { AvisoNivel, QuedaParaGastar } from './Presupuestos';
+import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 
 function Linea({ nombre, valor, clase }: { nombre: string; valor: string; clase?: string }) {
   return <div class={`linea ${clase ?? ''}`}><dt>{nombre}</dt><i aria-hidden="true" /><dd class="cifra">{valor}</dd></div>;
@@ -19,17 +23,22 @@ function Linea({ nombre, valor, clase }: { nombre: string; valor: string; clase?
 export function Inicio() {
   const datos = useDatos();
   const dia = hoy();
-  const { mes, deHoy, semana, saldos, ultimos, devuelto } = useMemo(() => ({
+  const { mes, deHoy, semana, saldos, ultimos, devuelto, presupuestos, porResponder, proximos } = useMemo(() => ({
     mes: resumir(datos.movimientos, mesDe(dia)),
     deHoy: resumir(datos.movimientos, { desde: dia, hasta: dia }),
     semana: resumir(datos.movimientos, semanaDe(dia)),
     saldos: calcularSaldos(datos.cuentas, datos.movimientos),
     ultimos: [...datos.movimientos].sort(compararRecientes).slice(0, 6),
     devuelto: devueltoPorGasto(datos.movimientos),
+    presupuestos: estados(datos, dia),
+    porResponder: porConfirmar(datos, dia),
+    proximos: proximas(datos.recurrentes, sumarDias(dia, 7)).filter((o) => o.fecha > dia),
   }), [datos, dia]);
   const porClasificar = pendientes(datos);
   // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
+  const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
+  const apretados = presupuestos.filter((e) => e !== general && e.nivel >= 80);
   const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const nueva = datos.movimientos.length === 0;
 
@@ -70,7 +79,28 @@ export function Inicio() {
           <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} />
           <Linea nombre="Balance" valor={formatearPesos(mes.balance)} clase="fuerte" />
         </dl>
+        {!nueva && <a class="tiquete-enlace" href="#/estadisticas">Ver en qué se fue</a>}
       </section>
+
+      {general ? (
+        <a class="tarjeta-queda" href="#/presupuesto"><QuedaParaGastar e={general} /></a>
+      ) : !nueva && (
+        <a class="bandeja" href="#/presupuesto">
+          <Gauge size={22} aria-hidden="true" />
+          <span><strong>Presupuesto</strong><small>{presupuestos.length ? 'Por categoría' : 'Pon un límite y mira cuánto te queda'}</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </a>
+      )}
+      {apretados.length > 0 && (
+        <div class="grupo">
+          {apretados.map((e) => (
+            <a key={e.presupuesto.id} class="fila apretado" href="#/presupuesto"><span class="fila-texto libre"><strong><AvisoNivel e={e} /></strong><small>{describirNivel(e, datos)}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+          ))}
+        </div>
+      )}
+
+      {porResponder.slice(0, 2).map((p) => <ConfirmarRecurrente key={`${p.recurrente.id}${p.recurrente.proxima}`} p={p} datos={datos} />)}
+      {porResponder.length > 2 && <a class="boton ancho" href="#/recurrentes">Ver los {porResponder.length} por confirmar</a>}
 
       <a class={`bandeja ${porClasificar.length ? 'llena' : ''}`} href="#/pendientes">
         <Inbox size={22} aria-hidden="true" />
@@ -95,6 +125,15 @@ export function Inicio() {
           {cuentas.length < 2 && <a class="cuenta-mini nueva" href="#/cuentas/nueva">Agregar banco, billetera o tarjeta</a>}
         </div>
       </section>
+
+      {proximos.length > 0 && (
+        <section>
+          <div class="seccion"><h2>Próximos 7 días</h2><a href="#/recurrentes">Recurrentes</a></div>
+          <div class="grupo">
+            {proximos.slice(0, 3).map(({ recurrente: r, fecha }) => <FilaRecurrente key={`${r.id}${fecha}`} r={r} datos={datos} detalle={`Toca ${cuando(fecha, dia)}`} />)}
+          </div>
+        </section>
+      )}
 
       <section>
         <div class="seccion"><h2>Últimos movimientos</h2>{!nueva && <a href="#/movimientos">Ver todos</a>}</div>
