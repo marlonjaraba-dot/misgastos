@@ -23,7 +23,9 @@ import { FormCuenta } from './Cuentas';
 import { FormCategoria } from './Categorias';
 import { ElegirCategoria } from './Formulario';
 
-interface Leido extends PorImportar { archivo: string }
+interface Leido extends PorImportar { archivo: string; muestra: string; /** Se importa aunque no cuadre. */ igual: boolean }
+const noCuadra = (l: Leido): boolean => !!l.extracto.diferencia;
+const seImporta = (l: Leido): boolean => !noCuadra(l) || l.igual;
 interface Fallido { archivo: string; motivo: string; muestra: string | null }
 interface Pregunta { archivo: string; incorrecta: boolean; responder: (clave: string | null) => void }
 
@@ -46,9 +48,11 @@ export function Extractos() {
   const [detalle, setDetalle] = useState<number | null>(null);
   const [crear, setCrear] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const { planes, cambios } = useMemo(() => planearVarios(leidos, datos), [leidos, datos]);
-  const nuevos = planes.reduce((n, p) => n + (p ? p.nuevas.length + p.parejas.length : 0), 0);
-  const sinCuenta = leidos.filter((l) => !l.cuentaId).length;
+  const { planes } = useMemo(() => planearVarios(leidos, datos), [leidos, datos]);
+  const listos = leidos.filter(seImporta);
+  const { planes: planesListos, cambios } = useMemo(() => planearVarios(leidos.filter(seImporta), datos), [leidos, datos]);
+  const nuevos = planesListos.reduce((n, p) => n + (p ? p.nuevas.length + p.parejas.length : 0), 0);
+  const sinCuenta = listos.filter((l) => !l.cuentaId).length;
   const porClasificar = useMemo(() => gruposSinClasificar(datos).reduce((n, g) => n + g.movimientos.length, 0), [datos]);
   const cambiar = (i: number, parcial: Partial<Leido>) => setLeidos((l) => l.map((x, n) => (n === i ? { ...x, ...parcial } : x)));
 
@@ -73,7 +77,7 @@ export function Extractos() {
             } else if (buenos.some((b) => b.extracto.desde === extracto.desde && b.extracto.hasta === extracto.hasta && b.extracto.banco === extracto.banco && b.extracto.final === extracto.final)) {
               malos.push({ archivo: f.name, motivo: 'Es el mismo extracto que otro de la lista.', muestra: null });
             } else {
-              buenos.push({ archivo: f.name, extracto, cuentaId: cuentaDelExtracto(extracto, datosActuales().cuentas)?.id ?? null, separadas: [] });
+              buenos.push({ archivo: f.name, extracto, cuentaId: cuentaDelExtracto(extracto, datosActuales().cuentas)?.id ?? null, separadas: [], muestra: muestraSinDatos(paginas), igual: false });
             }
             break;
           } catch (e) {
@@ -101,9 +105,11 @@ export function Extractos() {
     const ok = await aplicar(cambios, nuevos ? `${cuantos(nuevos, 'movimiento importado', 'movimientos importados')}.` : 'Extracto guardado.');
     setOcupado(false);
     if (!ok) return;
-    setLeidos([]);
+    // Los que no cuadran se quedan: falta decidir qué hacer con ellos.
+    const pendientes = leidos.filter((l) => !seImporta(l));
+    setLeidos(pendientes);
     setFallidos([]);
-    if (gruposSinClasificar(datosActuales()).length) ir('extractos/clasificar');
+    if (!pendientes.length && gruposSinClasificar(datosActuales()).length) ir('extractos/clasificar');
   };
 
   const copiarMuestra = async (texto: string) => {
@@ -142,7 +148,7 @@ export function Extractos() {
           {f.muestra && (
             <>
               <button type="button" class="boton ancho" onClick={() => copiarMuestra(f.muestra!)}><ClipboardCopy size={18} /> Copiar muestra sin datos</button>
-              <p class="ayuda">Con esa muestra se le puede enseñar a la app a leerlo. Reemplaza letras por x y números por 0.</p>
+              <p class="ayuda">{SOBRE_MUESTRA}</p>
             </>
           )}
         </div>
@@ -155,14 +161,14 @@ export function Extractos() {
             {leidos.map((l, i) => (
               <Tarjeta key={`${l.archivo}-${l.extracto.desde}`} l={l} plan={planes[i]!} datos={datos}
                 onCuenta={(id) => (id === NUEVA ? setCrear(i) : cambiar(i, { cuentaId: id, separadas: [] }))}
-                onDetalle={() => setDetalle(i)} onQuitar={() => setLeidos(leidos.filter((_, n) => n !== i))} />
+                onDetalle={() => setDetalle(i)} onMuestra={() => copiarMuestra(l.muestra)} onIgual={(igual) => cambiar(i, { igual })} onQuitar={() => setLeidos(leidos.filter((_, n) => n !== i))} />
             ))}
           </section>
           {elegir}
-          <button type="button" class="boton principal ancho" disabled={ocupado || !!leyendo || sinCuenta > 0} onClick={importar}>
-            {ocupado ? 'Importando…' : nuevos ? `Importar ${cuantos(nuevos, 'movimiento', 'movimientos')}` : 'Guardar'}
+          <button type="button" class="boton principal ancho" disabled={ocupado || !!leyendo || sinCuenta > 0 || !listos.length} onClick={importar}>
+            {ocupado ? 'Importando…' : !listos.length ? 'Importar' : nuevos ? `Importar ${cuantos(nuevos, 'movimiento', 'movimientos')}` : 'Guardar'}
           </button>
-          <p class="ayuda">{sinCuenta ? 'Elige la cuenta de cada extracto para continuar.' : 'Tus saldos no cambian, y tampoco lo que registraste en otras fechas.'}</p>
+          <p class="ayuda">{!listos.length ? 'Un extracto que no cuadra no se importa, para no llenar tu historial de datos equivocados.' : sinCuenta ? 'Elige la cuenta de cada extracto para continuar.' : 'Tus saldos no cambian, y tampoco lo que registraste en otras fechas.'}</p>
         </>
       )}
 
@@ -188,16 +194,22 @@ export function Extractos() {
       )}
       {crear !== null && (
         <FormCuenta propuesta={cuentaPropuesta(leidos[crear]!)}
-          onCreada={(c) => cambiar(crear, { cuentaId: c.id, separadas: [] })} onCerrar={() => setCrear(null)} />
+          onCreada={(c) => {
+            // Los demás meses del mismo banco quedan en la misma cuenta.
+            const { banco } = leidos[crear]!.extracto;
+            setLeidos((l) => l.map((x, n) => (n === crear || (!x.cuentaId && banco && x.extracto.banco === banco) ? { ...x, cuentaId: c.id, separadas: [] } : x)));
+          }} onCerrar={() => setCrear(null)} />
       )}
     </main>
   );
 }
 
 const NUEVA = 'nueva';
+const SOBRE_MUESTRA = 'Con esa muestra se le puede enseñar a la app a leerlo. Reemplaza letras por x y números por 0.';
 
-function Tarjeta({ l, plan, datos, onCuenta, onDetalle, onQuitar }: {
-  l: Leido; plan: Plan | null; datos: Datos; onCuenta: (id: string) => void; onDetalle: () => void; onQuitar: () => void;
+function Tarjeta({ l, plan, datos, onCuenta, onDetalle, onMuestra, onIgual, onQuitar }: {
+  l: Leido; plan: Plan | null; datos: Datos; onCuenta: (id: string) => void; onDetalle: () => void;
+  onMuestra: () => void; onIgual: (igual: boolean) => void; onQuitar: () => void;
 }) {
   const { extracto: e } = l;
   const cuenta = datos.cuentas.find((c) => c.id === l.cuentaId);
@@ -216,7 +228,7 @@ function Tarjeta({ l, plan, datos, onCuenta, onDetalle, onQuitar }: {
       </div>
       {e.diferencia === 0 ? <p class="nota bien"><CircleCheck size={18} aria-hidden="true" /> Cuadra: terminó en {formatearPesos(e.final!)}</p>
         : e.diferencia === null ? <p class="nota alerta"><TriangleAlert size={18} aria-hidden="true" /> No trae saldos, así que no se puede comprobar.</p>
-          : <p class="nota alerta"><TriangleAlert size={18} aria-hidden="true" /> No cuadra: faltan {formatearPesos(Math.abs(e.diferencia))}. Revisa el detalle.</p>}
+          : <p class="nota alerta"><TriangleAlert size={18} aria-hidden="true" /> No cuadra por {formatearPesos(Math.abs(e.diferencia))}: la app no entendió todo.</p>}
       {dudas > 0 && <p class="nota alerta"><TriangleAlert size={18} aria-hidden="true" /> {cuantos(dudas, 'renglón con dudas', 'renglones con dudas')}</p>}
       {e.sinAnio && <p class="nota alerta"><TriangleAlert size={18} aria-hidden="true" /> El PDF no dice el año. Revisa que las fechas estén bien.</p>}
       {plan && (
@@ -229,6 +241,16 @@ function Tarjeta({ l, plan, datos, onCuenta, onDetalle, onQuitar }: {
             ].filter(Boolean).join(' · ')}
           </small></span><ChevronRight size={20} aria-hidden="true" />
         </button>
+      )}
+      {e.diferencia !== 0 && <button type="button" class="boton ancho" onClick={onMuestra}><ClipboardCopy size={18} /> Copiar muestra sin datos</button>}
+      {noCuadra(l) && (
+        <>
+          <p class="ayuda">{SOBRE_MUESTRA}</p>
+          <label class="fila detalle interruptor">
+            <span class="fila-texto"><strong>Importar aunque no cuadre</strong><small>Solo lo que la app sí entendió</small></span>
+            <input type="checkbox" role="switch" checked={l.igual} onChange={(ev) => onIgual(ev.currentTarget.checked)} />
+          </label>
+        </>
       )}
     </div>
   );
@@ -382,6 +404,7 @@ const SIN_DEVOLVER = new Map<string, number>();
 function ElegirPara({ g, datos, onCerrar }: { g: GrupoSinClasificar; datos: Datos; onCerrar: () => void }) {
   const [nueva, setNueva] = useState(false);
   const [propias, setPropias] = useState(false);
+  const [todos, setTodos] = useState(false);
   const cuentas = new Set(g.movimientos.map((m) => m.cuentaId));
   const otras = datos.cuentas.filter((c) => !c.archivada && !cuentas.has(c.id)).sort(porOrden);
   const categorias = datos.categorias.filter((c) => c.tipo === g.tipo && !c.archivada).sort(porOrden);
@@ -408,8 +431,10 @@ function ElegirPara({ g, datos, onCerrar }: { g: GrupoSinClasificar; datos: Dato
         <>
           <ElegirCategoria categorias={categorias} elegida={g.sugerida?.id ?? null} completa onElegir={elegir} onNueva={() => setNueva(true)} />
           {otras.length > 0 && <button type="button" class="boton ancho" onClick={() => setPropias(true)}><ArrowLeftRight size={18} /> Es entre mis cuentas</button>}
-          <h3>{g.movimientos.length > EJEMPLOS ? `Los últimos ${EJEMPLOS}` : 'Cuáles son'}</h3>
-          <div class="grupo">{recientes.slice(0, EJEMPLOS).map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={SIN_DEVOLVER} conFecha />)}</div>
+          <h3>{g.movimientos.length > EJEMPLOS && !todos ? `Los últimos ${EJEMPLOS}` : 'Cuáles son'}</h3>
+          <p class="ayuda">{/^bre-?b\b/i.test(g.nombre) ? 'El banco no dice a quién fueron. ' : ''}Toca uno si va en otra categoría.</p>
+          <div class="grupo">{recientes.slice(0, todos ? undefined : EJEMPLOS).map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={SIN_DEVOLVER} conFecha />)}</div>
+          {!todos && g.movimientos.length > EJEMPLOS && <button type="button" class="boton ancho" onClick={() => setTodos(true)}>Ver los {g.movimientos.length}</button>}
         </>
       )}
     </Hoja>

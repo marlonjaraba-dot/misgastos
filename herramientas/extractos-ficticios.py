@@ -79,6 +79,28 @@ def nequi(nombre, periodo, inicial, filas):
     c.save()
 
 
+def bbva(nombre, desde, hasta, inicial, filas, final=None):
+    """Como el de BBVA: el nombre del banco y los títulos de las columnas son imagen, así que no hay texto."""
+    c = hoja(nombre)
+    c.setFont('Helvetica', 7)
+    c.drawString(42, ALTO - 40, 'PERSONA INVENTADA DE PRUEBA'); c.drawString(350, ALTO - 90, 'CUENTA DE AHORROS INVENTADA')
+    c.drawString(38, ALTO - 130, 'NÚMERO DE CUENTA:'); c.drawString(122, ALTO - 130, '001300000000000000')
+    c.drawString(38, ALTO - 144, f'PERÍODO DESDE: {desde} HASTA: {hasta}')
+    abonos = sum(v for *_, v in filas if v > 0); cargos = -sum(v for *_, v in filas if v < 0)
+    y = ALTO - 170
+    for izquierda, a, derecha, b in (('SALDO CIERRE MES ANTERIOR', inicial, '- IVA', 0), ('+ ABONOS', abonos, '- 4 POR MIL', 0),
+                                     ('+ INTERESES RECIBIDOS', 0, '- RETENCION', 0), ('- CARGOS', cargos, 'SALDO FINAL', inicial + abonos - cargos if final is None else final)):
+        c.drawString(38, y, izquierda); c.drawRightString(343, y, pesos(a)); c.drawString(355, y, derecha); c.drawRightString(568, y, pesos(b)); y -= 12
+    y -= 30
+    saldo = inicial
+    for operacion, aplicada, d, v in filas:
+        saldo += v
+        c.drawString(40, y, '0101'); c.drawString(76, y, operacion); c.drawString(131, y, aplicada); c.drawString(181, y, d)
+        c.drawRightString(510 if v > 0 else 440, y, pesos(abs(v))); c.drawRightString(576, y, pesos(saldo)); y -= 12
+    c.drawString(513, 40, 'Página 1 de 1')
+    c.save()
+
+
 def cifrar(nombre, clave):
     ruta = SALIDA / nombre
     w = PdfWriter(clone_from=PdfReader(str(ruta)))
@@ -124,3 +146,11 @@ c.setFont('Helvetica', 11)
 for i, t in enumerate(('Certificado inventado', 'Persona Inventada tiene una cuenta desde 2019.', 'Saldo 45.000')):
     c.drawString(60, ALTO - 80 - 20 * i, t)
 c.save()
+BBVA = [
+    ('31-10-2025', '04-11-2025', 'CARGO POR IMPUESTO 4X1.000', -245.40), ('31-10-2025', '04-11-2025', 'COMPRA EN TIENDA INVENTADA', -61_350.00),
+    ('07-11-2025', '07-11-2025', 'ABONO DOMI. EMPRESA INVENTADA', 900_000.00), ('15-11-2025', '18-11-2025', 'ENVIO POR BRE-B ENLACE DE APLICATIVO', -120_000.00),
+    ('15-11-2025', '18-11-2025', 'CARGO POR IMPUESTO 4X1.000', -480.00), ('30-11-2025', '30-11-2025', 'ABONO POR INTERESES DE CUENTA', 35.12),
+]
+bbva('bbva-noviembre.pdf', '01-11-2025', '30-11-2025', 100_000.00, BBVA)
+# A este le falta un renglón: no puede cuadrar.
+bbva('bbva-incompleto.pdf', '01-11-2025', '30-11-2025', 100_000.00, BBVA[:4], final=700_000.00)

@@ -152,7 +152,8 @@ function numerosDe(palabras: Palabra[], inicio: number, decimal: ',' | '.'): Num
 }
 
 const RESUMEN = {
-  inicial: /\bsaldo (?:anterior|inicial|mes anterior|periodo anterior)\b/, final: /\b(?:nuevo saldo|saldo (?:actual|final|total|al corte|a la fecha))\b/,
+  inicial: /\bsaldo (?:(?:al )?(?:cierre |final )?(?:del? )?(?:mes |periodo )?anterior|inicial)\b/,
+  final: /\b(?:nuevo saldo|saldo (?:actual|final|total|al corte|a la fecha))\b(?! (?:del? )?(?:mes |periodo )?anterior)/,
   entradas: /\b(?:abonos|creditos|depositos|entradas|consignaciones|ingresos)\b/, salidas: /\b(?:cargos|debitos|retiros|salidas|egresos)\b/,
 } as const;
 type Dato = keyof typeof RESUMEN;
@@ -195,13 +196,33 @@ function resumenDe(lineas: Linea[], decimal: ',' | '.'): Partial<Record<Dato, Ce
 const ENTRA = /\b(abono|consignaci|deposito|recib|nomina|interes|rendimiento|reintegro|devoluci|reverso|reversi|recarga|ingreso|te envi|desde)/;
 const iso = (anio: number, mes: number, dia: number): string => `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
+const FIN_EXTRACTO = /^\W*fin (de |del )?(estado|extracto)\b/;
+const FECHA_COMPLETA = /^(\d{4}[-/.]\d{2}[-/.]\d{2}|\d{2}[-/.]\d{2}[-/.]\d{4})$/;
+const codigosAntes = (l: Linea, n: number): boolean => l.palabras.length > n && l.palabras.slice(0, n).every((p) => /^#?\d[\d-]{0,13}$/.test(p.texto));
+
+/**
+ * Algunos bancos ponen antes de la fecha el número del movimiento o de la oficina. Cuántas columnas
+ * son se decide con todo el extracto: un solo renglón así puede ser del encabezado.
+ */
+function columnasAntesDeFecha(lineas: Linea[], decimal: ',' | '.'): number {
+  const veces = [0, 0, 0, 0];
+  for (const l of lineas) {
+    const n = [0, 1, 2, 3].find((k) => (k === 0 || codigosAntes(l, k)) && fechaEn(l.palabras, k));
+    if (n !== undefined && numerosDe(l.palabras, n + 1, decimal).length) veces[n]!++;
+  }
+  const mayor = veces.indexOf(Math.max(...veces));
+  return mayor > 0 && veces[mayor]! >= 2 ? mayor : 0;
+}
+
 interface Cruda { fecha: FechaLeida | null; hora: string; descripcion: string; numeros: Numero[]; linea: Linea; xDescripcion: number }
 
 function filasCrudas(lineas: Linea[], decimal: ',' | '.'): Cruda[] {
   const sueltas = lineas.some((l) => /\bdia mes\b/.test(l.palabras.map((p) => normalizar(p.texto)).join(' ')));
+  const salto = columnasAntesDeFecha(lineas, decimal);
   const leer = (l: Linea): Cruda | null => {
-    const primera = fechaEn(l.palabras, 0, sueltas);
-    let i = primera?.usadas ?? 0;
+    const corrida = salto > 0 && !fechaEn(l.palabras, 0) && codigosAntes(l, salto) ? fechaEn(l.palabras, salto) : null;
+    const primera = corrida ?? fechaEn(l.palabras, 0, sueltas);
+    let i = (corrida ? salto : 0) + (primera?.usadas ?? 0);
     const segunda = primera && fechaEn(l.palabras, i);
     if (segunda && segunda.usadas < 3) i += segunda.usadas;
     let hora = SIN_HORA;
@@ -214,11 +235,13 @@ function filasCrudas(lineas: Linea[], decimal: ',' | '.'): Cruda[] {
     }
     const numeros = numerosDe(l.palabras, i, decimal);
     const usadas = new Set(numeros.flatMap((n) => Array.from({ length: n.hasta - n.desde + 1 }, (_, k) => n.desde + k)));
-    const libres = l.palabras.filter((_, k) => k >= i && !usadas.has(k));
+    // La fecha en que se hizo efectivo puede venir después del valor.
+    const libres = l.palabras.filter((p, k) => k >= i && !usadas.has(k) && !(primera && FECHA_COMPLETA.test(p.texto)));
     return { fecha: primera?.fecha ?? null, hora, descripcion: libres.map((p) => p.texto).join(' '), numeros, linea: l, xDescripcion: libres[0]?.x ?? 0 };
   };
   const filas: Cruda[] = [];
   for (const l of lineas) {
+    if (FIN_EXTRACTO.test(l.palabras.map((p) => normalizar(p.texto)).join(' '))) continue;
     const f = leer(l)!;
     const previa = filas[filas.length - 1];
     if (f.numeros.length && (f.fecha || previa)) filas.push(f);
@@ -394,12 +417,14 @@ function periodoDe(lineas: Linea[], mesPrimero: boolean): { desde: string; hasta
   return mes ? mesDe(mes) : null;
 }
 
+/** BBVA solo pone su nombre como imagen, pero sus cuentas completas empiezan por 0013, su código. */
+const CUENTA_BBVA = /^0013\d{14,16}$/;
 /** El banco dueño del extracto es el que más se nombra fuera de los movimientos. */
 function bancoDe(lineas: Linea[]): Banco | null {
   const votos = new Map<Banco, number>();
   for (const l of lineas) {
     if (fechaEn(l.palabras, 0, true)) continue;
-    const b = bancoDeCuenta(l.palabras.map((p) => p.texto).join(' '));
+    const b = bancoDeCuenta(l.palabras.map((p) => p.texto).join(' ')) ?? (l.palabras.some((p) => CUENTA_BBVA.test(p.texto.replace(/-/g, ''))) ? 'bbva' : null);
     if (b) votos.set(b, (votos.get(b) ?? 0) + 1);
   }
   return [...votos].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -408,13 +433,16 @@ function bancoDe(lineas: Linea[]): Banco | null {
 /** Títulos útiles para entender un formato. Todo lo demás se tapa. */
 const VISIBLES = new Set(('fecha dia mes ano hora descripcion detalle concepto movimiento movimientos transaccion sucursal oficina dcto documento doc referencia valor valores saldo saldos ' +
   'anterior inicial final actual total totales abonos cargos debito debitos credito creditos retiros depositos entradas salidas periodo desde hasta corte extracto cuenta ahorros corriente ' +
+  'oper operacion op vr tr cod codigo trans nro no num numero cargo consignacion consignaciones disponible canje gravamen movimientos financieros resumen detallado informacion pagina iva rendimientos ' +
   'de del la el a en y al por promedio intereses compra pago transferencia abono retiro cajero 4x1000 gmf comision cuota manejo bancolombia nequi bbva davivienda daviplata banco').split(' '));
 
-/** El formato del extracto sin tus datos: las cifras quedan en 0 y las palabras desconocidas en x. */
-export function muestraSinDatos(paginas: Pagina[], maximo = 60): string {
+const ES_MES = new RegExp(`^${NOMBRE_MES}$`);
+/** El formato del extracto sin tus datos: las cifras quedan en 0, los meses en MES y las palabras desconocidas en x. */
+export function muestraSinDatos(paginas: Pagina[], maximo = 120): string {
   return lineasDe(paginas).slice(0, maximo).map((l) => l.palabras.map((p) => {
     const plano = normalizar(p.texto).replace(/[^a-z0-9]/g, '');
-    const texto = VISIBLES.has(plano) || (/^\p{L}/u.test(p.texto) && numeroMes(p.texto) > 0 && plano.length <= 10 && MESES.includes(plano.slice(0, 3))) ? p.texto : p.texto.replace(/\d/g, '0').replace(/\p{L}/gu, 'x');
+    // Un mes también puede ser el nombre de alguien, como Julio: se tapa igual, pero se sabe que era un mes.
+    const texto = VISIBLES.has(plano) ? p.texto : ES_MES.test(plano) ? (plano.length > 4 ? 'MESLARGO' : 'MES') : p.texto.replace(/\d/g, '0').replace(/\p{L}/gu, 'x');
     return `${Math.round(p.x)}:${texto}`;
   }).join(' ')).join('\n');
 }

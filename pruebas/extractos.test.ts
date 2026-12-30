@@ -70,6 +70,40 @@ describe('lectura de extractos', () => {
     expect(e.filas.map((f) => f[2])).toEqual([-30_000_00, 80_000_00, -120_00]);
   });
 
+  it('número de movimiento antes de la fecha, y fecha de valor después del monto', () => {
+    const e = resumido([pagina(
+      [[40, 'BBVA'], [200, 'PERIODO 01/02/2026 AL 28/02/2026']],
+      // Un renglón parecido en el encabezado no es un movimiento.
+      [[40, '1111'], [80, '2222'], [130, '28/02/2026'], [-400, '249,880.00']],
+      [[40, 'SALDO ANTERIOR'], [-400, '200,000.00']],
+      [[40, 'MOV'], [80, 'FECHA OPER'], [200, 'VALOR'], [260, 'FECHA VALOR'], [340, 'CONCEPTO'], [510, 'SALDO']],
+      [[40, '0001'], [80, '03/02/2026'], [-240, '30,000.00'], [260, '03/02/2026'], [340, 'COMPRA COMERCIO UNO'], [-550, '170,000.00']],
+      [[40, '0002'], [80, '05/02/2026'], [-240, '80,000.00'], [260, '06/02/2026'], [340, 'ABONO DE OTRO BANCO'], [-550, '250,000.00']],
+      [[40, '0003'], [80, '05/02/2026'], [-240, '120.00'], [260, '05/02/2026'], [340, 'COBRO 4X1000'], [-550, '249,880.00']],
+      [[40, 'SALDO FINAL'], [-400, '249,880.00']],
+    )]);
+    expect(e).toMatchObject({ banco: 'bbva', inicial: 200_000_00, final: 249_880_00, diferencia: 0 });
+    expect(e.filas).toEqual([['2026-02-03', 'COMPRA COMERCIO UNO', -30_000_00], ['2026-02-05', 'ABONO DE OTRO BANCO', 80_000_00], ['2026-02-05', 'COBRO 4X1000', -120_00]]);
+  });
+
+  it('BBVA sin su nombre en el texto ni títulos de columna, con saldo de cierre anterior', () => {
+    const e = resumido([pagina(
+      [[38, 'NÚMERO DE CUENTA:'], [122, '001300000000000000']],
+      [[38, 'PERÍODO DESDE: 01-02-2026 HASTA: 28-02-2026']],
+      [[38, 'SALDO CIERRE MES ANTERIOR'], [-343, '100,000.00'], [355, '- IVA'], [-568, '0.00']],
+      [[38, '+ ABONOS'], [238, '1'], [-343, '50,000.00'], [355, '- 4 POR MIL'], [-568, '80.00']],
+      [[38, '+ INTERESES RECIBIDOS'], [238, '0'], [-343, '0.00']],
+      [[38, '- CARGOS'], [235, '02'], [-343, '20,080.00'], [355, 'SALDO FINAL'], [-568, '129,920.00']],
+      [[40, '0101'], [76, '31-01-2026'], [131, '02-02-2026'], [181, 'CARGO POR IMPUESTO 4X1.000'], [-440, '80.00'], [-576, '99,920.00']],
+      [[40, '0101'], [76, '31-01-2026'], [131, '02-02-2026'], [181, 'COMPRA EN TIENDA EJEMPLO'], [-440, '20,000.00'], [-576, '79,920.00']],
+      [[40, '0101'], [76, '10-02-2026'], [131, '10-02-2026'], [181, 'ABONO DOMI. EMPRESA FALSA'], [-510, '50,000.00'], [-576, '129,920.00']],
+      [[181, 'FIN DEL EXTRACTO']],
+    )]);
+    expect(e).toMatchObject({ banco: 'bbva', inicial: 100_000_00, final: 129_920_00, diferencia: 0 });
+    // Cuenta la fecha de la compra, no la fecha en que el banco la aplicó.
+    expect(e.filas).toEqual([['2026-01-31', 'CARGO POR IMPUESTO 4X1.000', -80_00], ['2026-01-31', 'COMPRA EN TIENDA EJEMPLO', -20_000_00], ['2026-02-10', 'ABONO DOMI. EMPRESA FALSA', 50_000_00]]);
+  });
+
   it('sin saldo corrido: valor con signo al final, antes de la descripción, y día y mes separados', () => {
     const e = resumido([pagina(
       [[40, 'DAVIVIENDA'], [200, 'INFORME DEL MES: ENERO /2026']],
@@ -134,5 +168,9 @@ describe('lectura de extractos', () => {
     expect(m).toContain('CUENTA');
     expect(m).toContain('00/00/0000');
     expect(m).toContain('$00.000,00');
+    // Un nombre puede empezar como un mes, o llamarse igual.
+    const nombres = muestraSinDatos([pagina([[40, 'MARTA AGOSTINA JULIO ENEIDA'], [300, '05 FEB 2026']])]);
+    expect(nombres).not.toMatch(/MART|AGOST|JULIO|ENEI/);
+    expect(nombres).toContain('MES');
   });
 });

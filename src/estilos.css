@@ -51,6 +51,8 @@
   --texto: system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --borde: 22px;
   --arriba: env(safe-area-inset-top, 0px);
+  /* El iPhone difumina lo que queda pegado a la barra de estado: el título empieza más abajo. */
+  --aire: clamp(8px, var(--arriba), 26px);
   --abajo: env(safe-area-inset-bottom, 0px);
 }
 
@@ -113,7 +115,7 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 
 /* Estructura */
 .pantalla {
-  max-width: 34rem; margin: 0 auto; padding: calc(var(--arriba) + 8px) 16px calc(var(--abajo) + 112px);
+  max-width: 34rem; margin: 0 auto; padding: calc(var(--arriba) + var(--aire)) 16px calc(var(--abajo) + 112px);
   display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr);
 }
 .pantalla section { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
@@ -311,7 +313,7 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .fila-editable .fila > svg { flex: none; color: var(--tinta-2); }
 
 .formulario { position: fixed; left: 0; right: 0; top: var(--corrimiento, 0px); height: var(--alto-visible, 100dvh); max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; background: var(--fondo); }
-.formulario > .encabezado { flex: none; padding: var(--arriba) 16px 0; min-height: calc(var(--arriba) + 48px); }
+.formulario > .encabezado { flex: none; padding: calc(var(--arriba) + var(--aire) - 8px) 16px 0; min-height: calc(var(--arriba) + var(--aire) + 40px); }
 .formulario > .encabezado h1 { font-size: 1.1875rem; }
 .formulario-cuerpo { grid-auto-rows: max-content; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 20px; display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .formulario-pie { flex: none; padding: 8px 16px max(12px, var(--abajo)); background: var(--fondo); border-top: 1px solid var(--hilo); display: grid; gap: 8px; }

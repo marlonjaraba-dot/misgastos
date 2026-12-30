@@ -114,6 +114,36 @@ test('un PDF que no entiende se explica y ofrece una muestra sin datos', async (
   await expect(page.getByText('El archivo está dañado o no es un PDF.')).toBeVisible();
 });
 
+test('BBVA se reconoce solo, y uno que no cuadra no se importa sin querer', async ({ page }) => {
+  await cargar(page);
+  await page.goto('/misgastos/#/extractos');
+  await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { (window as unknown as { copiado: string }).copiado = t; }; });
+  await elegirPdf(page, 'bbva-noviembre', 'bbva-incompleto');
+  const bueno = page.locator('.extracto').filter({ hasText: 'bbva-noviembre' });
+  const malo = page.locator('.extracto').filter({ hasText: 'bbva-incompleto' });
+  await expect(bueno).toContainText('Cuadra: terminó en $817.959,72');
+  await expect(malo).toContainText('No cuadra por $118.404,60: la app no entendió todo.');
+  await bueno.getByLabel('Cuenta').selectOption({ label: 'Crear cuenta…' });
+  const crear = page.getByRole('dialog', { name: 'Nueva cuenta' });
+  await expect(crear.getByLabel('Nombre')).toHaveValue('BBVA');
+  await crear.getByRole('button', { name: 'Crear cuenta' }).click();
+  await foto(page, '76-no-cuadra');
+
+  await malo.getByRole('button', { name: 'Copiar muestra sin datos' }).click();
+  const copiado = await page.evaluate(() => (window as unknown as { copiado: string }).copiado);
+  expect(copiado).toContain('SALDO');
+  expect(copiado).not.toMatch(/INVENTADA|2025|61,350/);
+
+  // Solo entra el que cuadra; el otro se queda esperando.
+  await page.getByRole('button', { name: 'Importar 6 movimientos' }).click();
+  await expect(page.getByText('6 movimientos importados.')).toBeVisible();
+  await expect(page.locator('.extracto')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Importar', exact: true })).toBeDisabled();
+  await expect(malo.getByLabel('Cuenta')).toHaveValue(/.+/);
+  await malo.getByLabel(/Importar aunque no cuadre/).check();
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeEnabled();
+});
+
 test('lee extractos sin conexión', async ({ page, context, request, browserName }, info) => {
   const app = `pdf-${info.project.name}-${info.workerIndex}-${Date.now()}`;
   await cargar(page, app);

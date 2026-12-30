@@ -28,6 +28,8 @@ export interface Base {
 const MESES_MAXIMOS = 6;
 /** Con menos gastos que estos, un mes no dice cómo gastas. */
 const GASTOS_MINIMOS = 4;
+/** Un extracto puede traer un solo día del mes anterior: eso no es un mes. */
+const DIAS_MINIMOS = 14;
 
 const enMes = (m: Movimiento): string => `${m.fecha.slice(0, 7)}-01`;
 
@@ -36,7 +38,13 @@ export function baseDe(movimientos: Movimiento[], hoy: string): Base | null {
   const veces = new Map<string, number>();
   for (const m of movimientos) if (m.tipo === 'gasto' && !m.cargo) veces.set(enMes(m), (veces.get(enMes(m)) ?? 0) + 1);
   const primera = movimientos.reduce((min, m) => (m.fecha < min ? m.fecha : min), hoy);
+  const abarca = (mes: string): number => {
+    const fechas = movimientos.filter((m) => enMes(m) === mes).map((m) => m.fecha).sort();
+    return diasEntre(fechas[0]!, fechas.at(-1)!);
+  };
   let meses = [...veces].filter(([mes, n]) => mes < actual && n >= GASTOS_MINIMOS).map(([mes]) => mes).sort();
+  const llenos = meses.filter((mes) => abarca(mes) >= DIAS_MINIMOS);
+  if (llenos.length) meses = llenos;
   // El mes en que empezaste no está completo, salvo que sea lo único que hay.
   if (meses.length > 1 && meses[0] === `${primera.slice(0, 7)}-01` && Number(primera.slice(8)) > 7) meses = meses.slice(1);
   meses = meses.slice(-MESES_MAXIMOS);
@@ -50,7 +58,8 @@ export function describirBase({ meses, completos }: Base): string {
   if (meses.length === 1) return `Con lo de ${soloMes(meses[0]!)} de ${meses[0]!.slice(0, 4)}.`;
   const [desde, hasta] = [meses[0]!, meses.at(-1)!];
   const entre = desde.slice(0, 4) === hasta.slice(0, 4) ? `${soloMes(desde)} a ${soloMes(hasta)} de ${hasta.slice(0, 4)}` : `${conAnio(desde)} a ${conAnio(hasta)}`;
-  return `Promedios de ${meses.length} meses completos, de ${entre}.`;
+  const seguidos = sumarMeses(desde, meses.length - 1) === hasta;
+  return seguidos ? `Promedios de ${meses.length} meses completos, de ${entre}.` : `Promedios de ${meses.length} meses con datos, de ${entre}. Entre ellos hay meses sin movimientos o incompletos.`;
 }
 
 interface Comercio { nombre: string; total: Centavos; movimientos: Movimiento[] }
@@ -121,13 +130,16 @@ export function hallazgos(datos: Datos, hoy: string): Hallazgo[] {
       : { clave: 'ahorro', clase: 'ahorro', tono: 'ojo', titulo: `Gastas ${alMes(-queda)} más de lo que recibes`, detalle: `Recibes ${formatearPesos(alPeso(ingresos / n))} y gastas ${formatearPesos(alPeso(total / n))}. Si falta registrar ingresos, agrégalos.` });
   }
 
+  const { categoriaGmfId, categoriaComisionId } = datos.ajustes;
+  const delBanco = (id: Id | null) => id === categoriaGmfId || id === categoriaComisionId;
   const grupos = new Map<Id, Movimiento[]>();
-  for (const m of gastos) if (m.categoriaId && !esSinClasificar(m.categoriaId)) grupos.set(m.categoriaId, [...(grupos.get(m.categoriaId) ?? []), m]);
+  // Lo que cobra el banco tiene su propio hallazgo.
+  for (const m of gastos) if (m.categoriaId && !esSinClasificar(m.categoriaId) && !delBanco(m.categoriaId)) grupos.set(m.categoriaId, [...(grupos.get(m.categoriaId) ?? []), m]);
   const categorias = [...grupos]
     .map(([id, movimientos]) => ({ id, nombre: datos.categorias.find((c) => c.id === id)?.nombre ?? 'Sin categoría', movimientos, total: sumar(movimientos) }))
     .sort((a, b) => b.total - a.total);
   const [mayor, segunda, tercera] = categorias;
-  if (mayor) {
+  if (mayor && falta < 50) {
     const tres = tercera ? porcentaje(mayor.total + segunda!.total + tercera.total, total) : 0;
     lista.push({
       clave: 'categoria', clase: 'categoria', tono: 'dato', titulo: `${mayor.nombre} es el ${porcentaje(mayor.total, total)}\u00a0% de tus gastos`,
@@ -137,7 +149,9 @@ export function hallazgos(datos: Datos, hoy: string): Hallazgo[] {
   }
 
   // El arriendo casi siempre es lo más grande: interesa el comercio donde decides cada vez.
-  const comercios = porComercio(gastos.filter((m) => !m.fijo && !m.cargo && !(m.categoriaId && NECESARIOS.has(m.categoriaId))), neto);
+  // Una transferencia sin clasificar puede ser para cualquiera, y Bre-B es el medio, no la tienda.
+  const esTienda = (m: Movimiento) => !/^bre-?b\b/i.test(m.contraparte) && !(esSinClasificar(m.categoriaId) && m.medio !== 'tarjeta' && m.medio !== 'pse');
+  const comercios = porComercio(gastos.filter((m) => esTienda(m) && !m.fijo && !m.cargo && !(m.categoriaId && NECESARIOS.has(m.categoriaId))), neto);
   const tienda = comercios.find((c) => c.movimientos.length >= 2);
   if (tienda) {
     lista.push({
@@ -185,7 +199,6 @@ export function hallazgos(datos: Datos, hoy: string): Hallazgo[] {
 
   lista.push(...cobrosMensuales(datos, hoy));
 
-  const { categoriaGmfId, categoriaComisionId } = datos.ajustes;
   const gmf = sumar(gastos.filter((m) => m.categoriaId === categoriaGmfId));
   const comisiones = sumar(gastos.filter((m) => m.categoriaId === categoriaComisionId));
   if (completos && (gmf + comisiones) / n >= 5_000_00) {

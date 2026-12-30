@@ -174,6 +174,8 @@ describe('leer cada renglón', () => {
       'COMPRA EN SUPERMERCADO FICTICIO': 'Supermercado Ficticio', 'COMPRA INTL SERVICIO FALSO': 'Servicio Falso', 'PAGO PSE EMPRESA INVENTADA': 'Empresa Inventada',
       'Pago en Tienda Falsa': 'Tienda Falsa', 'Envío a Persona Prueba': 'Persona Prueba', 'Recibí de Persona Prueba': 'Persona Prueba', 'PAGO QR CAFE PRUEBA 00998877': 'Cafe Prueba',
       'TRANSFERENCIA CTA SUC VIRTUAL': 'Transferencia Cta Suc Virtual', 'PAGO DE NOMINA EMPRESA FALSA': 'Nomina Empresa Falsa',
+      'ENVIO POR BRE-B ENLACE DE APLICATIVO': 'Bre-B', 'PAGO CON BRE-B ENLACE DE APLICATIVO': 'Bre-B', 'PAGO LLAVE TIENDAFALSA': 'Tiendafalsa', 'PAGO QR H B C': 'H B C',
+      'ABONO DOMI. 900123456 EMPRESA FALSA': 'Empresa Falsa',
     };
     expect(Object.fromEntries(Object.keys(casos).map((t) => [t, contraparteDe(t)]))).toEqual(casos);
   });

@@ -30,19 +30,19 @@ export function claseDe(f: Pick<FilaExtracto, 'descripcion' | 'monto'>): Clase {
 }
 
 const PREFIJOS = [
-  /^(compra|pago)s? (?:con (?:tarjeta|td|tc) )?(?:debito |credito )?(?:intl |internacional |nacional )?(?:en |a |de |por |con )?(?:linea |internet |establecimiento |comercio )?(?:pse |qr |pos |tc |td )?(?:en |a |de )?/i,
+  /^(compra|pago)s? (?:con (?:tarjeta|td|tc) )?(?:debito |credito )?(?:intl |internacional |nacional )?(?:en |a |de |por |con )?(?:linea |internet |establecimiento |comercio )?(?:pse |qr |pos |tc |td |llave )?(?:en |a |de )?/i,
   /^(?:transferencia|transf|transfer|traslado|envio|env[ií]o)s?\.? (?:virtual |inmediata |otros? bancos? |bre-?b )?(?:(?:cta|cuenta|suc(?:ursal)?|virtual)\b ?)*(?:enviad[ao] |recibid[ao] )?(?:a la llave |a |para |de |desde |hacia |por )?/i,
-  /^(?:enviaste|recibiste|recib[ií]|te envi[oó]|abono|consignaci[oó]n|dep[oó]sito|recarga) (?:transferencia |desde |de |a |en |por |pse )*/i,
+  /^(?:enviaste|recibiste|recib[ií]|te envi[oó]|abono|consignaci[oó]n|dep[oó]sito|recarga) (?:domi\.? |transferencia |desde |de |a |en |por |pse )*/i,
 ];
 /** "PANADERIA LA 14" se lee mejor como "Panaderia La 14". Las siglas y los nombres ya escritos se respetan. */
 const sinGritar = (t: string): string => (/\p{Ll}/u.test(t) ? t
   : t.replace(/\p{L}[\p{L}\d]*/gu, (p) => (p.length > 1 && !/[AEIOUÁÉÍÓÚÜY]/.test(p) ? p : p[0]! + p.slice(1).toLowerCase())));
 /** El comercio o la persona, sin "COMPRA EN" ni números de documento. */
 export function contraparteDe(descripcion: string): string {
-  const limpia = descripcion.replace(/(^|\s)[#*]*\d{4,}(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const limpia = descripcion.replace(/\s*\benlace de aplicativo\b/i, '').replace(/(^|\s)[#*]*\d{4,}(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
   for (const p of PREFIJOS) {
     const resto = limpia.replace(p, '').replace(/^[\s:*\-.]+/, '').trim();
-    if (resto !== limpia && /\p{L}{2}/u.test(resto)) return sinGritar(resto.slice(0, 60));
+    if (resto !== limpia && /\p{L}{2}|\p{L} \p{L}/u.test(resto)) return sinGritar(resto.slice(0, 60));
   }
   return sinGritar(limpia.slice(0, 60));
 }

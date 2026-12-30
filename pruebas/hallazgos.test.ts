@@ -37,6 +37,20 @@ describe('hallazgos', () => {
     expect(hallazgos(datosPrueba(), HOY)).toEqual([]);
   });
 
+  it('un mes con un solo día no cuenta, y avisa si faltan meses', () => {
+    const d = varios(datosPrueba(), [...mes('2026-02'), ...mes('2026-03'), ...[1, 2, 3, 4, 5].map((n) => ({ fecha: '2026-04-30', monto: n * 1_000_00 })), ...mes('2026-05')]);
+    const base = baseDe(d.movimientos, HOY)!;
+    expect(base.meses).toEqual(['2026-02-01', '2026-03-01', '2026-05-01']);
+    expect(describirBase(base)).toBe('Promedios de 3 meses con datos, de febrero a mayo de 2026. Entre ellos hay meses sin movimientos o incompletos.');
+  });
+
+  it('el 4x1000 no es la categoría principal ni Bre-B una tienda', () => {
+    const cobros = Array.from({ length: 30 }, () => ({ fecha: '2026-05-15', monto: 60_000_00, categoriaId: 'cat-gmf', contraparte: '4x1000' }));
+    expect(espacios(buscar(varios(tres, cobros), 'categoria')!.titulo)).toMatch(/^Vivienda/);
+    const envios = [1, 2, 3].map(() => ({ fecha: '2026-05-15', monto: 900_000_00, categoriaId: 'cat-ocio', contraparte: 'Bre-B', medio: 'transferencia' as const }));
+    expect(buscar(varios(tres, envios), 'comercio')!.titulo).toBe('Donde más compras es Éxito');
+  });
+
   it('dice qué categoría pesa más, en qué tienda compras más y cuánto te queda', () => {
     expect(espacios(buscar(tres, 'categoria')!.titulo)).toBe('Vivienda es el 60 % de tus gastos');
     // Junta las sedes y no cuenta el arriendo como tienda.

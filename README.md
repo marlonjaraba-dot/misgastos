@@ -79,7 +79,9 @@ Más → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios b
 - El 4x1000 que la app ya calculó se compara con el del banco, y solo se agrega lo que falte.
 
 - Todo se lee en el iPhone. El PDF no se sube a ningún lado ni se guarda en la app.
-- Los formatos de Bancolombia, Nequi y BBVA se probaron con extractos **inventados**. Si uno real no se entiende, toca **Copiar muestra sin datos**: reemplaza las letras por x y los números por 0.
+- Los formatos de cuenta de ahorros de Bancolombia y BBVA se comprobaron con extractos reales, que no están en este repositorio. El de Nequi solo se probó con uno **inventado**.
+- Si un extracto dice **No cuadra**, la app no entendió todo y no lo importa, salvo que actives **Importar aunque no cuadre**. Toca **Copiar muestra sin datos** para poder revisar el formato: reemplaza las letras por x y los números por 0.
+- BBVA no dice a quién enviaste por Bre-B. Esos envíos quedan juntos y puedes abrir cada uno para clasificarlo aparte.
 - Los extractos de tarjeta de crédito todavía no se leen.
 - Los retiros quedan como transferencia a Efectivo, sin cambiar el efectivo que tienes.
 
