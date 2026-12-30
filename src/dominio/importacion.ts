@@ -129,6 +129,10 @@ function momento(fecha: unknown, id: string, ahora: Date): { iso: string; segura
 
 const texto = (x: unknown): string => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '').trim();
 
+/** Un dato del pago. Atajos puede mandarlo como lista o como diccionario: se juntan sus valores. */
+const dato = (x: unknown): string => (typeof x === 'object' && x !== null
+  ? Object.values(x).map(dato).filter(Boolean).join(' ') : texto(x)).replace(/\s+/g, ' ').slice(0, 80);
+
 function crearDetectado(linea: Linea, ahora: Date): Detectado {
   const o = linea.ok ? linea.objeto : {};
   const tipo = texto(o.tipo).toLowerCase();
@@ -149,14 +153,17 @@ function crearDetectado(linea: Linea, ahora: Date): Detectado {
   } else if (conocido) {
     // Un número sin comillas perdería los ceros: 100.000 se leería como 100. Se usa como venía escrito.
     const escrito = typeof o.monto === 'number' ? /"monto"\s*:\s*([\d.]+)/.exec(linea.original)?.[1] : undefined;
-    const leido = interpretarMonto(escrito ?? texto(o.monto));
-    const extranjera = /usd|us\$|eur|€|dólar|dolar/i.test(texto(o.monto));
-    if (leido.estado !== 'seguro') dudas.add(extranjera ? 'moneda' : 'monto');
+    const monto = dato(o.monto);
+    const contraparte = dato(o.comercio);
+    const fuente = dato(o.tarjeta);
+    const leido = interpretarMonto(escrito ?? monto);
+    const extranjera = /usd|us\$|eur|€|dólar|dolar/i.test(monto);
+    const seguro = leido.estado === 'seguro' && !!leido.valor;
+    if (!seguro) dudas.add(extranjera ? 'moneda' : 'monto');
     base = {
-      ...base, origen: 'applepay', operacion: 'compra', monto: leido.valor,
-      contraparte: texto(o.comercio).replace(/\s+/g, ' ').slice(0, 80), fuente: texto(o.tarjeta).slice(0, 80),
+      ...base, origen: 'applepay', operacion: 'compra', monto: leido.valor || null, contraparte, fuente,
       // Solo hace falta el texto original si el monto no se pudo leer bien.
-      texto: leido.estado === 'seguro' ? '' : `Monto recibido: ${texto(o.monto) || 'vacío'}`,
+      texto: seguro ? '' : monto || contraparte || fuente ? `Monto recibido: ${monto || 'vacío'}` : `Línea recibida: ${limpiarSms(linea.original)}`,
     };
   } else {
     base.texto = limpiarSms(linea.original);

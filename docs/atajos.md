@@ -159,6 +159,8 @@ Crea un atajo llamado **MisGastos Apple Pay**. Lo más rápido es duplicar el de
    | `comercio` | **Entrada del atajo** → **Comercio** ⚠️ |
    | `tarjeta` | **Entrada del atajo** → **Tarjeta o pase** ⚠️ |
 
+   En los tres últimos no escribas nada: inserta la variable **Entrada del atajo**, toca la burbuja y elige la propiedad. Si la burbuja sigue diciendo solo «Entrada del atajo», llega todo junto; si está vacía o es otra variable, el pago llega sin datos.
+
 3. **Borra** el bloque **Si** y deja una sola acción «Obtener valor del diccionario», con la clave `gasto`.
 4. En «Seleccionar de la lista», usa ese valor como lista.
 5. **Quita** las automatizaciones de mensajes, si se copiaron, y agrega el disparador **Transacción** 🍏 (en algunas versiones, **Cartera** o **Wallet** ⚠️). Marca solo tus tarjetas de pago.
@@ -195,6 +197,8 @@ La primera vez que uses cada tarjeta o banco, la app te pide la cuenta. Después
 Si pasas dinero entre dos bancos tuyos, llegan dos avisos. La app te pregunta si fue entre tus cuentas y guarda una sola transferencia.
 
 **Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco. Si un mensaje trae un enlace o te pide aceptar un dinero, la app te avisa de que puede ser una estafa.
+
+**Con No molestar o el modo Sueño,** el SMS llega y el pago se hace igual, solo que en silencio. Lo esperable es que el atajo también se ejecute, pero no lo encontré escrito en la documentación de Apple ⚠️. Compruébalo una vez: activa No molestar, envíate el mensaje de la sección 4 desde otro teléfono e importa. Si la pregunta de la categoría no aparece, el movimiento queda en **Por clasificar**.
 
 ### Importar sin elegir el archivo
 
@@ -259,7 +263,7 @@ Cuando reciba un mensaje que contenga "recibiste", "compraste", "pagaste", "tran
 Cuando haga un pago con mis tarjetas de Apple Pay:
 1. Genera un número aleatorio entre 100000 y 999999.
 2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = importe de la transacción; comercio = comercio de la transacción; tarjeta = tarjeta de la transacción.
+3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo.
 4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 5. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
 6. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
@@ -276,6 +280,7 @@ Cuando haga un pago con mis tarjetas de Apple Pay:
 | Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
 | «No entendí este mensaje» | Pega el SMS en **Más → Atajos y SMS → Probar un SMS** y ajusta la frase |
 | Una línea no se entiende | El archivo quedó cortado o con otro texto. Actualiza la app e importa otra vez: si ahora la entiende, reemplaza la anterior. Si no, decide tú |
+| «Apple Pay avisó de un pago, pero sin datos» | Ejecutaste el atajo a mano, o `monto`, `comercio` y `tarjeta` no salen de **Entrada del atajo** (acción 2 de la sección 3). También puede pasar de vez en cuando con pagos reales ⚠️: completa los datos a mano |
 | Un pago rechazado aparece | Atajos también avisa de esos ⚠️. Descártalo |
 
 ## Formato del archivo

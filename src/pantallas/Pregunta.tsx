@@ -1,5 +1,5 @@
 import { ArrowDownUp, CopyCheck } from 'lucide-preact';
-import { describirDetectado, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
+import { describirDetectado, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
 import { etiquetaDia, fechaCorta } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA } from '../dominio/nombres';
@@ -16,18 +16,26 @@ export function detalleDetectado(d: Detectado): string {
 
 /** Lo que se detectó, lo que se duda y el mensaje original como texto sin enlaces. */
 export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdida: boolean }) {
-  const dudoso = d.dudas.length > 0;
+  const vacio = llegoVacio(d);
+  // Sin datos, la explicación de abajo ya dice que falta el monto.
+  const dudas = vacio ? d.dudas.filter((x) => x !== 'monto') : d.dudas;
+  const dudoso = dudas.length > 0;
   return (
     <section class="pregunta" aria-label="Movimiento detectado">
       <p class="pregunta-texto"><strong>{describirDetectado(d)}</strong> {pregunta(d)}</p>
       <small>{detalleDetectado(d)}</small>
-      {dudoso && <ul class="dudas">{d.dudas.map((x) => <li key={x}>{NOMBRE_DUDA[x]}</li>)}</ul>}
+      {dudoso && <ul class="dudas">{dudas.map((x) => <li key={x}>{NOMBRE_DUDA[x]}</li>)}</ul>}
       {respuestaPerdida && <p>En Atajos elegiste «{d.respuesta}», que no sirve para este movimiento o ya no existe.</p>}
       {d.texto && (dudoso
         ? <blockquote>{d.texto}</blockquote>
-        : <details><summary>Ver mensaje</summary><blockquote>{d.texto}</blockquote></details>)}
+        : <details><summary>{vacio ? 'Ver lo que llegó' : 'Ver mensaje'}</summary><blockquote>{d.texto}</blockquote></details>)}
       {d.origen === 'sms' && <small>Un SMS no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
-      {d.origen === 'applepay' && <small>Atajos también avisa de pagos rechazados. Si fue tu caso, descártalo.</small>}
+      {vacio ? (
+        <>
+          <p>No llegó el monto, el comercio ni la tarjeta. Pasa si ejecutas el atajo a mano: en ese caso, descártalo.</p>
+          <p>Si fue un pago real, complétalo aquí y revisa en el atajo que <strong>monto</strong>, <strong>comercio</strong> y <strong>tarjeta</strong> salgan de <strong>Entrada del atajo</strong>.</p>
+        </>
+      ) : d.origen === 'applepay' && <small>Atajos también avisa de pagos rechazados. Si fue tu caso, descártalo.</small>}
     </section>
   );
 }

@@ -20,7 +20,11 @@ const TIPO: Record<NonNullable<Detectado['operacion']>, TipoMovimiento> = {
   compra: 'gasto', pago: 'gasto', envio: 'gasto', recibo: 'ingreso', devolucion: 'devolucion', retiro: 'transferencia', pago_tarjeta: 'transferencia',
 };
 
+/** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
+export const llegoVacio = (d: Detectado): boolean => d.origen === 'applepay' && d.monto === null && !d.contraparte && !d.fuente;
+
 export function describirDetectado(d: Detectado): string {
+  if (llegoVacio(d)) return 'Apple Pay avisó de un pago, pero sin datos.';
   const m = d.monto === null ? 'un monto sin leer' : formatearPesos(d.monto);
   const con = (palabra: string) => (d.contraparte ? ` ${palabra} ${d.contraparte}` : '');
   switch (d.operacion) {

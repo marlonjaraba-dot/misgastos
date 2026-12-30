@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Datos, Detectado, ReglaBanco } from '../src/dominio/tipos';
 import {
-  borradorDetectado, borradorPareja, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, parejaPropia, pendientes, pregunta,
-  releerPendientes, sonDistintos, sonElMismo,
+  borradorDetectado, borradorPareja, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, llegoVacio, parecidos, parejaPropia, pendientes,
+  pregunta, releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
 import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
@@ -391,5 +391,29 @@ describe('importar de una vez lo copiado', () => {
       '1 movimiento importado, 1 por clasificar.', '3 movimientos importados, 1 por clasificar.', '1 movimiento importado.',
       'Tus respuestas de Atajos ya están en los pendientes.', 'No hay movimientos nuevos.',
     ]);
+  });
+});
+
+describe('pago de Apple Pay sin datos', () => {
+  const leer = (extra: object) => {
+    const previa = prepararImportacion(pago('vacio-1', extra), datosPrueba(), AHORA);
+    return previa.nuevos[0]!;
+  };
+  it('lo dice y conserva la línea para saber qué pasó', () => {
+    for (const nada of [{ monto: '', comercio: '', tarjeta: '' }, { monto: '0.0', comercio: ' ', tarjeta: '' }, { monto: null, comercio: [], tarjeta: {} }]) {
+      const d = leer({ ...nada, otro: '12345678901' });
+      expect(d).toMatchObject({ estado: 'pendiente', monto: null, contraparte: '', dudas: ['monto'] });
+      if (nada.monto !== '0.0') {
+        expect(llegoVacio(d)).toBe(true);
+        expect(d.texto).toMatch(/^Línea recibida: \{.*"comercio"/);
+        expect(d.texto).not.toContain('12345678901');
+      }
+    }
+    expect(describirDetectado(leer({ monto: '', comercio: '', tarjeta: '' }))).toBe('Apple Pay avisó de un pago, pero sin datos.');
+    expect(llegoVacio(leer({ monto: '' }))).toBe(false);
+  });
+  it('lee los datos aunque vengan en una lista o un diccionario', () => {
+    expect(prepararImportacion(pago('l-1', { monto: ['$ 45.900,00'], comercio: { nombre: 'Tienda Ejemplo' }, tarjeta: ['Tarjeta Prueba'] }), datosPrueba(), AHORA).nuevos[0])
+      .toMatchObject({ monto: 45_900, contraparte: 'Tienda Ejemplo', fuente: 'Tarjeta Prueba', dudas: [] });
   });
 });
