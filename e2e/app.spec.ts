@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { cargar, elegirArchivo, marcar, registrarGasto, tiquete } from './ayudas';
+import { cargar, elegirArchivo, guardar, marcar, registrarGasto, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {
@@ -298,4 +298,26 @@ for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }])
     if (await page.getByRole('dialog').isVisible()) await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
   }
   expect(ajenas).toEqual([]);
+});
+
+test('la hora se guarda, se corrige y ordena los movimientos del día', async ({ page }) => {
+  await cargar(page);
+  await registrarGasto(page, ['8', '000'], 'Café Ficticio', 'Comidas');
+  await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
+  await page.goto('/misgastos/#/movimientos');
+  const filas = page.locator('main a.fila');
+  await expect(filas.first()).toContainText('Tienda Ficticia');
+  await filas.first().click();
+  await expect(page.locator('h1')).toHaveText('Editar movimiento');
+  await expect(page.getByLabel('Hora')).toHaveValue(/^\d\d:\d\d$/);
+  await page.getByLabel('Hora').fill('00:01');
+  if (process.env.CAPTURAS) { await page.getByLabel('Hora').scrollIntoViewIfNeeded(); await page.screenshot({ path: 'capturas/34-hora.png' }); }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await guardar(page, 'Guardar cambios');
+  await expect(page.locator('h1')).toHaveText('Movimientos');
+  await expect(filas.filter({ hasText: 'Tienda Ficticia' })).toContainText('12:01 a. m.');
+  const orden = (await filas.allInnerTexts()).filter((t) => /Tienda Ficticia|Café Ficticio/.test(t));
+  expect(orden[0]).toContain('Café Ficticio');
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/35-lista-hora.png' });
 });

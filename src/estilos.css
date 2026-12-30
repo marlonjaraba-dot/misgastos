@@ -126,6 +126,7 @@ a.fila:active, button.fila:active { background: var(--hundido); }
 .fila-texto small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila-monto { display: grid; justify-items: end; font-weight: 600; white-space: nowrap; }
 .fila-monto.entra { color: var(--entra); }
+.fila-monto small { font-weight: 400; }
 .fila.menu > svg { color: var(--azul); flex: none; }
 .fila.menu > svg:last-child { color: var(--tinta-2); }
 .fila-orden { display: flex; align-items: center; padding-right: 6px; }
@@ -203,8 +204,8 @@ a.fila:active, button.fila:active { background: var(--hundido); }
 input::placeholder { color: var(--tinta-2); opacity: .75; }
 .fecha { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .fecha button { min-height: 44px; min-width: 48px; padding: 0 6px; color: var(--azul); font-weight: 600; }
-input[type='date'] { border: 0; background: none; appearance: none; -webkit-appearance: none; min-height: 44px; min-width: 7.5rem; text-align: right; font-weight: 500; }
-input[type='date']::-webkit-date-and-time-value { text-align: right; }
+input[type='date'], input[type='time'] { border: 0; background: none; appearance: none; -webkit-appearance: none; min-height: 44px; min-width: 7.5rem; text-align: right; font-weight: 500; }
+input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-date-and-time-value { text-align: right; }
 .interruptor { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; }
 .interruptor span { flex: 1; display: grid; }
 .interruptor input { appearance: none; -webkit-appearance: none; margin: 0; width: 52px; height: 32px; border-radius: 16px; background: var(--tinta-2); position: relative; transition: background .15s; }

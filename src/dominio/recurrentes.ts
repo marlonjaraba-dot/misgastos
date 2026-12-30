@@ -1,5 +1,5 @@
 import { normalizar } from './calculos';
-import { conDia, diasEntre, esFechaValida, mesDe, sumarDias, sumarMeses } from './fechas';
+import { conDia, diasEntre, esFechaValida, mesDe, SIN_HORA, sumarDias, sumarMeses } from './fechas';
 import { etiquetasPara } from './etiquetas';
 import { esMontoValido } from './montos';
 import { cargosDe, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
@@ -31,7 +31,7 @@ const avanzar = (r: Recurrente): Recurrente => ({ ...r, proxima: siguienteFecha(
 
 export function borradorRecurrente(r: Recurrente, movimientos: Movimiento[]): Borrador {
   return {
-    tipo: r.tipo, monto: r.monto, fecha: r.proxima, hora: '00:00', categoriaId: r.categoriaId, contraparte: r.contraparte,
+    tipo: r.tipo, monto: r.monto, fecha: r.proxima, hora: SIN_HORA, categoriaId: r.categoriaId, contraparte: r.contraparte,
     medio: r.medio, cuentaId: r.cuentaId, cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null,
     motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: r.fijo, recurrenteId: r.id,
     etiquetas: r.tipo === 'gasto' ? etiquetasPara(movimientos, r.contraparte, false) : [],

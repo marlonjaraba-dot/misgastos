@@ -149,12 +149,25 @@ Con Gmail, Mail revisa el correo cada cierto tiempo, así que el movimiento pued
 
 El atajo guarda solo el asunto y los datos de la operación, no el resto del correo. No lo he probado en un iPhone ⚠️.
 
+No tienes que abrir Mail: basta con que la cuenta esté agregada.
+
+**¿Y con la notificación de Gmail?** Solo sirve a medias. Trae el remitente, el asunto y las primeras palabras del correo, y el de BBVA empieza con un saludo: el valor queda mucho más abajo ⚠️. Si no quieres agregar tu cuenta a Mail, úsala como recordatorio: la app crea un pendiente «Pagaste un monto sin leer» con la hora, y tú escribes el valor y el comercio. Usa uno de los dos, no ambos.
+
+```text
+Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba una notificación de la app Gmail que tenga "BBVA" en el título y "Exitos" en el subtítulo o el mensaje:
+1. Genera un número aleatorio entre 100000 y 999999.
+2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = correo; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = "BBVA: ", el subtítulo de la notificación, un punto, un espacio y el mensaje de la notificación.
+4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+No muestres nada ni pidas confirmación.
+```
+
 **Otros avisos**
 
 - Un SMS que solo trae un código para confirmar una compra no sirve: la compra todavía no ha ocurrido, y la app lo aparta.
 - Lo que pases **desde otro banco que sí avisa** no necesita nada de BBVA. Por ejemplo, Bancolombia escribe «transferiste … a la llave @bbva…»: la app reconoce el destino y propone la transferencia entre tus cuentas.
 - Si pagas con Apple Pay y también llega el correo, la app te pregunta si son el mismo.
-- Lo que no avise por ningún lado se registra a mano. Para lo que se repite, usa **Más → Recurrentes**.
+- Lo que no avise por ningún lado, como un retiro o una transferencia que BBVA no notifique, se registra a mano. Para lo que se repite, usa **Más → Recurrentes**.
 
 ## 3. Atajo para Apple Pay
 

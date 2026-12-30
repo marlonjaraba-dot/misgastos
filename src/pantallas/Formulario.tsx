@@ -8,7 +8,7 @@ import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
 } from '../dominio/calculos';
 import { etiquetasPara } from '../dominio/etiquetas';
-import { enBogota, fechaCorta, hoy, sumarDias } from '../dominio/fechas';
+import { enBogota, fechaCorta, hoy, SIN_HORA, sumarDias } from '../dominio/fechas';
 import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
 import { calcularGmf, formatearPesos } from '../dominio/montos';
@@ -434,6 +434,11 @@ function Editor({ original, datos, consulta, detectado }: {
                 ? <button type="button" onClick={() => cambiar({ fecha: sumarDias(hoy(), -1) })}>¿Fue ayer?</button>
                 : <button type="button" onClick={() => cambiar({ fecha: hoy() })}>Poner hoy</button>)}
               <input type="date" aria-label="Fecha" max={hoy()} value={b.fecha} onChange={(e) => cambiar({ fecha: e.currentTarget.value })} />
+            </div>
+          </Campo>
+          <Campo etiqueta="Hora">
+            <div class="fecha">
+              <input type="time" aria-label="Hora" value={b.hora} onChange={(e) => cambiar({ hora: e.currentTarget.value || SIN_HORA })} />
             </div>
           </Campo>
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diasEntre, enBogota, esFechaValida, etiquetaDia, mesDe, nombreMes, semanaDe, sumarDias } from '../src/dominio/fechas';
+import { diasEntre, enBogota, esFechaValida, etiquetaDia, horaCorta, mesDe, nombreMes, semanaDe, sumarDias } from '../src/dominio/fechas';
 
 describe('fechas de Bogotá', () => {
   it('usa Bogotá aunque el equipo esté en otra zona', () => {
@@ -34,4 +34,8 @@ describe('fechas de Bogotá', () => {
     expect(etiquetaDia('2026-03-09', '2026-03-10')).toBe('Ayer');
     expect(etiquetaDia('2026-03-02', '2026-03-10')).toMatch(/^Lunes/);
   });
+});
+
+it('escribe la hora como en Colombia', () => {
+  expect(['00:05', '09:30', '12:52', '21:05'].map((h) => horaCorta(h).replace(/\u00a0/g, ' '))).toEqual(['12:05 a. m.', '9:30 a. m.', '12:52 p. m.', '9:05 p. m.']);
 });

@@ -1,6 +1,6 @@
 import { devueltoPorGasto, efectos } from '../dominio/calculos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
-import { fechaCorta, etiquetaDia } from '../dominio/fechas';
+import { etiquetaDia, fechaCorta, horaCorta, SIN_HORA } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import type { Color, Cuenta, Datos, Movimiento } from '../dominio/tipos';
 import { Ficha } from './iconos';
@@ -69,6 +69,7 @@ export function FilaMovimiento({ m, datos, devuelto, conFecha, verDesde }: {
       <span class={`fila-monto cifra ${!neutro && valor > 0 ? 'entra' : ''}`}>
         {neutro ? formatearPesos(m.monto) : formatearConSigno(valor)}
         {reembolso > 0 && <small>Neto {formatearPesos(m.monto - reembolso)}</small>}
+        {!conFecha && m.hora !== SIN_HORA && <small>{horaCorta(m.hora)}</small>}
       </span>
     </a>
   );

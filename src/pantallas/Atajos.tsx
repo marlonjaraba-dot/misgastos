@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownToLine, ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, Mail, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
-import { etiquetaDia } from '../dominio/fechas';
+import { etiquetaDia, horaCorta } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA, NOMBRE_OPERACION } from '../dominio/nombres';
@@ -222,7 +222,7 @@ function Resultado({ l }: { l: Lectura }) {
     ['Monto', l.monto === null ? 'No se entiende' : formatearPesos(l.monto)],
     [l.operacion === 'compra' || l.operacion === 'devolucion' ? 'Comercio' : 'Persona', l.contraparte || 'No aparece'],
     ['Banco o cuenta', l.fuente || 'No aparece'],
-    ['Fecha', `${etiquetaDia(l.fecha)}, ${l.hora}`],
+    ['Fecha', `${etiquetaDia(l.fecha)}, ${horaCorta(l.hora)}`],
   ];
   return (
     <>

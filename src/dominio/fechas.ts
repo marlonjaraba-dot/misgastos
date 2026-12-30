@@ -25,6 +25,14 @@ export function esFechaValida(fecha: unknown): fecha is string {
   return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === fecha;
 }
 
+/** Un recurrente se registra sin hora: se guarda como 00:00 y no se muestra. */
+export const SIN_HORA = '00:00';
+/** "21:05" → "9:05 p. m.", como se escribe en Colombia. */
+export function horaCorta(hora: string): string {
+  const [h, m] = hora.split(':') as [string, string];
+  return `${Number(h) % 12 || 12}:${m}\u00a0${Number(h) < 12 ? 'a.' : 'p.'}\u00a0m.`;
+}
+
 export const esHoraValida = (hora: unknown): hora is string =>
   typeof hora === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(hora);
 

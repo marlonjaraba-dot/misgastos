@@ -1,6 +1,6 @@
 import { ArrowDownUp, CopyCheck } from 'lucide-preact';
 import { describirDetectado, esMensaje, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
-import { etiquetaDia, fechaCorta } from '../dominio/fechas';
+import { etiquetaDia, fechaCorta, horaCorta } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA } from '../dominio/nombres';
 import type { Datos, Detectado } from '../dominio/tipos';
@@ -11,7 +11,7 @@ const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms
 
 export function detalleDetectado(d: Detectado): string {
   const dia = etiquetaDia(d.fecha);
-  return [ORIGEN[d.origen], d.fuente || d.banco, `${dia === 'Hoy' || dia === 'Ayer' ? dia : fechaCorta(d.fecha)} ${d.hora}`].filter(Boolean).join(' · ');
+  return [ORIGEN[d.origen], d.fuente || d.banco, `${dia === 'Hoy' || dia === 'Ayer' ? dia : fechaCorta(d.fecha)} ${horaCorta(d.hora)}`].filter(Boolean).join(' · ');
 }
 
 /** Lo que se detectó, lo que se duda y el mensaje original como texto sin enlaces. */
@@ -73,7 +73,7 @@ export function PreguntaParecido({ d, parecido, datos, onResuelto }: {
     : parecido.otro.monto === d.monto
       ? `Ya registraste «${describir(parecido.otro, datos).titulo}» por el mismo monto.`
       : `Tu recurrente «${describir(parecido.otro, datos).titulo}» ya se registró por ${formatearPesos(parecido.otro.monto)}. Si es el mismo, queda con el monto de este aviso.`;
-  const detalle = parecido.tipo === 'detectado' ? detalleDetectado(parecido.otro) : `${etiquetaDia(otro.fecha)}${parecido.otro.recurrenteId ? '' : ` ${otro.hora}`}`;
+  const detalle = parecido.tipo === 'detectado' ? detalleDetectado(parecido.otro) : `${etiquetaDia(otro.fecha)}${parecido.otro.recurrenteId ? '' : ` ${horaCorta(otro.hora)}`}`;
   const mismo = async () => {
     const r = sonElMismo(d, parecido, datos);
     if (await aplicar(r.cambios, 'Quedó uno solo.')) onResuelto(r.queda);
