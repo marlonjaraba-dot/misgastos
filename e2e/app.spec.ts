@@ -270,7 +270,9 @@ test('funciona sin conexión después de la primera carga', async ({ page, conte
   await registrarGasto(page, ['7', '000'], 'Tienda Ficticia', 'Mercado');
   await page.reload();
   await expect(tiquete(page)).toContainText('$7.000');
-  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Bricolage'); })).toBe(true);
+  await page.getByRole('link', { name: 'Más', exact: true }).click();
+  await expect(page.getByText('Powered by Marlon Jaraba')).toBeVisible();
+  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px 'Dancing Script'"); })).toBe(true);
 });
 
 test('una versión nueva avisa, se instala y conserva los datos', async ({ page, request }, info) => {

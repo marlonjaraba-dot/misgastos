@@ -1,6 +1,8 @@
+import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { House, List, Menu, Plus, Wallet } from 'lucide-preact';
+import { List, Menu, Plus } from 'lucide-preact';
 import { Avisos, cerrarAviso } from './ui/avisos';
+import { CasaLlena, TarjetaLlena } from './ui/iconos';
 import { useRuta, type Ruta } from './ui/ruta';
 import { activarActualizacion, registrarServicio } from './pwa/actualizacion';
 import { Inicio } from './pantallas/Inicio';
@@ -41,10 +43,10 @@ function Pantalla({ partes: [seccion, id], consulta }: Ruta) {
   }
 }
 
-const PESTANAS = [
-  { ruta: '', texto: 'Inicio', icono: House, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas'] },
+const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size?: number }>; secciones: Array<string | undefined> }> = [
+  { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
-  { ruta: 'cuentas', texto: 'Cuentas', icono: Wallet, secciones: ['cuentas', 'cuenta'] },
+  { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta'] },
   { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'copias', 'atajos', 'probar-sms'] },
 ];
 
@@ -69,7 +71,7 @@ export function App() {
   // El aviso anterior taparía el teclado al registrar varios movimientos seguidos.
   useEffect(() => { if (enFormulario) cerrarAviso(); }, [enFormulario]);
   const enlace = ({ ruta: r, texto, icono: Dibujo, secciones }: (typeof PESTANAS)[number]) => (
-    <a key={r} href={`#/${r}`} aria-current={secciones.includes(seccion) ? 'page' : undefined}><Dibujo size={24} aria-hidden="true" /><span>{texto}</span></a>
+    <a key={r} href={`#/${r}`} aria-current={secciones.includes(seccion) ? 'page' : undefined}><Dibujo size={24} /><span>{texto}</span></a>
   );
   return (
     <>

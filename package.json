@@ -1,6 +1,6 @@
 {
   "name": "misgastos",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "description": "MisGastos: gastos e ingresos personales en el iPhone, sin servidor.",
@@ -18,7 +18,6 @@
     "webkitgtk": "node e2e/webkitgtk.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@fontsource/dancing-script": "^6.0.1",
     "lucide-preact": "^1.96.0",
     "preact": "^11.3.0"

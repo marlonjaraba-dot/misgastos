@@ -7,6 +7,7 @@ import { instalada } from '../pwa/instalacion';
 import { buscarActualizacion } from '../pwa/actualizacion';
 import { avisar } from '../ui/avisos';
 import { Encabezado } from '../ui/basicos';
+import { Burbuja } from '../ui/iconos';
 import { categoriasDesactualizadas } from './Atajos';
 
 export function Mas() {
@@ -29,19 +30,19 @@ export function Mas() {
     <main class="pantalla">
       <Encabezado titulo="Más" />
       <nav class="grupo" aria-label="Opciones">
-        <a class="fila menu" href="#/presupuesto"><Gauge size={22} aria-hidden="true" /><span class="fila-texto"><strong>Presupuesto</strong><small>General y por categoría</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/recurrentes"><CalendarClock size={22} aria-hidden="true" /><span class="fila-texto"><strong>Recurrentes</strong><small>Gastos fijos, suscripciones y salario</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/estadisticas"><ChartColumn size={22} aria-hidden="true" /><span class="fila-texto"><strong>Estadísticas</strong><small>Por categoría, comercio y mes</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/etiquetas"><Tag size={22} aria-hidden="true" /><span class="fila-texto"><strong>Etiquetas</strong><small>Todo lo de Amazon, un viaje o un proyecto</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/pendientes"><Inbox size={22} aria-hidden="true" /><span class="fila-texto"><strong>Por clasificar</strong><small>{porClasificar === 0 ? 'Importar pagos y SMS' : porClasificar === 1 ? '1 pendiente' : `${porClasificar} pendientes`}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/atajos"><MessageSquareText size={22} aria-hidden="true" /><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-        <a class="fila menu" href="#/categorias"><Tags size={22} aria-hidden="true" /><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/presupuesto"><Burbuja tono="coral"><Gauge size={19} /></Burbuja><span class="fila-texto"><strong>Presupuesto</strong><small>General y por categoría</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/recurrentes"><Burbuja tono="violeta"><CalendarClock size={19} /></Burbuja><span class="fila-texto"><strong>Recurrentes</strong><small>Gastos fijos, suscripciones y salario</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/estadisticas"><Burbuja tono="cielo"><ChartColumn size={19} /></Burbuja><span class="fila-texto"><strong>Estadísticas</strong><small>Por categoría, comercio y mes</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/etiquetas"><Burbuja tono="rosa"><Tag size={19} /></Burbuja><span class="fila-texto"><strong>Etiquetas</strong><small>Por tienda, viaje o proyecto</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/pendientes"><Burbuja tono="azul"><Inbox size={19} /></Burbuja><span class="fila-texto"><strong>Por clasificar</strong><small>{porClasificar === 0 ? 'Importar pagos y SMS' : porClasificar === 1 ? '1 pendiente' : `${porClasificar} pendientes`}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/atajos"><Burbuja tono="verde"><MessageSquareText size={19} /></Burbuja><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/categorias"><Burbuja tono="ambar"><Tags size={19} /></Burbuja><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/copias">
-          <Database size={22} aria-hidden="true" />
+          <Burbuja tono="gris"><Database size={19} /></Burbuja>
           <span class="fila-texto"><strong>Copias de seguridad</strong><small>{!datos.ajustes.ultimaCopia ? 'Ninguna todavía' : dias === 0 ? 'Última copia hoy' : `Última copia hace ${dias} ${dias === 1 ? 'día' : 'días'}`}</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>
-        {!instalada() && <a class="fila menu" href="#/instalar"><Smartphone size={22} aria-hidden="true" /><span class="fila-texto"><strong>Instalar en el iPhone</strong></span><ChevronRight size={20} aria-hidden="true" /></a>}
+        {!instalada() && <a class="fila menu" href="#/instalar"><Burbuja tono="azul"><Smartphone size={19} /></Burbuja><span class="fila-texto"><strong>Instalar en el iPhone</strong></span><ChevronRight size={20} aria-hidden="true" /></a>}
       </nav>
 
       <section>

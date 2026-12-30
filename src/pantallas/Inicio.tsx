@@ -1,9 +1,11 @@
 import { useMemo } from 'preact/hooks';
-import { Bell, ChevronRight, Download, Gauge, Inbox, Smartphone } from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
+import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, CreditCard, Download, Gauge, Inbox, Scale, Smartphone, Wallet } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
+import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
 import { describirNivel, estados } from '../dominio/presupuesto';
 import { porConfirmar, proximas } from '../dominio/recurrentes';
@@ -12,14 +14,18 @@ import { datosActuales, useDatos } from '../datos/tienda';
 import { esIphone, instalada } from '../pwa/instalacion';
 import { Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
-import { IconoCuenta } from '../ui/iconos';
+import { Burbuja, IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
 import { useImportar } from './Importar';
 import { AvisoNivel, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 
-function Linea({ nombre, valor, clase }: { nombre: string; valor: string; clase?: string }) {
-  return <div class={`linea ${clase ?? ''}`}><dt>{nombre}</dt><i aria-hidden="true" /><dd class="cifra">{valor}</dd></div>;
+function Linea({ nombre, valor, color, lleno, clase, children }: { nombre: string; valor: string; color: Color; lleno?: boolean; clase?: string; children: ComponentChildren }) {
+  return (
+    <div class={`linea ${clase ?? ''}`}>
+      <span class={`punto ${lleno ? 'lleno' : ''}`} style={{ '--c': `var(--c-${color})` }} aria-hidden="true">{children}</span><dt>{nombre}</dt><dd class="cifra">{valor}</dd>
+    </div>
+  );
 }
 
 export function Inicio() {
@@ -48,7 +54,7 @@ export function Inicio() {
 
   return (
     <main class="pantalla">
-      <header class="encabezado"><h1>MisGastos</h1></header>
+      <header class="encabezado portada"><h1>MisGastos</h1></header>
 
       {!instalada() && (
         <a class="franja" href="#/instalar">
@@ -71,30 +77,30 @@ export function Inicio() {
         </a>
       )}
 
-      <section class="tiquete" aria-label={`Resumen de ${nombreMes(dia)}`}>
-        <p class="tiquete-titulo">{nombreMes(dia)}</p>
-        <p class="tiquete-total"><small>Llevas gastado</small><span class="cifra">{formatearPesos(mes.gastos)}</span></p>
+      <section class="resumen" aria-label={`Resumen de ${nombreMes(dia)}`}>
+        <p class="resumen-mes"><CalendarDays size={16} aria-hidden="true" />{nombreMes(dia)}</p>
+        <p class="resumen-total"><small>Llevas gastado</small><span class="cifra">{formatearPesos(mes.gastos)}</span></p>
         <dl>
-          <Linea nombre="Hoy" valor={formatearPesos(deHoy.gastos)} />
-          <Linea nombre="Esta semana" valor={formatearPesos(semana.gastos)} />
+          <Linea nombre="Hoy" valor={formatearPesos(deHoy.gastos)} color="azul"><Circle size={13} strokeWidth={3} /></Linea>
+          <Linea nombre="Esta semana" valor={formatearPesos(semana.gastos)} color="violeta"><Circle size={13} strokeWidth={3} /></Linea>
         </dl>
-        <dl class="tiquete-cierre">
-          <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} />
-          <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} />
-          <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} />
+        <dl>
+          <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} color="verde" lleno clase="entra"><ArrowUp size={15} strokeWidth={2.75} /></Linea>
+          <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
+          <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} color="cielo" lleno><Scale size={14} strokeWidth={2.5} /></Linea>
+          {dinero.tieneTarjetas && <Linea nombre="Tarjetas de crédito" valor={formatearPesos(dinero.tarjetas)} color="naranja" lleno><CreditCard size={14} strokeWidth={2.5} /></Linea>}
         </dl>
-        <dl class="tiquete-cierre">
-          <Linea nombre="En tus cuentas" valor={formatearPesos(dinero.disponible)} clase="fuerte" />
-          {dinero.tieneTarjetas && <Linea nombre="Tarjetas de crédito" valor={formatearPesos(dinero.tarjetas)} />}
+        <dl class="en-cuentas">
+          <div class="linea fuerte"><dt>En tus cuentas</dt><Wallet size={20} aria-hidden="true" /><dd class="cifra">{formatearPesos(dinero.disponible)}</dd></div>
         </dl>
-        {!nueva && <a class="tiquete-enlace" href="#/estadisticas">Ver en qué se fue</a>}
+        {!nueva && <a class="resumen-enlace" href="#/estadisticas">Ver en qué se fue <ArrowRight size={18} aria-hidden="true" /></a>}
       </section>
 
       {general ? (
         <a class="tarjeta-queda" href="#/presupuesto"><QuedaParaGastar e={general} /></a>
       ) : !nueva && (
         <a class="bandeja" href="#/presupuesto">
-          <Gauge size={22} aria-hidden="true" />
+          <Burbuja tono="coral"><Gauge size={19} /></Burbuja>
           <span><strong>Presupuesto</strong><small>{presupuestos.length ? 'Por categoría' : 'Pon un límite y mira cuánto te queda'}</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>
@@ -111,7 +117,7 @@ export function Inicio() {
       {porResponder.length > 2 && <a class="boton ancho" href="#/recurrentes">Ver los {porResponder.length} por confirmar</a>}
 
       <a class={`bandeja ${porClasificar.length ? 'llena' : ''}`} href="#/pendientes">
-        <Inbox size={22} aria-hidden="true" />
+        <Burbuja tono="azul"><Inbox size={19} /></Burbuja>
         <span>
           <strong>Por clasificar</strong>
           <small>{porClasificar.length ? 'Sin contar en tus totales' : ultimoAviso ? `Último aviso importado: ${/^\D+$/.test(etiquetaDia(ultimoAviso)) ? etiquetaDia(ultimoAviso).toLowerCase() : fechaCorta(ultimoAviso)}` : 'Importar pagos y SMS de Atajos'}</small>
