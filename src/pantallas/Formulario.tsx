@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, descartar, entra, guardarDividido, nombraComercio, parecidos, parejaPropia, type Parte,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, entra, guardarDividido,
+  nombraComercio, parecePropia, parecidos, parejaPropia, type Parte,
 } from '../dominio/bandeja';
 import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
@@ -23,7 +24,11 @@ import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
 import { Teclado } from '../ui/teclado';
 import { FormCategoria } from './Categorias';
-import { Pregunta, PreguntaPareja, PreguntaParecido } from './Pregunta';
+import { FormCuenta } from './Cuentas';
+import { Pregunta, PreguntaPareja, PreguntaParecido, PreguntaPropia } from './Pregunta';
+
+/** Última opción de las listas de cuentas. */
+const CUENTA_NUEVA = 'nueva';
 
 const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
   efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
@@ -117,6 +122,8 @@ function Editor({ original, datos, consulta, detectado }: {
   const [pareja, setPareja] = useState<Detectado | null>(null);
   const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
+  /** Para cuál campo se está creando una cuenta. */
+  const [creando, setCreando] = useState<{ campo: 'cuentaId' | 'cuentaDestinoId'; propuesta?: ReturnType<typeof cuentaPorCrear> } | null>(null);
   const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf || b.fijo));
   const recurrente = datos.recurrentes.find((r) => r.id === (original ? original.recurrenteId : b.recurrenteId));
   /** Hasta que las cambies, siguen al comercio que escribas. */
@@ -153,7 +160,10 @@ function Editor({ original, datos, consulta, detectado }: {
   const cuentas = datos.cuentas
     .filter((c) => !c.archivada || c.id === b.cuentaId || c.id === b.cuentaDestinoId)
     .sort(porOrden);
-  const opcionesCuenta = cuentas.map((c) => ({ valor: c.id, texto: `${c.nombre} (${formatearPesos(saldos.get(c.id) ?? 0)})` }));
+  const opcionesCuenta = [
+    ...cuentas.map((c) => ({ valor: c.id, texto: `${c.nombre} (${formatearPesos(saldos.get(c.id) ?? 0)})` })),
+    { valor: CUENTA_NUEVA, texto: 'Nueva cuenta…' },
+  ];
   const cuenta = cuentas.find((c) => c.id === b.cuentaId);
   const conCategoria = b.tipo === 'gasto' || b.tipo === 'ingreso';
   const categorias = datos.categorias
@@ -173,13 +183,12 @@ function Editor({ original, datos, consulta, detectado }: {
 
   const elegirTipo = (tipo: TipoMovimiento) => {
     const categoria = datos.categorias.find((c) => c.id === b.categoriaId);
-    // Si el dinero entró, en una transferencia la cuenta conocida es la de destino.
-    const voltear = !!detectado && entra(detectado) && (tipo === 'transferencia') !== (b.tipo === 'transferencia');
+    const cruza = !!detectado && (tipo === 'transferencia') !== (b.tipo === 'transferencia');
     cambiar({
       tipo, categoriaId: categoria?.tipo === tipo ? b.categoriaId : null,
-      ...(voltear && (tipo === 'transferencia'
-        ? { cuentaId: '', cuentaDestinoId: b.cuentaId || null }
-        : { cuentaId: b.cuentaDestinoId ?? '', cuentaDestinoId: null })),
+      ...(cruza && tipo === 'transferencia' && cuentasPropias(detectado, datos, b.cuentaId)),
+      // Si el dinero entró, en una transferencia la cuenta conocida era la de destino.
+      ...(cruza && tipo !== 'transferencia' && entra(detectado) && { cuentaId: b.cuentaDestinoId ?? '', cuentaDestinoId: null }),
     });
     if (tipo !== b.tipo) {
       setPartes(null);
@@ -190,6 +199,11 @@ function Editor({ original, datos, consulta, detectado }: {
     const nueva = datos.cuentas.find((c) => c.id === cuentaId);
     cambiar({ cuentaId, medio: detectado ? b.medio : medioPara(nueva, datos.movimientos), cuotas: nueva?.tipo === 'tarjeta' ? b.cuotas : null });
   };
+  /** Todas las listas de cuentas terminan en «Nueva cuenta…». */
+  const alElegir = (campo: 'cuentaId' | 'cuentaDestinoId', elegir: (id: string) => void = (id) => cambiar({ [campo]: id })) =>
+    (id: string) => (id === CUENTA_NUEVA ? setCreando({ campo }) : elegir(id));
+  const usarNueva = (nueva: Cuenta) => cambiar(creando?.campo === 'cuentaDestinoId' ? { cuentaDestinoId: nueva.id }
+    : { cuentaId: nueva.id, ...(conCategoria && !detectado && { medio: medioPara(nueva, datos.movimientos) }) });
   const elegirMedio = (medio: Medio) => {
     // Pagar en efectivo solo tiene sentido desde una cuenta de efectivo.
     const efectivo = cuentas.find((c) => c.tipo === 'efectivo');
@@ -232,7 +246,17 @@ function Editor({ original, datos, consulta, detectado }: {
     if (original && await aplicar(eliminarMovimiento(original, datos.movimientos), 'Movimiento eliminado.')) volver('movimientos');
   };
 
-  const posiblePareja = detectado && !pareja && !parecidos(detectado, datos).length ? parejaPropia(detectado, datos) : null;
+  const sinParecidos = !!detectado && !pareja && !parecidos(detectado, datos).length;
+  const posiblePareja = sinParecidos ? parejaPropia(detectado!, datos) : null;
+  const motivoPropia = sinParecidos && b.tipo !== 'transferencia' ? parecePropia(detectado!, datos) : null;
+  // El banco del aviso todavía no está en Cuentas: se puede crear aquí mismo.
+  const ladoPropio = b.tipo === 'transferencia' && detectado && entra(detectado) ? 'cuentaDestinoId' : 'cuentaId';
+  const otroLado = ladoPropio === 'cuentaId' ? 'cuentaDestinoId' : 'cuentaId';
+  const porCrear = [[detectado, ladoPropio], [pareja, otroLado]] as const;
+  const botonesCrear = porCrear.flatMap(([d, campo]) => {
+    const propuesta = d && !b[campo] ? cuentaPorCrear(d, datos) : null;
+    return propuesta ? [<button key={campo} type="button" class="boton ancho" onClick={() => setCreando({ campo, propuesta })}><Plus size={18} /> Crear cuenta {propuesta.nombre}</button>] : [];
+  });
   const segmento = b.tipo === 'devolucion' || b.tipo === 'prestamo' ? 'otro' : b.tipo;
   return (
     <main class="formulario">
@@ -250,6 +274,7 @@ function Editor({ original, datos, consulta, detectado }: {
               <PreguntaParecido key={p.otro.id} d={detectado} parecido={p} datos={datos} onResuelto={(queda) => { if (queda !== detectado.id) volver('pendientes'); }} />
             ))}
             {posiblePareja && <PreguntaPareja d={detectado} otro={posiblePareja} onSi={() => { setPartes(null); setPareja(posiblePareja); cambiar(borradorPareja(detectado, posiblePareja, datos)); }} />}
+            {motivoPropia && <PreguntaPropia d={detectado} motivo={motivoPropia} onSi={() => elegirTipo('transferencia')} />}
             {pareja && <p class="ayuda">Al guardar se resuelven los dos avisos con una sola transferencia.</p>}
             <div class="fichas" role="group" aria-label="Otras opciones">
               {b.tipo !== 'transferencia' && <button type="button" onClick={() => elegirTipo('transferencia')}>Es entre mis cuentas</button>}
@@ -294,11 +319,15 @@ function Editor({ original, datos, consulta, detectado }: {
         {b.tipo === 'transferencia' && (
           <>
             <div class="grupo">
-              <Selector etiqueta="Sale de" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
-              <Selector etiqueta="Entra a" valor={b.cuentaDestinoId} opciones={opcionesCuenta} onCambio={(cuentaDestinoId) => cambiar({ cuentaDestinoId })} error={errores.destino} />
+              <Selector etiqueta="Sale de" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={alElegir('cuentaId')} error={errores.cuenta} />
+              <Selector etiqueta="Entra a" valor={b.cuentaDestinoId} opciones={opcionesCuenta} onCambio={alElegir('cuentaDestinoId')} error={errores.destino} />
             </div>
+            {botonesCrear}
             {cuentas.length < 2 ? (
-              <p class="ayuda">Para transferir necesitas al menos dos cuentas. <a href="#/cuentas/nueva">Agregar cuenta</a></p>
+              <>
+                <p class="ayuda">Necesitas las dos cuentas en la app: la que envía y la que recibe. Tienes solo {cuentas[0]?.nombre ?? 'una'}.</p>
+                {!botonesCrear.length && <button type="button" class="boton ancho" onClick={() => setCreando({ campo: b.cuentaId ? 'cuentaDestinoId' : 'cuentaId' })}><Plus size={18} /> Agregar cuenta</button>}
+              </>
             ) : (
               <div class="ayuda con-boton">
                 <span>
@@ -321,7 +350,7 @@ function Editor({ original, datos, consulta, detectado }: {
                 {gastoOriginal ? `${describir(gastoOriginal, datos).titulo} · ${formatearPesos(gastoOriginal.monto)}` : 'Elegir gasto'}
               </button>
             </Campo>
-            <Selector etiqueta="Entra a" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} error={errores.cuenta} />
+            <Selector etiqueta="Entra a" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={alElegir('cuentaId')} error={errores.cuenta} />
           </div>
         )}
         {b.tipo === 'devolucion' && <p class="ayuda">Reduce el gasto original en su mes. No cuenta como ingreso.</p>}
@@ -383,7 +412,7 @@ function Editor({ original, datos, consulta, detectado }: {
 
         {(conCategoria || b.tipo === 'prestamo') && (
           <div class="grupo">
-            <Selector etiqueta="Cuenta" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={elegirCuenta} error={errores.cuenta} />
+            <Selector etiqueta="Cuenta" valor={b.cuentaId || null} opciones={opcionesCuenta} onCambio={alElegir('cuentaId', elegirCuenta)} error={errores.cuenta} />
             {conCategoria && (
               <Selector etiqueta="Medio" valor={b.medio} onCambio={elegirMedio} opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
             )}
@@ -393,13 +422,16 @@ function Editor({ original, datos, consulta, detectado }: {
             )}
           </div>
         )}
+        {b.tipo !== 'transferencia' && botonesCrear}
         {b.tipo === 'gasto' && (b.cuotas ?? 0) > 1 && <p class="ayuda">La compra cuenta completa hoy; las cuotas quedan como dato.</p>}
 
         <div class="grupo">
           <Campo etiqueta="Fecha" error={errores.fecha}>
             <div class="fecha">
-              {b.fecha !== hoy() && <button type="button" onClick={() => cambiar({ fecha: hoy() })}>Hoy</button>}
-              {b.fecha !== sumarDias(hoy(), -1) && <button type="button" onClick={() => cambiar({ fecha: sumarDias(hoy(), -1) })}>Ayer</button>}
+              {/* La de un aviso la dice el banco: no hace falta el botón rápido. */}
+              {!detectado && (b.fecha === hoy()
+                ? <button type="button" onClick={() => cambiar({ fecha: sumarDias(hoy(), -1) })}>¿Fue ayer?</button>
+                : <button type="button" onClick={() => cambiar({ fecha: hoy() })}>Poner hoy</button>)}
               <input type="date" aria-label="Fecha" max={hoy()} value={b.fecha} onChange={(e) => cambiar({ fecha: e.currentTarget.value })} />
             </div>
           </Campo>
@@ -465,6 +497,7 @@ function Editor({ original, datos, consulta, detectado }: {
       {hoja === 'categoria' && conCategoria && (
         <FormCategoria tipo={b.tipo as Categoria['tipo']} onCerrar={() => setHoja(null)} onGuardada={(c) => { cambiar({ categoriaId: c.id }); setHoja(null); }} />
       )}
+      {creando && <FormCuenta propuesta={creando.propuesta ?? undefined} onCreada={usarNueva} onCerrar={() => setCreando(null)} />}
       {hoja === 'gasto' && (
         <ElegirGasto datos={datos} onCerrar={() => setHoja(null)} onElegir={(m) => { cambiar({ vinculoId: m.id, cuentaId: (detectado && b.cuentaId) || m.cuentaId }); setHoja(null); }} />
       )}

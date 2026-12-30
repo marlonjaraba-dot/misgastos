@@ -217,7 +217,7 @@ function limpiarContraparte(texto: string, abierta: boolean): string {
     // "Envío" es el título del aviso, y "Nomina de" el motivo: no son parte del nombre.
     .replace(/^(?:env[ií]o[\s.:-]+|n[oó]mina de )/i, '')
     // Una llave o cuenta oculta es igual para todos: no sirve para reconocer a nadie.
-    .replace(/^la (?:llave|cuenta) \*{3}$/i, '').replace(/^la llave /i, '').replace(/^la cuenta \*?(?=\d)/i, 'Cuenta *')
+    .replace(/^la (?:llave|cuenta) \*{3,}$/i, '').replace(/^la llave /i, '').replace(/^la cuenta \*?(?=\d)/i, 'Cuenta *')
     .slice(0, 80);
 }
 

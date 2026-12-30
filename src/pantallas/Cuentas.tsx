@@ -86,10 +86,13 @@ export function Cuentas({ crear }: { crear?: boolean }) {
   );
 }
 
-function FormCuenta({ cuenta = null, onCerrar }: { cuenta?: Cuenta | null; onCerrar: () => void }) {
+/** `propuesta` y `onCreada` sirven para crearla sin salir del movimiento que la necesita. */
+export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
+  cuenta?: Cuenta | null; propuesta?: Partial<Pick<Cuenta, 'nombre' | 'tipo'>>; onCreada?: (c: Cuenta) => void; onCerrar: () => void;
+}) {
   const datos = useDatos();
-  const [nombre, setNombre] = useState(cuenta?.nombre ?? '');
-  const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? 'banco');
+  const [nombre, setNombre] = useState(cuenta?.nombre ?? propuesta?.nombre ?? '');
+  const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? propuesta?.tipo ?? 'banco');
   const [saldoInicial, setSaldoInicial] = useState(cuenta?.saldoInicial ?? 0);
   const [color, setColor] = useState<Color>(cuenta?.color ?? COLORES[datos.cuentas.length % COLORES.length]!);
   const [error, setError] = useState('');
@@ -103,7 +106,9 @@ function FormCuenta({ cuenta = null, onCerrar }: { cuenta?: Cuenta | null; onCer
       orden: Math.max(-1, ...datos.cuentas.map((c) => c.orden)) + 1,
       ...cuenta, nombre: limpio, tipo, saldoInicial, color,
     };
-    if (await aplicar([{ almacen: 'cuentas', antes: cuenta, despues }], cuenta ? 'Cuenta actualizada.' : 'Cuenta creada.')) onCerrar();
+    if (!await aplicar([{ almacen: 'cuentas', antes: cuenta, despues }], cuenta ? 'Cuenta actualizada.' : 'Cuenta creada.')) return;
+    onCreada?.(despues);
+    onCerrar();
   };
   return (
     <Hoja titulo={cuenta ? 'Editar cuenta' : 'Nueva cuenta'} onCerrar={onCerrar}>
@@ -115,7 +120,7 @@ function FormCuenta({ cuenta = null, onCerrar }: { cuenta?: Cuenta | null; onCer
           maxLength={30} value={nombre} error={error} onCambio={(v) => { setNombre(v); setError(''); }} />
       </div>
       <CampoSaldo key={tipo} etiqueta={tipo === 'tarjeta' ? 'Deuda al empezar' : 'Saldo al empezar'} valor={saldoInicial} onCambio={setSaldoInicial} esTarjeta={tipo === 'tarjeta'} />
-      <p class="ayuda">Es lo que {tipo === 'tarjeta' ? 'debías' : 'había'} antes del primer movimiento que registres en la app.</p>
+      <p class="ayuda">Es lo que {tipo === 'tarjeta' ? 'debías' : 'había'} antes {onCreada ? 'de este movimiento. Si no lo sabes, déjalo así y ajústalo después en Cuentas.' : 'del primer movimiento que registres en la app.'}</p>
       <h3>Color</h3>
       <div class="paleta" role="group" aria-label="Color">
         {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})` }} onClick={() => setColor(c)} />)}

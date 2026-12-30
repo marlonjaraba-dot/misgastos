@@ -128,6 +128,8 @@ Nequi, Nu y otras apps pueden avisar con una notificación en vez de un SMS. Des
 4. Deja `tipo` en `sms`: la app lo lee igual.
 5. Espera un aviso real e importa el archivo.
 
+Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a quién. Para ese caso usa la palabra `envío de plata`. Si pasas dinero de Nequi a un banco que te manda SMS, la app junta los dos avisos y te pregunta si fue entre tus cuentas.
+
 Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
 ### 2E. Si tu banco no te avisa, como BBVA
@@ -194,7 +196,7 @@ Al terminar, desactiva las automatizaciones de la prueba de la fase 0 para que n
 
 La primera vez que uses cada tarjeta o banco, la app te pide la cuenta. Después la recuerda, y los movimientos con respuesta se guardan directamente al importar.
 
-Si pasas dinero entre dos bancos tuyos, llegan dos avisos. La app te pregunta si fue entre tus cuentas y guarda una sola transferencia.
+Si pasas dinero entre dos bancos tuyos, la app te pregunta si fue entre tus cuentas, tanto si llegan los dos avisos como si solo llega uno a tu nombre. Guarda una sola transferencia y la recuerda para la próxima vez. Si falta alguna de las dos cuentas, puedes crearla ahí mismo.
 
 **Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco. Si un mensaje trae un enlace o te pide aceptar un dinero, la app te avisa de que puede ser una estafa.
 

@@ -1,7 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, FileUp, TriangleAlert } from 'lucide-preact';
 import {
-  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecidos, parejaPropia, pendientes, pregunta,
+  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
 import { guardarMovimiento } from '../dominio/operaciones';
 import type { Categoria, Datos, Detectado } from '../dominio/tipos';
@@ -53,7 +53,7 @@ function Tarjeta({ d, datos }: { d: Detectado; datos: Datos }) {
   const sugerida = categoriaSugerida(d, datos);
   const directa = sugerida && estaCompleto(d, datos) ? sugerida : null;
   const hayParecido = parecidos(d, datos).length > 0;
-  const hayPareja = !hayParecido && !!parejaPropia(d, datos);
+  const hayPareja = !hayParecido && !!(parejaPropia(d, datos) ?? parecePropia(d, datos));
   const confirmar = async (c: Categoria) => {
     const actuales = datosActuales();
     const r = clasificar(d, guardarMovimiento({ ...borradorDetectado(d, actuales), categoriaId: c.id }, actuales));

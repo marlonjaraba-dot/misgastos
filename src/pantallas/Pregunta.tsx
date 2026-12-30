@@ -40,6 +40,16 @@ export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdi
   );
 }
 
+export function PreguntaPropia({ d, motivo, onSi }: { d: Detectado; motivo: 'antes' | 'nombre'; onSi: () => void }) {
+  return (
+    <section class="parecido" aria-label="Posible transferencia propia">
+      <p><ArrowDownUp size={20} aria-hidden="true" /> <strong>¿Pasaste este dinero entre tus cuentas?</strong></p>
+      <p>{motivo === 'antes' ? `La última vez con ${d.contraparte} fue así.` : `${d.contraparte} se llama como tú.`} Si es tuyo, no cuenta como {d.operacion === 'recibo' ? 'ingreso' : 'gasto'}.</p>
+      <div class="botonera"><button type="button" class="boton" onClick={onSi}>Sí, es mío</button></div>
+    </section>
+  );
+}
+
 export function PreguntaPareja({ d, otro, onSi }: { d: Detectado; otro: Detectado; onSi: () => void }) {
   return (
     <section class="parecido" aria-label="Posible transferencia propia">

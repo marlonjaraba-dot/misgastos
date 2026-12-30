@@ -64,6 +64,7 @@ const deRecurrentes = recordar((lista: Movimiento[]) => lista.filter((m) => m.re
 const deteccion = recordar((lista: Detectado[]) => ({
   porMonto: agrupar(lista, (d) => d.monto),
   clasificadosPorFuente: agrupar(lista, (d) => (d.estado === 'clasificado' && d.fuente ? normalizar(d.fuente) : null)),
+  clasificadosPorNombre: agrupar(lista, (d) => (d.estado === 'clasificado' && d.contraparte ? normalizar(d.contraparte) : null)),
   movimientos: new Set(lista.flatMap((d) => d.movimientoIds)),
 }));
 
@@ -98,6 +99,55 @@ export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const porNombre = candidatas.filter((c) => limpio(d.fuente).includes(limpio(c.nombre)) || (banco.trim() && limpio(c.nombre).includes(banco)));
   const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(c.nombre).length > 4 && limpio(d.texto).includes(limpio(c.nombre)));
   return iguales.length === 1 ? { cuenta: iguales[0]!, segura: false } : null;
+}
+
+const BILLETERAS = ['nequi', 'daviplata', 'dale!', 'movii', 'rappipay', 'uala', 'global66'];
+
+/** El banco del aviso, si todavía no es una de tus cuentas: queda listo para crearla. */
+export function cuentaPorCrear(d: Detectado, datos: Datos): Pick<Cuenta, 'nombre' | 'tipo'> | null {
+  const banco = normalizar(d.banco);
+  if (!banco || datos.cuentas.some((c) => normalizar(c.nombre).includes(banco)) || cuentaPara(d, datos)) return null;
+  return { nombre: d.banco.slice(0, 30), tipo: BILLETERAS.includes(banco) ? 'billetera' : 'banco' };
+}
+
+const esTraslado = (d: Detectado): boolean => d.operacion === 'recibo' || d.operacion === 'envio' || d.operacion === 'pago';
+
+/** La última vez que clasificaste un aviso de esa misma persona, en la misma dirección. */
+function anteriorCon(d: Detectado, datos: Datos): Movimiento | null {
+  if (!d.contraparte) return null;
+  const porId = movimientosPorId(datos.movimientos);
+  return (deteccion(datos.detectados).clasificadosPorNombre.get(normalizar(d.contraparte)) ?? [])
+    .filter((x) => x.id !== d.id && entra(x) === entra(d))
+    .flatMap((x) => porId.get(x.movimientoIds[0] ?? '') ?? [])
+    .sort(compararRecientes)[0] ?? null;
+}
+
+/**
+ * Señales de que el dinero solo cambió de cuenta: la vez anterior con ese nombre fue así,
+ * o el banco saluda a alguien que se llama igual ("ANA, recibiste… de ANA PRUEBA").
+ */
+export function parecePropia(d: Detectado, datos: Datos): 'antes' | 'nombre' | null {
+  if (!esTraslado(d) || !d.contraparte || d.respuesta || parejaPropia(d, datos)) return null;
+  const anterior = anteriorCon(d, datos);
+  if (anterior) return anterior.tipo === 'transferencia' ? 'antes' : null;
+  const titular = /(?:^|:)\s*([\p{L}]{3,})[\p{L} ]{0,60}?,?\s(?:recibiste|pagaste|transferiste|enviaste)\b/iu.exec(d.texto)?.[1];
+  return titular && normalizar(titular) === normalizar(d.contraparte).split(' ')[0] ? 'nombre' : null;
+}
+
+/** De dónde a dónde pasó el dinero. Lo que no se puede saber queda por elegir. */
+export function cuentasPropias(d: Detectado, datos: Datos, elegida = ''): Pick<Borrador, 'cuentaId' | 'cuentaDestinoId'> {
+  const activas = datos.cuentas.filter((c) => !c.archivada);
+  const activa = (id: Id | null | undefined) => activas.find((c) => c.id === id)?.id ?? '';
+  const anterior = anteriorCon(d, datos);
+  const previa = anterior?.tipo === 'transferencia' ? anterior : null;
+  const propia = activa(elegida) || (cuentaPara(d, datos)?.cuenta.id ?? '');
+  const sirve = (c: Cuenta) => (d.operacion === 'retiro' ? c.tipo === 'efectivo' : d.operacion === 'pago_tarjeta' ? c.tipo === 'tarjeta'
+    : c.tipo === 'banco' || c.tipo === 'billetera');
+  const posibles = activas.filter((c) => c.id !== propia && sirve(c));
+  const recordada = activa(entra(d) ? previa?.cuentaId : previa?.cuentaDestinoId);
+  // Sin saber cuál es la propia, la otra tampoco se puede adivinar.
+  const otra = (recordada !== propia && recordada) || (propia && posibles.length === 1 ? posibles[0]!.id : '');
+  return entra(d) ? { cuentaId: otra, cuentaDestinoId: propia || null } : { cuentaId: propia, cuentaDestinoId: otra || null };
 }
 
 function medioDe(d: Detectado): Medio | null {
@@ -157,7 +207,7 @@ export function categoriaSugerida(d: Detectado, datos: Datos): Categoria | null 
 
 /** Se puede guardar con un toque: no hay dudas, ni parecidos, y la cuenta ya la elegiste antes. */
 export const estaCompleto = (d: Detectado, datos: Datos): boolean =>
-  !d.dudas.length && d.monto !== null && !!cuentaPara(d, datos)?.segura && !parecidos(d, datos).length && !parejaPropia(d, datos);
+  !d.dudas.length && d.monto !== null && !!cuentaPara(d, datos)?.segura && !parecidos(d, datos).length && !parejaPropia(d, datos) && !parecePropia(d, datos);
 
 const resolver = (d: Detectado, parcial: Partial<Detectado>): Cambio => ({
   almacen: 'detectados',

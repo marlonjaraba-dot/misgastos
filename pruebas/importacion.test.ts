@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Datos, Detectado, ReglaBanco } from '../src/dominio/tipos';
 import {
-  borradorDetectado, borradorPareja, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, llegoVacio, parecidos, parejaPropia, pendientes,
+  borradorDetectado, borradorPareja, clasificar, cuentaPara, cuentaPorCrear, cuentasPropias, describirDetectado, descartar, guardarDividido, llegoVacio, parecePropia, parecidos, parejaPropia, pendientes,
   pregunta, releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
 import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
@@ -415,5 +415,57 @@ describe('pago de Apple Pay sin datos', () => {
   it('lee los datos aunque vengan en una lista o un diccionario', () => {
     expect(prepararImportacion(pago('l-1', { monto: ['$ 45.900,00'], comercio: { nombre: 'Tienda Ejemplo' }, tarjeta: ['Tarjeta Prueba'] }), datosPrueba(), AHORA).nuevos[0])
       .toMatchObject({ monto: 45_900, contraparte: 'Tienda Ejemplo', fuente: 'Tarjeta Prueba', dudas: [] });
+  });
+});
+
+describe('dinero propio y cuentas que faltan', () => {
+  const PROPIO = 'Bancolombia: PEPITA, recibiste una transferencia de PEPITA PRUEBA FALSA por $1,000.00 en tu cuenta *0000 conectada a la llave *** el 09/03/26 a las 21:21. Con llaves es de una y gratis. Dudas al ***';
+  const AJENO = PROPIO.replace('de PEPITA PRUEBA FALSA', 'de PERSONA INVENTADA');
+  const soloEfectivo = (): Datos => ({ ...datosPrueba(), cuentas: datosPrueba().cuentas.filter((c) => c.tipo === 'efectivo') });
+  const con = (datos: Datos, ...lineas: string[]) => aplicar(datos, cambiosImportacion(prepararImportacion(lineas.join('\n'), datos, AHORA)));
+  const cuenta = (id: string, nombre: string, tipo: 'banco' | 'billetera') => ({ ...datosPrueba().cuentas[0]!, id, nombre, tipo, orden: 9 });
+
+  it('entiende los formatos de llaves, código QR y cuenta oculta', () => {
+    const leer = (t: string) => pendientes(con(datosPrueba(), sms('x', t)))[0]!;
+    expect(leer(PROPIO)).toMatchObject({ operacion: 'recibo', monto: 1_000, contraparte: 'PEPITA PRUEBA FALSA', fuente: 'Bancolombia *0000', fecha: '2026-03-09', hora: '21:21', dudas: [] });
+    expect(leer('Bancolombia: PEPITA PRUEBA FALSA pagaste $24,000.00 por codigo QR desde tu cuenta *0000 a la llave 0090000000 el 07/03/2026 a las 21:22. Con codigo QR es facil y de una. Dudas al 018000000000'))
+      .toMatchObject({ operacion: 'pago', monto: 24_000, contraparte: '', dudas: [] });
+    expect(leer('Bancolombia: Transferiste $60,000 desde tu cuenta *0000 a la cuenta *00000000001 el 08/03/2026 a las 14:47. ¿Dudas? Llamanos al 018000000000. Estamos cerca.'))
+      .toMatchObject({ operacion: 'envio', monto: 60_000, contraparte: '', dudas: [] });
+    expect(leer('Nequi: Envío de plata exitoso. Te contamos que el envío de plata por $1.000 fue exitoso. Puedes revisar en tus movimientos el detalle del envío.'))
+      .toMatchObject({ operacion: 'envio', monto: 1_000, banco: 'Nequi', dudas: [] });
+  });
+
+  it('propone crear el banco del aviso solo si falta', () => {
+    const datos = con(soloEfectivo(), sms('s1', PROPIO), sms('s2', 'Nequi: Recibiste $5.000 de PERSONA INVENTADA'));
+    expect(pendientes(datos).map((d) => cuentaPorCrear(d, datos)).sort((a, b) => a!.nombre.localeCompare(b!.nombre)))
+      .toEqual([{ nombre: 'Bancolombia', tipo: 'banco' }, { nombre: 'Nequi', tipo: 'billetera' }]);
+    const lista = { ...datos, cuentas: [...datos.cuentas, cuenta('b', 'Ahorros Bancolombia', 'banco')] };
+    expect(cuentaPorCrear(pendientes(lista).find((d) => d.id === 's1')!, lista)).toBeNull();
+  });
+
+  it('sospecha que es tuyo por el nombre y después recuerda lo que elegiste', () => {
+    let datos = con(soloEfectivo(), sms('s1', PROPIO), sms('s2', AJENO));
+    const [d, ajeno] = ['s1', 's2'].map((id) => pendientes(datos).find((x) => x.id === id)!) as [Detectado, Detectado];
+    expect(parecePropia(d, datos)).toBe('nombre');
+    expect(parecePropia(ajeno, datos)).toBeNull();
+    expect(cuentasPropias(d, datos)).toEqual({ cuentaId: '', cuentaDestinoId: null });
+    datos = { ...datos, cuentas: [...datos.cuentas, cuenta('b', 'Bancolombia', 'banco'), cuenta('n', 'Nequi', 'billetera')] };
+    expect(cuentasPropias(d, datos)).toEqual({ cuentaId: 'n', cuentaDestinoId: 'b' });
+    datos = { ...datos, cuentas: [...datos.cuentas, cuenta('o', 'Otro Banco', 'banco')] };
+    expect(cuentasPropias(d, datos)).toEqual({ cuentaId: '', cuentaDestinoId: 'b' });
+
+    const guardar = (x: Detectado, extra: object) => {
+      const r = clasificar(x, guardarMovimiento({ ...borradorDetectado(x, datos), ...extra }, datos));
+      if (!r.ok) throw new Error(JSON.stringify(r.errores));
+      datos = aplicar(datos, r.cambios);
+    };
+    guardar(d, { tipo: 'transferencia', cuentaId: 'n', cuentaDestinoId: 'b' });
+    guardar(ajeno, { cuentaId: 'b', categoriaId: datos.categorias.find((c) => c.tipo === 'ingreso')!.id });
+    datos = con(datos, sms('s3', PROPIO.replace('$1,000.00', '$7,000.00')), sms('s4', AJENO.replace('$1,000.00', '$8,000.00')));
+    const [otra, otroAjeno] = pendientes(datos).sort((a, b) => a.id.localeCompare(b.id)) as [Detectado, Detectado];
+    expect(parecePropia(otra, datos)).toBe('antes');
+    expect(cuentasPropias(otra, datos)).toEqual({ cuentaId: 'n', cuentaDestinoId: 'b' });
+    expect(parecePropia(otroAjeno, datos)).toBeNull();
   });
 });

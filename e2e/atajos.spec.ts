@@ -253,6 +253,48 @@ test('un pago de Apple Pay sin datos se explica y se puede completar', async ({ 
   await expect(page.getByText('No queda nada por clasificar.')).toBeVisible();
 });
 
+test('transferencia propia sin tener las cuentas: se crean sin salir y después se recuerda', async ({ page }) => {
+  const sms = (id: string, monto: string) => JSON.stringify({
+    v: '1', tipo: 'sms', id, fecha: new Date().toISOString(),
+    texto: `Bancolombia: PEPITA, recibiste una transferencia de PEPITA PRUEBA FALSA por ${monto} en tu cuenta *0000 conectada a la llave ***. Dudas al ***`,
+  });
+  const hoja = page.getByRole('dialog');
+  const importar = async (linea: string) => {
+    await page.goto('/misgastos/#/pendientes');
+    await elegirArchivo(page, linea);
+    await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
+    await page.getByRole('article').getByRole('link').first().click();
+  };
+  await importar(sms('p1', '$1,000.00'));
+  await expect(page.getByText('PEPITA PRUEBA FALSA se llama como tú.')).toBeVisible();
+  // Un aviso ya trae su fecha.
+  await expect(page.getByRole('button', { name: '¿Fue ayer?' })).toBeHidden();
+  await page.getByRole('button', { name: 'Sí, es mío' }).click();
+  await expect(page.getByText('Tienes solo Efectivo.')).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/30-propia.png' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole('button', { name: 'Crear cuenta Bancolombia' }).click();
+  await expect(hoja.getByLabel('Nombre')).toHaveValue('Bancolombia');
+  await hoja.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText('Bancolombia ($0)');
+  await page.getByLabel('Sale de').selectOption('Nueva cuenta…');
+  await hoja.getByRole('button', { name: 'Billetera' }).click();
+  await hoja.getByLabel('Nombre').fill('Nequi');
+  await hoja.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByLabel('Sale de').locator('option:checked')).toHaveText('Nequi ($0)');
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText('Bancolombia ($0)');
+  await guardar(page, 'Guardar transferencia');
+
+  await importar(sms('p2', '$7,000.00'));
+  await expect(page.getByText('La última vez con PEPITA PRUEBA FALSA fue así.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sí, es mío' }).click();
+  await guardar(page, 'Guardar transferencia');
+  await page.goto('/misgastos/#/cuentas');
+  await expect(page.getByRole('link', { name: /Bancolombia/ })).toContainText('$8.000');
+  await expect(page.getByRole('link', { name: /Nequi/ })).toContainText('−$8.000');
+});
+
 test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un gasto', async ({ page }) => {
   await preparar(page);
   await page.goto('/misgastos/#/');
