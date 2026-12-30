@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Cambio, Datos } from '../dominio/tipos';
+import { releerPendientes } from '../dominio/bandeja';
 import { invertir } from '../dominio/operaciones';
 import { abrirBD, escribirCambios, leerTodo, reemplazarTodo } from './bd';
 import { avisar } from '../ui/avisos';
@@ -19,6 +20,16 @@ export async function iniciar(): Promise<void> {
   // Otra ventana necesita actualizar el esquema: se cede el paso.
   bd.onversionchange = () => { bd.close(); location.reload(); };
   estado = await leerTodo(bd);
+  // Una versión nueva puede entender mensajes que antes quedaron con dudas.
+  try {
+    const mejores = releerPendientes(estado, estado.reglas);
+    if (mejores.length) {
+      await escribirCambios(bd, mejores);
+      estado = conCambios(estado, mejores);
+    }
+  } catch (error) {
+    console.error(error);
+  }
   if (canal) canal.onmessage = async () => publicar(await leerTodo(bd));
 }
 

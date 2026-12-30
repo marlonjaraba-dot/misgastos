@@ -1,4 +1,4 @@
-import { CopyCheck } from 'lucide-preact';
+import { ArrowDownUp, CopyCheck } from 'lucide-preact';
 import { describirDetectado, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
 import { etiquetaDia, fechaCorta } from '../dominio/fechas';
 import { NOMBRE_DUDA } from '../dominio/nombres';
@@ -27,6 +27,20 @@ export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdi
         : <details><summary>Ver mensaje</summary><blockquote>{d.texto}</blockquote></details>)}
       {d.origen === 'sms' && <small>Un SMS no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
       {d.origen === 'applepay' && <small>Atajos también avisa de pagos rechazados. Si fue tu caso, descártalo.</small>}
+    </section>
+  );
+}
+
+export function PreguntaPareja({ d, otro, onSi }: { d: Detectado; otro: Detectado; onSi: () => void }) {
+  return (
+    <section class="parecido" aria-label="Posible transferencia propia">
+      <p><ArrowDownUp size={20} aria-hidden="true" /> <strong>¿Pasaste este dinero entre tus cuentas?</strong></p>
+      <p>Casi al mismo tiempo llegó otro aviso por el mismo monto: {describirDetectado(otro)}</p>
+      <small>{detalleDetectado(otro)}</small>
+      <div class="botonera">
+        <button type="button" class="boton" onClick={onSi}>Sí, es mío</button>
+        <button type="button" class="boton" onClick={() => aplicar(sonDistintos(d, otro.id))}>No, son dos</button>
+      </div>
     </section>
   );
 }

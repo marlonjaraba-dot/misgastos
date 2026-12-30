@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Datos, Detectado, ReglaBanco } from '../src/dominio/tipos';
 import {
-  borradorDetectado, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, pendientes, pregunta,
+  borradorDetectado, borradorPareja, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, parejaPropia, pendientes, pregunta,
   releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
 import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion } from '../src/dominio/importacion';
@@ -333,6 +333,43 @@ describe('posibles duplicados', () => {
       sms('s1', COMPRA.replace('45.900', '45.901')), sms('s2', 'Nequi: Recibiste $45.900 de ANA'),
       sms('s3', COMPRA, { fecha: '2026-03-10T19:00:00-05:00' }));
     for (const d of datos.detectados) expect(parecidos(d, datos), d.id).toEqual([]);
+  });
+
+  it('pregunta si salió de un banco propio y entró a otro, y guarda una sola transferencia', () => {
+    const SALE = 'Banco Ficticio: Transferiste $50.000 desde tu cuenta *0000 a la cuenta *1111';
+    const LLEGA = 'Nequi: Recibiste $50.000 de PERSONA PRUEBA';
+    const { datos } = importar(datosPrueba(), sms('s1', SALE), sms('s2', LLEGA));
+    const [sale, llega] = pendientes(datos) as [Detectado, Detectado];
+    expect(parejaPropia(sale, datos)?.id).toBe('s2');
+    expect(parejaPropia(llega, datos)?.id).toBe('s1');
+    const b = borradorPareja(llega, sale, datos);
+    expect(b).toMatchObject({ tipo: 'transferencia', cuentaDestinoId: 'nequi' });
+    const r = clasificar(llega, guardarMovimiento({ ...borradorDetectado(llega, datos), ...b, cuentaId: 'banco' }, datos), sale);
+    if (!r.ok) throw new Error(JSON.stringify(r.errores));
+    const listo = aplicar(datos, r.cambios);
+    expect(pendientes(listo)).toHaveLength(0);
+    expect(listo.movimientos).toHaveLength(1);
+    expect(resumir(listo.movimientos, RANGO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
+    expect(aplicar(listo, invertir(r.cambios)).detectados.map((d) => d.estado)).toEqual(['pendiente', 'pendiente']);
+    // La próxima vez ya sabe a qué cuenta corresponde cada aviso.
+    const otra = importar(listo, sms('s3', SALE.replace('50.000', '70.000')), sms('s4', LLEGA.replace('50.000', '70.000'))).datos;
+    const [a, c] = pendientes(otra) as [Detectado, Detectado];
+    expect(borradorPareja(a, c, otra)).toMatchObject({ cuentaId: 'banco', cuentaDestinoId: 'nequi' });
+
+    const aparte = aplicar(datos, sonDistintos(sale, 's2'));
+    expect(pendientes(aparte).map((d) => parejaPropia(d, aparte))).toEqual([null, null]);
+    const lejos = importar(datosPrueba(), sms('s1', SALE), sms('s2', LLEGA, { fecha: '2026-03-10T13:30:00-05:00' })).datos;
+    expect(pendientes(lejos).map((d) => parejaPropia(d, lejos))).toEqual([null, null]);
+  });
+
+  it('una devolución propone el gasto original y no cuenta como ingreso', () => {
+    const { datos: base, movimiento } = registrar(datosPrueba(), { monto: 45_900, contraparte: 'TIENDA FALSA', fecha: '2026-03-08' });
+    const { datos } = importar(base, sms('s1', 'Nequi: Reversamos 45.900,00 de tu compra en TIENDA FALSA a tu Tarjeta'));
+    const d = pendientes(datos)[0]!;
+    expect(`${describirDetectado(d)} ${pregunta(d)}`).toBe('Te devolvieron $45.900 de TIENDA FALSA. ¿De qué gasto es la devolución?');
+    expect(borradorDetectado(d, datos)).toMatchObject({ tipo: 'devolucion', vinculoId: movimiento.id });
+    const listo = guardarComo(datos, d, { cuentaId: 'nequi' }).datos;
+    expect(resumir(listo.movimientos, RANGO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
   });
 
   it('dos avisos idénticos del mismo SMS sí se preguntan', () => {

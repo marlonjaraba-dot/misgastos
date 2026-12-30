@@ -18,7 +18,9 @@ export function limpiarSms(texto: string): string {
   return texto
     .normalize('NFC')
     .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:ly|co|com|me|link|page|gl)\/\S+/gi, '[enlace]')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[enlace]')
+    // APPLE.COM/BILL y otros comercios se escriben así, siempre en mayúsculas.
+    .replace(/\b[a-z0-9-]+\.(?:ly|co|com|me|link|page|gl)\/\S+/gi, (t) => (t === t.toUpperCase() ? t : '[enlace]'))
     .replace(/\d{7,}/g, (numero, i: number, todo: string) =>
       /(?:[\d$.,'’]|COP|\$ |COP )$/i.test(todo.slice(Math.max(0, i - 4), i)) ? numero : '***')
     .slice(0, LARGO_MAXIMO)
@@ -27,7 +29,7 @@ export function limpiarSms(texto: string): string {
 
 export type Motivo = 'clave' | 'rechazada' | 'publicidad';
 export const NOMBRE_MOTIVO_IGNORAR: Record<Motivo, string> = {
-  clave: 'Código o clave',
+  clave: 'Código o aprobación',
   rechazada: 'Transacción no realizada',
   publicidad: 'Publicidad',
 };
@@ -41,15 +43,21 @@ const CLAVE = new RegExp([
   String.raw`\bcodigo de (?:verificacion|seguridad|activacion)\b`,
   String.raw`\bclave (?:dinamica|temporal)\b`,
 ].join('|'));
+/** Pide un código o una aprobación: la compra que menciona todavía no ha ocurrido. */
+const PIDE_APROBAR = /\brecibiste (?:un |el |tu )?codigo\b|\busa (?:el |tu )?(?:codigo )?\d{4,8}\b|\bpara (?:aprobar|autorizar|confirmar|validar) (?:tu|su|la|una|esta) (?:compra|transaccion|transferencia|pago|operacion)\b/;
+const HECHO_PROPIO = /\b(?:compraste|retiraste|transferiste|enviaste|pagaste)\b/;
+/** Los bancos no mandan enlaces ni piden aceptar un dinero que ya llegó. */
+const SOSPECHOSO = /\[enlace\]|\b(?:confirmal|aceptarl|reclamal)[oa]s?\b|\bretornad[oa]s?\b|\bingres(?:a|e|ando) (?:aqui|al enlace)\b|\bcli(?:c|ck) (?:aqui|en)\b/;
+const DEVUELTO = /\b(?:reversamos|reversad[oa]|reverso|anulad[oa]|reembols(?:o|amos|ado)|reintegr(?:o|amos|ado)|devolucion|te devolvi(?:mos|eron|o))\b/;
 const RECHAZADA = /\b(?:rechazad|declinad|denegad|negad|fallid)[oa]s?\b|\bno (?:(?:fue|ha sido|es|fueron) )?(?:exitos|aprobad|autorizad|realizad|procesad|completad)[oa]s?\b|\bno (?:se pudo|se puede|pudo|pudimos|fue posible) (?:realizar|procesar|completar|hacer)|\bno se (?:realizo|completo|proceso)\b|\b(?:fondos|saldo|cupo) insuficientes?\b/;
 const PUBLICIDAD = /\b(?:promocion(?:es)?|oferta|descuentos?|sorteo|participa|gana(?:te)?|aprovecha|pre-?aprobad[oa]|solicital[oa]|adquiere|inscribete|bono de|hasta (?:el )?\d+ ?%|\d+ ?% (?:de )?(?:dcto|descuento|off)|t&c|aplican (?:tyc|terminos|condiciones))/;
 /** Verbos de algo que ya ocurrió: una promoción habla en futuro o en imperativo. */
 const HECHOS: Array<[Operacion, RegExp]> = [
-  ['pago_tarjeta', /\b(?:pago|abono) (?:de|a) (?:(?:tu|su|la) )?tarjeta de credito\b|\b(?:pagaste|pago|abono)\b[^.\n]{0,60}\b(?:a|de) (?:tu|su|la) tarjeta de credito\b/],
-  ['retiro', /\b(?:retiraste|retiro)\b/],
+  ['pago_tarjeta', /\b(?:pago|abono) (?:de|a) (?:(?:tu|su|la) )?tarjeta de credito\b|\b(?:pagaste|pago|abono)\b[^.\n]{0,60}\b(?:a|de|en) (?:tu|su|la) tarjeta de credito\b/],
+  ['retiro', /\b(?:retiraste|retiro|acabas de sacar)\b/],
   ['compra', /\b(?:compraste|compra)\b/],
   ['recibo', /\b(?:recibiste|recibio|te (?:envio|enviaron|transfirio|transfirieron|consigno|consignaron|abonaron|pagaron)|consignacion|abono|abonamos)\b/],
-  ['envio', /\b(?:transferiste|enviaste|transferencia|envio)\b/],
+  ['envio', /\b(?:transferiste|enviaste|pasaste|transferencia|envio)\b/],
   ['pago', /\b(?:pagaste|pago)\b/],
 ];
 const REALIZADA = /\b(?:compraste|retiraste|recibiste|transferiste|enviaste|pagaste|te (?:envio|enviaron|transfirio|transfirieron|consigno|consignaron)|exitos[oa]|aprobad[oa]|realizad[oa])\b/;
@@ -58,6 +66,7 @@ const REALIZADA = /\b(?:compraste|retiraste|recibiste|transferiste|enviaste|paga
 export function motivoIgnorar(texto: string): Motivo | null {
   const t = plegar(texto);
   if (RECHAZADA.test(t)) return 'rechazada';
+  if (PIDE_APROBAR.test(t) && !HECHO_PROPIO.test(t)) return 'clave';
   // Muchos avisos reales terminan con "no compartas tu clave".
   const ocurrio = REALIZADA.test(t) && buscarMontos(t).length > 0;
   if (CLAVE.test(t) && !ocurrio) return 'clave';
@@ -67,12 +76,17 @@ export function motivoIgnorar(texto: string): Motivo | null {
 
 const NUMERO = String.raw`\d[\d.,'’]*\d|\d`;
 const EXTRANJERA = String.raw`usd|us\$|eur|€|dolares|euros`;
+/** "Recibiste 50 puntos" no es un monto. */
+const NO_ES_DINERO = String.raw`puntos|millas|cuotas|%`;
 const HUECOS: Record<string, string> = {
-  monto: String.raw`((?:cop|\$)?\s*(?:${NUMERO}))(?![.,'’]?\d)(?!\s*(?:${EXTRANJERA}))(?:\s*(?:cop|pesos)\b)?`,
+  monto: String.raw`((?:cop|\$)?\s*(?:${NUMERO}))(?![.,'’]?\d)(?!\s*(?:${EXTRANJERA}|${NO_ES_DINERO}))(?:\s*(?:cop|pesos)\b)?`,
   fecha: String.raw`(\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4})`,
   hora: String.raw`(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s?m\b\.?)?)`,
 };
 export const NOMBRES_HUECO = ['monto', 'persona', 'comercio', 'fecha', 'hora', '...'] as const;
+
+/** Un nombre al final de la frase llega hasta el punto, salvo en "APPLE.COM" o "S.A.S". */
+const FINAL_NOMBRE = String.raw`(?:[^.,;\n]|\.(?=(?:com|co|net|org)\b|[a-z]\b)){1,80}`;
 
 type Campo = 'monto' | 'contraparte' | 'fecha' | 'hora';
 interface Compilada { patron: RegExp; campos: Campo[]; abierta: boolean }
@@ -106,7 +120,8 @@ export function compilarFrase(plantilla: string): Compilada | string {
     } else if (nombre === 'persona' || nombre === 'comercio') {
       campos.push('contraparte');
       abierta = i === piezas.length - 1;
-      fuente += abierta ? '([^.,;\\n]{1,80})' : '([^\\n]{1,80}?)';
+      // "a las 16:41" es una hora, no una persona.
+      fuente += `((?!las? \\d)${abierta ? FINAL_NOMBRE : '[^\\n]{1,80}?'})`;
     } else {
       campos.push(nombre as Campo);
       fuente += HUECOS[nombre]!;
@@ -116,20 +131,31 @@ export function compilarFrase(plantilla: string): Compilada | string {
 }
 
 /**
- * Frases que sirven para cualquier banco. Son aproximaciones escritas sin SMS
- * reales: las de cada banco, que se agregan en la app, tienen prioridad.
+ * Frases que sirven para cualquier banco. Siguen formatos de Bancolombia, Nequi,
+ * Nu y DaviPlata publicados por otros proyectos, no SMS del usuario. Si varias
+ * empiezan en el mismo punto del mensaje, gana la primera de la lista. Las de
+ * cada banco, que se agregan en la app, tienen prioridad.
  */
 export const FRASES_GENERALES: Frase[] = [
   { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} {...} a tu tarjeta de credito' },
   { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} {...} de tu tarjeta de credito' },
+  { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} en la tarjeta de credito' },
+  { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} a la tarjeta de credito' },
+  { operacion: 'pago_tarjeta', plantilla: 'pagaste {monto} a tu tarjeta' },
   { operacion: 'pago_tarjeta', plantilla: 'pago {...} por {monto} a tu tarjeta de credito' },
   { operacion: 'pago_tarjeta', plantilla: 'pago de tarjeta de credito {...} por {monto}' },
   { operacion: 'pago_tarjeta', plantilla: 'pago de tu tarjeta de credito {...} por {monto}' },
+  { operacion: 'devolucion', plantilla: 'reversamos {monto} de tu compra en {comercio}' },
   { operacion: 'recibo', plantilla: 'recibiste {monto} de {persona}' },
+  { operacion: 'recibo', plantilla: 'recibiste {monto} por bre-b de {persona}' },
+  { operacion: 'recibo', plantilla: 'recibiste {monto} {...} te llego dinero de {persona}' },
   { operacion: 'recibo', plantilla: 'recibiste {...} por {monto} de {persona}' },
   { operacion: 'recibo', plantilla: 'recibiste {...} de {persona} por {monto}' },
   { operacion: 'recibo', plantilla: 'recibiste {...} por {monto}' },
   { operacion: 'recibo', plantilla: 'recibiste {monto}' },
+  { operacion: 'recibo', plantilla: 'te enviaron {monto}' },
+  { operacion: 'recibo', plantilla: 'te transfirieron {monto}' },
+  { operacion: 'recibo', plantilla: 'te consignaron {monto}' },
   { operacion: 'recibo', plantilla: '{persona} te envio {monto}' },
   { operacion: 'recibo', plantilla: '{persona} te transfirio {monto}' },
   { operacion: 'recibo', plantilla: 'consignacion {...} por {monto}' },
@@ -137,18 +163,31 @@ export const FRASES_GENERALES: Frase[] = [
   { operacion: 'compra', plantilla: 'compraste {...} en {comercio} por {monto}' },
   { operacion: 'compra', plantilla: 'compra {...} por {monto} en {comercio}' },
   { operacion: 'compra', plantilla: 'compra {...} en {comercio} por {monto}' },
+  { operacion: 'compra', plantilla: 'compraste {monto}' },
   { operacion: 'retiro', plantilla: 'retiraste {monto}' },
   { operacion: 'retiro', plantilla: 'retiro {...} por {monto}' },
+  { operacion: 'retiro', plantilla: 'acabas de sacar {monto}' },
+  { operacion: 'envio', plantilla: 'transferiste {monto} a la llave {...} a {persona}' },
   { operacion: 'envio', plantilla: 'transferiste {monto} a {persona}' },
   { operacion: 'envio', plantilla: 'transferiste {monto} {...} a {persona}' },
+  { operacion: 'envio', plantilla: 'transferiste {monto}' },
   { operacion: 'envio', plantilla: 'enviaste {monto} a {persona}' },
+  { operacion: 'envio', plantilla: 'enviaste {monto}' },
+  { operacion: 'envio', plantilla: 'pasaste {monto} a {persona}' },
+  { operacion: 'envio', plantilla: 'envio de plata por {monto}' },
   { operacion: 'envio', plantilla: 'transferencia exitosa {...} por {monto} a {persona}' },
   { operacion: 'envio', plantilla: 'transferencia {...} por {monto} {...} a {persona}' },
   { operacion: 'envio', plantilla: 'transferencia exitosa a {persona} por {monto}' },
   { operacion: 'pago', plantilla: 'pagaste {monto} a {persona}' },
   { operacion: 'pago', plantilla: 'pagaste {monto} en {comercio}' },
+  { operacion: 'pago', plantilla: 'pagaste {monto} por pse a {persona}' },
+  { operacion: 'pago', plantilla: 'pagaste {monto} con codigo qr en {comercio}' },
+  { operacion: 'pago', plantilla: 'pagaste tu factura de {comercio} por {monto}' },
+  { operacion: 'pago', plantilla: 'pagaste {monto}' },
+  { operacion: 'pago', plantilla: 'pago aprobado por {monto} {...} pagaste en {comercio}' },
   { operacion: 'pago', plantilla: 'pago {...} por {monto} a {persona}' },
   { operacion: 'pago', plantilla: 'pago {...} a {persona} por {monto}' },
+  { operacion: 'pago', plantilla: 'pago exitoso por {monto}' },
 ];
 
 const compiladas = new Map<string, Compilada | string>();
@@ -158,24 +197,37 @@ function obtener(plantilla: string): Compilada | string {
   return c;
 }
 
+type Coincidencia = RegExpExecArray & { indices: Array<[number, number]> };
+const coincidir = (frases: Frase[], plegado: string) => frases.flatMap((frase) => {
+  const c = obtener(frase.plantilla);
+  const m = typeof c === 'string' ? null : (c.patron.exec(plegado) as Coincidencia | null);
+  return m ? [{ frase, c: c as Compilada, m }] : [];
+});
+
 /** Recorta lo que sigue al nombre: "ANA el 12/05/2026 desde tu cuenta" → "ANA". */
 function limpiarContraparte(texto: string, abierta: boolean): string {
   let t = texto.replace(/\s+/g, ' ').trim();
   // "Mi Banco: Ana" al comienzo del mensaje.
   t = t.slice(t.lastIndexOf(': ') + 1).trim();
   if (abierta) {
-    const corte = plegar(t).search(/\s(?:el \d{1,4}[/.-]|\d{1,2}[/-]\d{1,2}[/-]|desde (?:tu|su|la|el)\b|con (?:tu|su|t\.|tarjeta|cargo)|en (?:tu|su) (?:cuenta|tarjeta|deposito|producto)|a (?:tu|su) (?:cuenta|deposito)|a las \d|hoy\b|ref\b|por \$)/);
+    const corte = plegar(t).search(/\s(?:el \d{1,4}[/.-]|\d{1,2}[/-]\d{1,2}[/-]|\d{1,2}:\d{2}\b|desde (?:tu|su|la|el|cta)\b|con (?:tu|su|t\.|tarjeta|cargo|\d)|usando\b|en (?:tu|su) (?:cuenta|tarjeta|deposito|producto)|a (?:tu|su) (?:cuenta|deposito|tarjeta)|a las \d|hoy\b|ref\b|por \$)/);
     if (corte > 0) t = t.slice(0, corte);
   }
-  return t.replace(/^[\s\-–:"“]+|[\s\-–:"”]+$/g, '').slice(0, 80);
+  return t.replace(/^[\s\-–:"“]+|[\s\-–:"”]+$/g, '')
+    // "Envío" es el título del aviso, y "Nomina de" el motivo: no son parte del nombre.
+    .replace(/^(?:env[ií]o[\s.:-]+|n[oó]mina de )/i, '')
+    // Una llave o cuenta oculta es igual para todos: no sirve para reconocer a nadie.
+    .replace(/^la (?:llave|cuenta) \*{3}$/i, '').replace(/^la llave /i, '').replace(/^la cuenta \*?(?=\d)/i, 'Cuenta *')
+    .slice(0, 80);
 }
 
 /** Montos con signo o nombre de moneda; si no hay, números agrupados en miles. */
 function buscarMontos(plegado: string): Array<{ texto: string; extranjera: boolean }> {
   const sinFechas = plegado.replace(/\d{1,4}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}:\d{2}/g, ' ');
   const hallados: Array<{ texto: string; extranjera: boolean }> = [];
-  const patron = new RegExp(String.raw`(${EXTRANJERA}|cop|\$)?\s*(${NUMERO})(?:\s*(${EXTRANJERA}|cop|pesos)\b)?`, 'g');
+  const patron = new RegExp(String.raw`(${EXTRANJERA}|cop|\$)?\s*(${NUMERO})(?:\s*(${EXTRANJERA}|cop|pesos|${NO_ES_DINERO})(?!\w))?`, 'g');
   for (const [, antes = '', numero, despues = ''] of sinFechas.matchAll(patron)) {
+    if (new RegExp(`^(?:${NO_ES_DINERO})$`).test(despues)) continue;
     if (!antes && !despues && !/^\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?$/.test(numero!)) continue;
     const extranjera = [antes, despues].some((x) => new RegExp(`^(?:${EXTRANJERA})$`).test(x));
     if (!hallados.some((h) => h.texto === numero)) hallados.push({ texto: numero!, extranjera });
@@ -186,7 +238,7 @@ function buscarMontos(plegado: string): Array<{ texto: string; extranjera: boole
 /** Bancos y billeteras frecuentes en Colombia: solo para mostrar el nombre sin configurar nada. */
 const BANCOS = [
   'Bancolombia', 'Nequi', 'Daviplata', 'Davivienda', 'BBVA', 'Banco de Bogotá', 'Banco de Occidente', 'Banco Popular',
-  'AV Villas', 'Colpatria', 'Banco Caja Social', 'Itaú', 'Banco Falabella', 'Nubank', 'Lulo', 'RappiCard', 'RappiPay',
+  'AV Villas', 'Colpatria', 'Banco Caja Social', 'Itaú', 'Banco Falabella', 'Nubank', 'Nu', 'Lulo', 'RappiCard', 'RappiPay',
   'Movii', 'dale!', 'Banco Agrario', 'Bancoomeva', 'Pichincha', 'Serfinanza', 'GNB Sudameris', 'Ualá', 'Global66',
 ];
 
@@ -253,28 +305,30 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
     texto, ignorar: motivoIgnorar(texto), operacion: null, monto: null, contraparte: '',
     banco: regla?.nombre ?? primero(BANCOS, (b) => posicion(plegado, b)) ?? '', fuente: '', ...recibido, dudas: [], frase: null,
   };
-  const propia = /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(plegado) ?? /\*+\s?(\d{4})\b/.exec(plegado);
+  const propia = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(plegado)
+    ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(plegado) ?? /\*+\s?(\d{4})\b/.exec(plegado);
   lectura.fuente = [lectura.banco, propia && `*${propia[1]}`].filter(Boolean).join(' ');
 
   let montoTexto: string | null = null;
   let fechaTexto = /(?<!\d)\d{1,4}[/-]\d{1,2}[/-]\d{2,4}(?!\d)/.exec(plegado)?.[0] ?? null;
   let horaTexto = new RegExp(HUECOS.hora!).exec(plegado)?.[1] ?? null;
-  for (const frase of soloFrase ? [soloFrase] : [...(regla?.frases ?? []), ...FRASES_GENERALES]) {
-    const c = obtener(frase.plantilla);
-    if (typeof c === 'string') continue;
-    const m = c.patron.exec(plegado) as (RegExpExecArray & { indices?: Array<[number, number]> }) | null;
-    if (!m?.indices) continue;
+  const propias = soloFrase ? [soloFrase] : (regla?.frases ?? []);
+  // De las frases del usuario vale el orden. De las generales, la que aparece antes:
+  // en "Pagaste $20.000 en X. Recibiste $500 de regalo" el movimiento es el pago.
+  const hallada = coincidir(propias, plegado)[0]
+    ?? (soloFrase ? undefined : coincidir(FRASES_GENERALES, plegado).sort((a, b) => a.m.index - b.m.index)[0]);
+  if (hallada) {
+    const { frase, c, m } = hallada;
     lectura.operacion = frase.operacion;
     lectura.frase = frase;
     c.campos.forEach((campo, i) => {
-      const [desde, hasta] = m.indices![i + 1]!;
+      const [desde, hasta] = m.indices[i + 1]!;
       const valor = texto.slice(desde, hasta);
       if (campo === 'monto') montoTexto = valor;
       else if (campo === 'contraparte') lectura.contraparte = limpiarContraparte(valor, c.abierta);
       else if (campo === 'fecha') fechaTexto = valor;
       else horaTexto = plegar(valor);
     });
-    break;
   }
 
   if (montoTexto === null) {
@@ -299,6 +353,10 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
       dudas.add('fecha');
     }
   }
+  if (DEVUELTO.test(plegado) && !propias.includes(lectura.frase!) && (lectura.operacion === null || ['compra', 'pago', 'recibo'].includes(lectura.operacion))) {
+    lectura.operacion = 'devolucion';
+  }
+  if (SOSPECHOSO.test(plegado)) dudas.add('sospechoso');
   lectura.dudas = [...dudas];
   return lectura;
 }

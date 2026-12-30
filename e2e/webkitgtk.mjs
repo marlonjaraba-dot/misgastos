@@ -100,7 +100,7 @@ try {
     await js("location.hash = '#/pendientes'");
     const id = await elemento('//input[@aria-label="Archivo de movimientos"]');
     await wd('POST', `/element/${id}/value`, { text: archivo });
-    await ve('Código o clave');
+    await ve('Código o aprobación');
     await foto('importar');
     await tocar('Importar 1 movimiento');
     await ve('Recibiste $200.000 de Ñoño Prueba. ¿A qué ingreso corresponde?');

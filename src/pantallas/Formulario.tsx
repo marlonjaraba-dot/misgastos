@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownUp, Plus, Split, Trash2, X } from 'lucide-preact';
+import { ArrowDownUp, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, clasificar, categoriaRespondida, descartar, guardarDividido, parecidos, type Parte,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, descartar, entra, guardarDividido, parecidos, parejaPropia, type Parte,
 } from '../dominio/bandeja';
 import {
-  buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerirCategoria,
+  buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
 } from '../dominio/calculos';
 import { enBogota, fechaCorta, hoy, sumarDias } from '../dominio/fechas';
 import { calcularGmf, formatearPesos } from '../dominio/montos';
@@ -20,7 +20,7 @@ import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
 import { Teclado } from '../ui/teclado';
 import { FormCategoria } from './Categorias';
-import { Pregunta, PreguntaParecido } from './Pregunta';
+import { Pregunta, PreguntaPareja, PreguntaParecido } from './Pregunta';
 
 const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
   efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
@@ -33,6 +33,15 @@ function medioPara(cuenta: Cuenta | undefined, movimientos: Movimiento[]): Medio
 }
 
 function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
+  const repetido = datos.movimientos.find((m) => m.id === consulta.get('repetir'));
+  if (repetido) {
+    const activa = (id: string | null) => datos.cuentas.some((c) => c.id === id && !c.archivada);
+    const categoria = datos.categorias.find((c) => c.id === repetido.categoriaId && !c.archivada);
+    return {
+      ...borradorDe(repetido, datos.movimientos), ...enBogota(), vinculoId: null, categoriaId: categoria?.id ?? null,
+      cuentaId: activa(repetido.cuentaId) ? repetido.cuentaId : '', cuentaDestinoId: activa(repetido.cuentaDestinoId) ? repetido.cuentaDestinoId : null,
+    };
+  }
   const vinculo = datos.movimientos.find((m) => m.id === consulta.get('gasto'));
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const reciente = [...datos.movimientos].sort((a, b) => b.creado.localeCompare(a.creado))
@@ -99,7 +108,9 @@ function Editor({ original, datos, consulta, detectado }: {
   /** El monto de la última parte es siempre lo que falta para completar el total. */
   const [partes, setPartes] = useState<Parte[] | null>(null);
   const [errores, setErrores] = useState<Errores>({});
-  const [teclado, setTeclado] = useState(!original && !detectado);
+  /** El aviso del otro banco, si esto fue una transferencia entre cuentas propias. */
+  const [pareja, setPareja] = useState<Detectado | null>(null);
+  const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf));
   const guardando = useRef(false);
@@ -141,7 +152,7 @@ function Editor({ original, datos, consulta, detectado }: {
     .filter((c) => c.tipo === b.tipo && (!c.archivada || c.id === b.categoriaId))
     .sort(porOrden);
   const sugerida = conCategoria && b.contraparte
-    ? sugerirCategoria(datos.movimientos, datos.categorias, b.tipo as 'gasto' | 'ingreso', b.contraparte)
+    ? sugerir(datos.movimientos, datos.categorias, b.tipo as 'gasto' | 'ingreso', b.contraparte)
     : null;
   const coincidencias = conCategoria || b.tipo === 'prestamo' ? buscarContrapartes(datos.movimientos, b.contraparte) : [];
   const gastoOriginal = datos.movimientos.find((m) => m.id === b.vinculoId);
@@ -151,14 +162,17 @@ function Editor({ original, datos, consulta, detectado }: {
   const elegirTipo = (tipo: TipoMovimiento) => {
     const categoria = datos.categorias.find((c) => c.id === b.categoriaId);
     // Si el dinero entró, en una transferencia la cuenta conocida es la de destino.
-    const voltear = detectado?.operacion === 'recibo' && (tipo === 'transferencia') !== (b.tipo === 'transferencia');
+    const voltear = !!detectado && entra(detectado) && (tipo === 'transferencia') !== (b.tipo === 'transferencia');
     cambiar({
       tipo, categoriaId: categoria?.tipo === tipo ? b.categoriaId : null,
       ...(voltear && (tipo === 'transferencia'
         ? { cuentaId: '', cuentaDestinoId: b.cuentaId || null }
         : { cuentaId: b.cuentaDestinoId ?? '', cuentaDestinoId: null })),
     });
-    if (tipo !== b.tipo) setPartes(null);
+    if (tipo !== b.tipo) {
+      setPartes(null);
+      setPareja(null);
+    }
   };
   const elegirCuenta = (cuentaId: string) => {
     const nueva = datos.cuentas.find((c) => c.id === cuentaId);
@@ -182,7 +196,7 @@ function Editor({ original, datos, consulta, detectado }: {
   const guardar = async () => {
     if (guardando.current) return;
     const guardado = completas ? guardarDividido(b, completas, datos) : guardarMovimiento(b, datos, original);
-    const resultado = detectado ? clasificar(detectado, guardado) : guardado;
+    const resultado = detectado ? clasificar(detectado, guardado, pareja) : guardado;
     if (!resultado.ok) {
       setErrores(resultado.errores);
       setTeclado(!!resultado.errores.monto && b.tipo !== 'ajuste');
@@ -203,6 +217,7 @@ function Editor({ original, datos, consulta, detectado }: {
     if (original && await aplicar(eliminarMovimiento(original, datos.movimientos), 'Movimiento eliminado.')) volver('movimientos');
   };
 
+  const posiblePareja = detectado && !pareja && !parecidos(detectado, datos).length ? parejaPropia(detectado, datos) : null;
   const segmento = b.tipo === 'devolucion' || b.tipo === 'prestamo' ? 'otro' : b.tipo;
   return (
     <main class="formulario">
@@ -219,6 +234,8 @@ function Editor({ original, datos, consulta, detectado }: {
             {parecidos(detectado, datos).slice(0, 1).map((p) => (
               <PreguntaParecido key={p.otro.id} d={detectado} parecido={p} datos={datos} onResuelto={(queda) => { if (queda !== detectado.id) volver('pendientes'); }} />
             ))}
+            {posiblePareja && <PreguntaPareja d={detectado} otro={posiblePareja} onSi={() => { setPartes(null); setPareja(posiblePareja); cambiar(borradorPareja(detectado, posiblePareja, datos)); }} />}
+            {pareja && <p class="ayuda">Al guardar se resuelven los dos avisos con una sola transferencia.</p>}
             <div class="fichas" role="group" aria-label="Otras opciones">
               {b.tipo !== 'transferencia' && <button type="button" onClick={() => elegirTipo('transferencia')}>Es entre mis cuentas</button>}
               <button type="button" class="peligro" onClick={noEsMio}>Descartar</button>
@@ -310,10 +327,10 @@ function Editor({ original, datos, consulta, detectado }: {
           </div>
         )}
 
-        {sugerida && !partes && sugerida.id !== b.categoriaId && (
-          <button type="button" class="sugerencia" onClick={() => cambiar({ categoriaId: sugerida.id })}>
-            <Ficha icono={sugerida.icono} color={sugerida.color} tam={36} />
-            <span><strong>¿{sugerida.nombre}?</strong><small>La usaste la última vez con {b.contraparte.trim()}</small></span>
+        {sugerida && !partes && sugerida.categoria.id !== b.categoriaId && (
+          <button type="button" class="sugerencia" onClick={() => cambiar({ categoriaId: sugerida.categoria.id })}>
+            <Ficha icono={sugerida.categoria.icono} color={sugerida.categoria.color} tam={36} />
+            <span><strong>¿{sugerida.categoria.nombre}?</strong><small>La usaste la última vez con {sugerida.con}</small></span>
             <b>Usar</b>
           </button>
         )}
@@ -392,6 +409,9 @@ function Editor({ original, datos, consulta, detectado }: {
           </div>
         )}
 
+        {original && (original.tipo === 'gasto' || original.tipo === 'ingreso' || original.tipo === 'transferencia') && !original.cargo && (
+          <button type="button" class="boton ancho" onClick={() => ir(`nuevo?repetir=${original.id}`)}><Repeat size={18} /> Repetir con fecha de hoy</button>
+        )}
         {original?.tipo === 'gasto' && (
           <section>
             <div class="seccion"><h2>Devoluciones</h2></div>

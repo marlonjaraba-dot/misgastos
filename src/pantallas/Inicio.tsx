@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks';
 import { Bell, ChevronRight, Inbox, Smartphone } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, resumir } from '../dominio/calculos';
-import { hoy, mesDe, nombreMes, semanaDe } from '../dominio/fechas';
+import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { porOrden } from '../dominio/operaciones';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
@@ -28,6 +28,8 @@ export function Inicio() {
     devuelto: devueltoPorGasto(datos.movimientos),
   }), [datos, dia]);
   const porClasificar = pendientes(datos);
+  // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
+  const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
   const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const nueva = datos.movimientos.length === 0;
 
@@ -74,7 +76,7 @@ export function Inicio() {
         <Inbox size={22} aria-hidden="true" />
         <span>
           <strong>Por clasificar</strong>
-          <small>{porClasificar.length ? 'Sin contar en tus totales' : 'Importar pagos y SMS de Atajos'}</small>
+          <small>{porClasificar.length ? 'Sin contar en tus totales' : ultimoAviso ? `Último aviso importado: ${/^\D+$/.test(etiquetaDia(ultimoAviso)) ? etiquetaDia(ultimoAviso).toLowerCase() : fechaCorta(ultimoAviso)}` : 'Importar pagos y SMS de Atajos'}</small>
         </span>
         {porClasificar.length > 0 && <b class="contador cifra" aria-label={`${porClasificar.length} pendientes`}>{porClasificar.length}</b>}
         <ChevronRight size={20} aria-hidden="true" />

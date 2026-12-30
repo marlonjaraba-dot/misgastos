@@ -53,11 +53,11 @@ Las acciones 1 a 4 son las de la prueba, con dos cambios: el número que se ocul
 | `fecha` | **Fecha actual**, con formato **ISO 8601** y la hora incluida ⚠️ |
 | `texto` | **Texto actualizado** (el resultado de la acción 1) |
 
-**Acción 5: «archivo de texto».** Elige la que **agrega** texto, no la que guarda o reemplaza un archivo.
+**Acción 5: «Anexar al final».** Así aparece en iOS 27; en otras versiones puede llamarse «Agregar a archivo de texto». Es la que **agrega** texto, no la que guarda o reemplaza un archivo.
 
 - Texto: **Diccionario**
-- Ruta del archivo: `misgastos-movimientos.txt`
-- **Crear línea nueva**: activado ⚠️
+- **Ruta de archivo**: `misgastos-movimientos.txt`
+- **Crear línea nueva**: activado
 
 Aquí el movimiento ya está a salvo. Si no respondes la pregunta, queda pendiente en la app.
 
@@ -96,7 +96,7 @@ La primera opción será **Después**.
 
 ### 2C. Decirle cuándo ejecutarse
 
-Usa textos que solo aparezcan en mensajes de movimientos. Por ejemplo: `transferencia exitosa`, `recibiste`, `transferiste`, `compraste`, `retiraste`. Mira tus SMS y copia las palabras de tu banco.
+Usa textos que solo aparezcan en mensajes de movimientos. Por ejemplo: `recibiste`, `compraste`, `pagaste`, `transferiste`, `retiraste` o `transferencia exitosa`. Mira tus SMS y copia las palabras de tu banco: si falta una, esos movimientos no se guardan.
 
 > Evita filtrar **solo** por remitente: también guardaría códigos de verificación y publicidad. La app los aparta, pero quedarían escritos en el archivo.
 
@@ -115,6 +115,20 @@ Usa textos que solo aparezcan en mensajes de movimientos. Por ejemplo: `transfer
 4. Repite con cada texto.
 
 Si un SMS contiene dos de tus textos, el atajo se ejecuta dos veces. La app te preguntará si es el mismo movimiento.
+
+### 2D. Opcional: apps que avisan sin SMS (iOS 27)
+
+Nequi, Nu y otras apps pueden avisar con una notificación en vez de un SMS. Desde iOS 27, Atajos tiene el disparador **Notificación**: eliges la app y puedes filtrar por título, subtítulo o mensaje 🍏.
+
+⚠️ No lo he probado en un iPhone, y las fuentes no coinciden en cuánto texto entrega. Haz primero una prueba con una sola app:
+
+1. Duplica **MisGastos SMS** y llámalo **MisGastos avisos**.
+2. Quita sus automatizaciones y agrega **Notificación**, con la app y una palabra como `recibiste` o `pagaste`.
+3. En la acción 1, en vez de **Entrada del atajo**, escribe el nombre de la app, dos puntos y el **Título** y el **Mensaje** de la notificación. Por ejemplo: `Nequi: ` + **Título** + `. ` + **Mensaje**.
+4. Deja `tipo` en `sms`: la app lo lee igual.
+5. Espera un aviso real e importa el archivo.
+
+Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
 ## 3. Atajo para Apple Pay
 
@@ -166,7 +180,9 @@ Al terminar, desactiva las automatizaciones de la prueba de la fase 0 para que n
 
 La primera vez que uses cada tarjeta o banco, la app te pide la cuenta. Después la recuerda, y los movimientos con respuesta se guardan directamente al importar.
 
-**Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco.
+Si pasas dinero entre dos bancos tuyos, llegan dos avisos. La app te pregunta si fue entre tus cuentas y guarda una sola transferencia.
+
+**Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco. Si un mensaje trae un enlace o te pide aceptar un dinero, la app te avisa de que puede ser una estafa.
 
 ### Opcional: pegar en vez de buscar el archivo
 
@@ -198,7 +214,7 @@ Solo con Apple Intelligence e iOS 27 🍏. Toca **+** en Atajos y pega el texto.
 **SMS**
 
 ```text
-Cuando reciba un mensaje que contenga "recibiste", "transferiste", "transferencia exitosa", "compraste" o "retiraste":
+Cuando reciba un mensaje que contenga "recibiste", "compraste", "pagaste", "transferiste", "transferencia exitosa" o "retiraste":
 1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
@@ -248,5 +264,5 @@ Una línea JSON por evento. Estos ejemplos son inventados:
 
 ## Fuentes
 
-- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
-- Terceros: [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)
+- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
+- Terceros: [avisos que no llegan a Atajos](https://notikeep.app/en/ios-27-notification-automation-not-working/), [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)

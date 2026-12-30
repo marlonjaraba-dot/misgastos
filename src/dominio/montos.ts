@@ -53,7 +53,9 @@ export function interpretarMonto(texto: string): MontoInterpretado {
     if (!esMontoValido(valor) || valor === 0) return INVALIDO;
     // "50.00" puede ser 50 pesos o un "50.000" incompleto.
     const muyPequeno = decimales !== '' && base < 1000;
-    return { estado: hayCentavos || muyPequeno ? 'dudoso' : 'seguro', valor };
+    // "$41.565,60" es claro: se redondea al peso.
+    const incompleto = hayCentavos && decimales.length !== 2;
+    return { estado: incompleto || muyPequeno ? 'dudoso' : 'seguro', valor };
   };
 
   const separadores = limpio.match(/[.,]/g) ?? [];

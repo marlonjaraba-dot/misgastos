@@ -169,7 +169,7 @@ function Resultado({ l }: { l: Lectura }) {
   const filas: Array<[string, string]> = [
     ['Qué pasó', l.operacion ? NOMBRE_OPERACION[l.operacion] : 'No se entiende'],
     ['Monto', l.monto === null ? 'No se entiende' : formatearPesos(l.monto)],
-    [l.operacion === 'compra' ? 'Comercio' : 'Persona', l.contraparte || 'No aparece'],
+    [l.operacion === 'compra' || l.operacion === 'devolucion' ? 'Comercio' : 'Persona', l.contraparte || 'No aparece'],
     ['Banco o cuenta', l.fuente || 'No aparece'],
     ['Fecha', `${etiquetaDia(l.fecha)}, ${l.hora}`],
   ];

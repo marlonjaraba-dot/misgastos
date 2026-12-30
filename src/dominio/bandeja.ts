@@ -1,5 +1,5 @@
 import type { Cambio, Categoria, Cuenta, Datos, Detectado, Id, Medio, Movimiento, ReglaBanco, TipoMovimiento } from './tipos';
-import { compararRecientes, efectos, normalizar, sugerirCategoria } from './calculos';
+import { compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
 import { formatearPesos } from './montos';
 import { guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
 import { leerSms, plegar } from './sms';
@@ -11,10 +11,11 @@ export const pendientes = (datos: Datos): Detectado[] =>
     .filter((d) => d.estado === 'pendiente')
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora) || a.id.localeCompare(b.id));
 
-export const entra = (d: Detectado): boolean | null => (d.operacion === null ? null : d.operacion === 'recibo');
+export const entra = (d: Detectado): boolean | null =>
+  (d.operacion === null ? null : d.operacion === 'recibo' || d.operacion === 'devolucion');
 
 const TIPO: Record<NonNullable<Detectado['operacion']>, TipoMovimiento> = {
-  compra: 'gasto', pago: 'gasto', envio: 'gasto', recibo: 'ingreso', retiro: 'transferencia', pago_tarjeta: 'transferencia',
+  compra: 'gasto', pago: 'gasto', envio: 'gasto', recibo: 'ingreso', devolucion: 'devolucion', retiro: 'transferencia', pago_tarjeta: 'transferencia',
 };
 
 export function describirDetectado(d: Detectado): string {
@@ -25,6 +26,7 @@ export function describirDetectado(d: Detectado): string {
     case 'pago': return `Pagaste ${m}${con('a')}.`;
     case 'envio': return `Transferiste ${m}${con('a')}.`;
     case 'recibo': return `Recibiste ${m}${con('de')}.`;
+    case 'devolucion': return `Te devolvieron ${m}${con('de')}.`;
     case 'retiro': return `Retiraste ${m}${con('en')}.`;
     case 'pago_tarjeta': return `Pagaste ${m} a tu tarjeta de crédito.`;
     default: return d.origen === 'otro' ? 'Una línea del archivo no se entiende.' : 'No entendí este mensaje.';
@@ -34,12 +36,29 @@ export function describirDetectado(d: Detectado): string {
 export function pregunta(d: Detectado): string {
   switch (d.operacion) {
     case 'recibo': return '¿A qué ingreso corresponde?';
+    case 'devolucion': return '¿De qué gasto es la devolución?';
     case 'retiro': return '¿A qué cuenta pasó el efectivo?';
     case 'pago_tarjeta': return '¿De qué cuenta salió?';
     case null: return '¿Qué movimiento es?';
     default: return '¿A qué gasto corresponde?';
   }
 }
+
+const movimientosPorId = recordar((lista: Movimiento[]) => new Map(lista.map((m) => [m.id, m])));
+const agrupar = <T,>(lista: T[], clave: (x: T) => string | number | null): Map<string | number, T[]> => {
+  const mapa = new Map<string | number, T[]>();
+  for (const x of lista) {
+    const k = clave(x);
+    if (k !== null) mapa.set(k, [...(mapa.get(k) ?? []), x]);
+  }
+  return mapa;
+};
+const movimientosPorMonto = recordar((lista: Movimiento[]) => agrupar(lista, (m) => m.monto));
+const deteccion = recordar((lista: Detectado[]) => ({
+  porMonto: agrupar(lista, (d) => d.monto),
+  clasificadosPorFuente: agrupar(lista, (d) => (d.estado === 'clasificado' && d.fuente ? normalizar(d.fuente) : null)),
+  movimientos: new Set(lista.flatMap((d) => d.movimientoIds)),
+}));
 
 export interface CuentaProbable {
   cuenta: Cuenta;
@@ -55,23 +74,22 @@ export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const deRegla = activa(regla?.cuentaId);
   if (deRegla) return { cuenta: deRegla, segura: true };
   const clave = normalizar(d.fuente);
-  const porId = new Map(datos.movimientos.map((m) => [m.id, m]));
-  const anteriores = datos.detectados
-    .filter((x) => clave && x.estado === 'clasificado' && normalizar(x.fuente) === clave)
+  const porId = movimientosPorId(datos.movimientos);
+  const anteriores = (deteccion(datos.detectados).clasificadosPorFuente.get(clave) ?? [])
     .flatMap((x) => {
       const m = porId.get(x.movimientoIds[0] ?? '');
       // En un ingreso detectado que se guardó como transferencia, la cuenta propia es la de destino.
-      return m ? [{ m, id: x.operacion === 'recibo' && m.cuentaDestinoId ? m.cuentaDestinoId : m.cuentaId }] : [];
+      return m ? [{ m, id: entra(x) && m.cuentaDestinoId ? m.cuentaDestinoId : m.cuentaId }] : [];
     })
     .sort((a, b) => compararRecientes(a.m, b.m));
   const usada = anteriores.map((a) => activa(a.id)).find(Boolean);
   if (usada) return { cuenta: usada, segura: true };
   // Cuentas que se llaman como el banco o la tarjeta, o que el mensaje nombra.
   const limpio = (t: string) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
-  const candidatas = activas.filter((c) => c.tipo !== 'efectivo' && limpio(c.nombre).length > 4);
+  const candidatas = activas.filter((c) => c.tipo !== 'efectivo' && limpio(c.nombre).length > 3);
   const banco = limpio(d.banco || d.fuente);
   const porNombre = candidatas.filter((c) => limpio(d.fuente).includes(limpio(c.nombre)) || (banco.trim() && limpio(c.nombre).includes(banco)));
-  const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(d.texto).includes(limpio(c.nombre)));
+  const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(c.nombre).length > 4 && limpio(d.texto).includes(limpio(c.nombre)));
   return iguales.length === 1 ? { cuenta: iguales[0]!, segura: false } : null;
 }
 
@@ -91,11 +109,18 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
   };
   const categoria = categoriaRespondida(d, datos);
   const tipo = categoria?.tipo ?? (d.operacion ? TIPO[d.operacion] : 'gasto');
+  // El gasto más reciente en ese comercio que todavía admita la devolución. Se puede cambiar.
+  const comercio = palabrasComercio(d.contraparte).join(' ');
+  const devuelto = tipo === 'devolucion' && comercio ? devueltoPorGasto(datos.movimientos) : null;
+  const gasto = devuelto && datos.movimientos
+    .filter((m) => m.tipo === 'gasto' && !m.cargo && m.fecha <= d.fecha && m.monto - (devuelto.get(m.id) ?? 0) >= (d.monto ?? 0)
+      && palabrasComercio(m.contraparte).join(' ') === comercio)
+    .sort(compararRecientes)[0];
   return {
     tipo, monto: d.monto ?? 0, fecha: d.fecha, hora: d.hora, categoriaId: categoria?.id ?? null,
     contraparte: d.contraparte, medio: medioDe(d), cuentaId: propia,
     cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? unica('tarjeta') : null,
-    nota: '', cuotas: null, vinculoId: null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
+    nota: '', cuotas: null, vinculoId: gasto?.id ?? null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
     clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0,
   };
 }
@@ -103,8 +128,8 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
 /** Categoría elegida en Atajos, si todavía existe. */
 export function categoriaRespondida(d: Detectado, datos: Datos): Categoria | null {
   const tipo = d.operacion ? TIPO[d.operacion] : null;
-  // Un retiro o el pago de la tarjeta es una transferencia propia: no lleva categoría.
-  if (!d.respuesta || tipo === 'transferencia') return null;
+  // Un retiro o el pago de la tarjeta es una transferencia propia, y una devolución usa la de su gasto.
+  if (!d.respuesta || tipo === 'transferencia' || tipo === 'devolucion') return null;
   const clave = normalizar(d.respuesta);
   const iguales = datos.categorias.filter((c) => !c.archivada && normalizar(c.nombre) === clave);
   return iguales.find((c) => c.tipo === tipo) ?? (tipo === null && iguales.length === 1 ? iguales[0]! : null);
@@ -120,7 +145,7 @@ export function categoriaSugerida(d: Detectado, datos: Datos): Categoria | null 
 
 /** Se puede guardar con un toque: no hay dudas, ni parecidos, y la cuenta ya la elegiste antes. */
 export const estaCompleto = (d: Detectado, datos: Datos): boolean =>
-  !d.dudas.length && d.monto !== null && !!cuentaPara(d, datos)?.segura && !parecidos(d, datos).length;
+  !d.dudas.length && d.monto !== null && !!cuentaPara(d, datos)?.segura && !parecidos(d, datos).length && !parejaPropia(d, datos);
 
 const resolver = (d: Detectado, parcial: Partial<Detectado>): Cambio => ({
   almacen: 'detectados',
@@ -131,12 +156,15 @@ const resolver = (d: Detectado, parcial: Partial<Detectado>): Cambio => ({
 
 export const descartar = (d: Detectado): Cambio[] => [resolver(d, { estado: 'descartado' })];
 
-/** Marca el detectado como resuelto con los movimientos que se acaban de crear. */
-export function clasificar(d: Detectado, resultado: Resultado): Resultado {
+/**
+ * Marca el detectado como resuelto con los movimientos que se acaban de crear.
+ * `pareja` es el aviso del otro banco cuando la transferencia fue entre cuentas propias.
+ */
+export function clasificar(d: Detectado, resultado: Resultado, pareja: Detectado | null = null): Resultado {
   if (!resultado.ok) return resultado;
   const movimientoIds = resultado.cambios.flatMap((c) =>
     (c.almacen === 'movimientos' && c.despues && !c.despues.cargo ? [c.despues.id] : []));
-  return { ...resultado, cambios: [...resultado.cambios, resolver(d, { estado: 'clasificado', movimientoIds })] };
+  return { ...resultado, cambios: [...resultado.cambios, ...[d, ...(pareja ? [pareja] : [])].map((x) => resolver(x, { estado: 'clasificado', movimientoIds }))] };
 }
 
 export interface Parte {
@@ -189,8 +217,9 @@ export function parecidos(d: Detectado, datos: Datos): Parecido[] {
   const lado = entra(d);
   const cuando = minutos(d);
   const distintos = (id: Id) => d.distintoDe.includes(id);
-  const deDetectados = datos.detectados.filter((o) => {
-    if (o.id === d.id || o.monto !== d.monto || distintos(o.id) || o.distintoDe.includes(d.id)) return false;
+  const indice = deteccion(datos.detectados);
+  const deDetectados = (indice.porMonto.get(d.monto) ?? []).filter((o) => {
+    if (o.id === d.id || distintos(o.id) || o.distintoDe.includes(d.id)) return false;
     if (o.estado !== 'pendiente' && o.estado !== 'clasificado') return false;
     const otroLado = entra(o);
     if (lado !== null && otroLado !== null && lado !== otroLado) return false;
@@ -200,9 +229,8 @@ export function parecidos(d: Detectado, datos: Datos): Parecido[] {
       ? diferencia <= 2 && normalizar(o.contraparte) === normalizar(d.contraparte)
       : diferencia <= MINUTOS_DETECTADOS;
   });
-  const deAtajos = new Set(datos.detectados.flatMap((x) => x.movimientoIds));
-  const aMano = datos.movimientos.filter((m) => {
-    if (m.monto !== d.monto || m.cargo || m.tipo === 'ajuste' || deAtajos.has(m.id) || distintos(m.id)) return false;
+  const aMano = (movimientosPorMonto(datos.movimientos).get(d.monto) ?? []).filter((m) => {
+    if (m.cargo || m.tipo === 'ajuste' || indice.movimientos.has(m.id) || distintos(m.id)) return false;
     const suma = efectos(m)[0]![1] > 0;
     if (m.tipo !== 'transferencia' && lado !== null && suma !== lado) return false;
     return Math.abs(minutos(m) - cuando) <= MINUTOS_MANUAL;
@@ -211,6 +239,30 @@ export function parecidos(d: Detectado, datos: Datos): Parecido[] {
     ...deDetectados.map((otro): Parecido => ({ tipo: 'detectado', otro })),
     ...aMano.map((otro): Parecido => ({ tipo: 'movimiento', otro })),
   ];
+}
+
+const MINUTOS_PAREJA = 15;
+/**
+ * Al pasar dinero de un banco propio a otro llegan dos avisos: salió de uno y
+ * entró al otro. Por separado contarían como un gasto y un ingreso que no existen.
+ */
+export function parejaPropia(d: Detectado, datos: Datos): Detectado | null {
+  const sale = (x: Detectado) => x.operacion === 'envio' || x.operacion === 'pago';
+  if (d.monto === null || !(sale(d) || d.operacion === 'recibo')) return null;
+  const lejos = (o: Detectado) => Math.abs(minutos(o) - minutos(d));
+  return (deteccion(datos.detectados).porMonto.get(d.monto) ?? [])
+    .filter((o) => o.estado === 'pendiente' && (sale(d) ? o.operacion === 'recibo' : sale(o)) && lejos(o) <= MINUTOS_PAREJA
+      && !(d.fuente && normalizar(d.fuente) === normalizar(o.fuente)) && !d.distintoDe.includes(o.id) && !o.distintoDe.includes(d.id))
+    .sort((a, b) => lejos(a) - lejos(b))[0] ?? null;
+}
+
+/** La transferencia que explican los dos avisos. Las cuentas que no se conocen quedan por elegir. */
+export function borradorPareja(d: Detectado, otro: Detectado, datos: Datos): Partial<Borrador> {
+  const [sale, llega] = d.operacion === 'recibo' ? [otro, d] : [d, otro];
+  const cuenta = (x: Detectado) => cuentaPara(x, datos)?.cuenta.id ?? null;
+  const cuentaId = cuenta(sale) ?? '';
+  const destino = cuenta(llega);
+  return { tipo: 'transferencia', categoriaId: null, cuentaId, cuentaDestinoId: destino === cuentaId ? null : destino };
 }
 
 export const sonDistintos = (d: Detectado, otro: Id): Cambio[] => [

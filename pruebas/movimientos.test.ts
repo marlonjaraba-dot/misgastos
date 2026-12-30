@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buscarContrapartes, calcularSaldos, resumir, saldosPrestamos, sugerirCategoria } from '../src/dominio/calculos';
+import { buscarContrapartes, calcularSaldos, palabrasComercio, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
 import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
 import {
   ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador,
@@ -147,6 +147,26 @@ describe('categorías', () => {
     const archivada = { ...datos, categorias: datos.categorias.map((c) => (c.id === 'cat-restaurantes' ? { ...c, archivada: true } : c)) };
     expect(sugerir('gasto', archivada)).toBe('cat-mercado');
     expect(buscarContrapartes(datos.movimientos, 'fict')).toEqual(['cafe ficticio']);
+  });
+  it('reconoce la misma cadena escrita de otra forma, sin mezclar comercios', () => {
+    expect(palabrasComercio('ÉXITO CALLE 80')).toEqual(['exito']);
+    expect(palabrasComercio('MERCADOPAGO*LUZ FALSA SAS')).toEqual(['luz', 'falsa']);
+    expect(palabrasComercio('D1')).toEqual(['d1']);
+    let { datos } = registrar(datosPrueba(), { contraparte: 'ÉXITO CALLE 80', categoriaId: 'cat-mercado' });
+    datos = registrar(datos, { contraparte: 'VIAJES*IDA', categoriaId: 'cat-transporte' }).datos;
+    datos = registrar(datos, { contraparte: 'Tienda Azul', categoriaId: 'cat-hogar' }).datos;
+    datos = registrar(datos, { contraparte: 'Farma Norte', categoriaId: 'cat-salud' }).datos;
+    const con = (c: string) => sugerir(datos.movimientos, datos.categorias, 'gasto', c);
+    expect(con('EXITO UNICENTRO')).toMatchObject({ categoria: { id: 'cat-mercado' }, con: 'ÉXITO CALLE 80' });
+    expect(con('Viajes *Vuelta')?.categoria.id).toBe('cat-transporte');
+    expect(con('Tienda Roja')).toBeNull();
+    expect(con('Tienda')).toBeNull();
+    // Una sola sede no basta para suponer que otra es igual.
+    expect(con('Farma Sur')).toBeNull();
+    datos = registrar(datos, { contraparte: 'Farma Centro', categoriaId: 'cat-salud' }).datos;
+    expect(con('Farma Sur')?.categoria.id).toBe('cat-salud');
+    datos = registrar(datos, { contraparte: 'Farma Oriente', categoriaId: 'cat-hogar' }).datos;
+    expect(con('Farma Sur')).toBeNull();
   });
   it('al eliminar una en uso mueve sus movimientos', () => {
     const { datos } = registrar(datosPrueba(), {});

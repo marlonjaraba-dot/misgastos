@@ -29,7 +29,7 @@ test('importar: vista previa, contador, sin contar en totales y sin repetir', as
   const hoja = page.getByRole('dialog', { name: 'Vista previa' });
   await expect(hoja).toContainText('Quedan por clasificar (7)');
   await expect(hoja).toContainText('No parecen movimientos (2)');
-  await expect(hoja).toContainText('Código o clave');
+  await expect(hoja).toContainText('Código o aprobación');
   await expect(hoja).toContainText('Transacción no realizada');
   await hoja.getByRole('button', { name: 'Importar 7 movimientos' }).click();
   await expect(page.getByRole('article')).toHaveCount(7);
@@ -54,6 +54,8 @@ test('clasificar, corregir, dividir, transferir, descartar y deshacer', async ({
 
   await tarjeta(page, 'PERSONA PRUEBA').getByRole('link').click();
   await expect(page.getByText('Un SMS no confirma que el dinero se haya movido')).toBeVisible();
+  await page.getByText('Ver mensaje').click();
+  await expect(page.locator('blockquote')).toContainText('Recibiste $200.000');
   await expect(page.getByLabel('Cuenta')).toHaveValue('billetera');
   await page.getByRole('button', { name: 'Ventas' }).click();
   await page.getByRole('button', { name: 'Guardar ingreso' }).click();
@@ -63,7 +65,7 @@ test('clasificar, corregir, dividir, transferir, descartar y deshacer', async ({
 
   // Dividir: la última parte se calcula sola. El enlace del SMS no se puede abrir.
   await tarjeta(page, 'Ñoño Prueba').getByRole('link').click();
-  await page.getByText('Ver mensaje').click();
+  await expect(page.getByText('Puede ser una estafa')).toBeVisible();
   await expect(page.locator('blockquote')).toContainText('Dudas en [enlace]');
   await expect(page.locator('blockquote a')).toHaveCount(0);
   await page.getByLabel('Cuenta').selectOption('banco');
@@ -203,4 +205,39 @@ test('entiende las líneas que el atajo escribió como texto', async ({ page }) 
   await elegirArchivo(page, '{{"v": 1, "tipo": "sms", "id": "texto-1", "fecha": "2026-01-15T16:49:48-05:00", "texto": "PRUEBA MISGASTOS: Recibiste $50.000 de "María Ñáñez" en tu cuenta ***"}}\n');
   await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
   await expect(tarjeta(page, 'Recibiste $50.000 de María Ñáñez. ¿A qué ingreso corresponde?')).not.toContainText('Hay datos por revisar');
+});
+
+test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un gasto', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/misgastos/#/');
+  const antes = await tiquete(page).innerText();
+  await page.goto('/misgastos/#/pendientes');
+  const sms = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: new Date().toISOString(), texto });
+  await elegirArchivo(page, [
+    sms('par-1', 'Banco Ficticio: Transferiste $70.000 desde tu cuenta *0000 a la cuenta *1111'),
+    sms('par-2', 'Nequi: Recibiste $70.000 de PERSONA PRUEBA'),
+  ].join('\n'));
+  await page.getByRole('button', { name: 'Importar 2 movimientos' }).click();
+  await expect(page.getByText('Puede ser entre tus cuentas')).toHaveCount(2);
+  await tarjeta(page, 'PERSONA PRUEBA').getByRole('link').click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const cuadro = page.getByLabel('Posible transferencia propia');
+  await expect(cuadro).toContainText('Transferiste $70.000 a Cuenta *1111.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole('button', { name: 'Sí, es mío' }).click();
+  await expect(page.getByLabel('Sale de')).toHaveValue('banco');
+  await expect(page.getByLabel('Entra a')).toHaveValue('billetera');
+  await page.getByRole('button', { name: 'Guardar transferencia' }).click();
+  await expect(page.getByText('No queda nada por clasificar.')).toBeVisible();
+  await page.goto('/misgastos/#/');
+  expect(await tiquete(page).innerText()).toBe(antes);
+  await expect(page.getByText('Último aviso importado: hoy')).toBeVisible();
+
+  await page.getByRole('link', { name: /Café de Prueba/ }).click();
+  await page.getByRole('button', { name: 'Repetir con fecha de hoy' }).click();
+  await expect(page.getByRole('heading', { name: 'Nuevo movimiento' })).toBeVisible();
+  await expect(page.getByLabel('Dónde o a quién')).toHaveValue('Café de Prueba');
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await page.goto('/misgastos/#/movimientos');
+  await expect(page.getByRole('link', { name: /Café de Prueba/ })).toHaveCount(2);
 });

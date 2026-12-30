@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { Check, ChevronRight, ClipboardPaste, CopyCheck, FileUp, TriangleAlert } from 'lucide-preact';
+import { ArrowDownUp, Check, ChevronRight, ClipboardPaste, CopyCheck, FileUp, TriangleAlert } from 'lucide-preact';
 import {
-  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, estaCompleto, parecidos, pendientes, pregunta,
+  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
 import { cambiosImportacion, prepararImportacion, type Previa } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
@@ -72,7 +72,7 @@ export function Pendientes() {
 
 function icono(d: Detectado): Parameters<typeof Ficha>[0] {
   if (d.operacion === null) return { icono: 'puntos', color: 'gris' };
-  return d.operacion === 'recibo' ? { icono: 'billete', color: 'verde' }
+  return entra(d) ? { icono: 'billete', color: 'verde' }
     : d.origen === 'applepay' ? { icono: 'tarjeta', color: 'azul' }
       : d.operacion === 'retiro' || d.operacion === 'pago_tarjeta' ? { icono: 'repetir', color: 'petroleo' } : { icono: 'recibo', color: 'naranja' };
 }
@@ -81,6 +81,7 @@ function Tarjeta({ d, datos }: { d: Detectado; datos: Datos }) {
   const sugerida = categoriaSugerida(d, datos);
   const directa = sugerida && estaCompleto(d, datos) ? sugerida : null;
   const hayParecido = parecidos(d, datos).length > 0;
+  const hayPareja = !hayParecido && !!parejaPropia(d, datos);
   const confirmar = async (c: Categoria) => {
     const actuales = datosActuales();
     const r = clasificar(d, guardarMovimiento({ ...borradorDetectado(d, actuales), categoriaId: c.id }, actuales));
@@ -94,8 +95,9 @@ function Tarjeta({ d, datos }: { d: Detectado; datos: Datos }) {
         <span class="tarjeta-texto">
           <span><strong>{describirDetectado(d)}</strong> {pregunta(d)}</span>
           <small>{detalleDetectado(d)}{directa && ` · ${cuentaPara(d, datos)!.cuenta.nombre}`}</small>
-          {d.dudas.length > 0 && <small class="marca"><TriangleAlert size={15} aria-hidden="true" /> Hay datos por revisar</small>}
+          {d.dudas.length > 0 && <small class="marca"><TriangleAlert size={15} aria-hidden="true" /> {d.dudas.includes('sospechoso') ? 'Puede ser una estafa' : 'Hay datos por revisar'}</small>}
           {hayParecido && <small class="marca"><CopyCheck size={15} aria-hidden="true" /> Puede estar repetido</small>}
+          {hayPareja && <small class="marca"><ArrowDownUp size={15} aria-hidden="true" /> Puede ser entre tus cuentas</small>}
         </span>
         <ChevronRight size={20} aria-hidden="true" />
       </a>
@@ -134,7 +136,7 @@ function VistaPrevia({ previa, datos, onCerrar }: { previa: Previa; datos: Datos
         <small>{detalle}</small>
         {d.dudas.length > 0 && <small class="marca"><TriangleAlert size={15} aria-hidden="true" /> Revisar</small>}
       </span>
-      <span class={`fila-monto cifra ${d.operacion === 'recibo' ? 'entra' : ''}`}>{d.monto === null ? '¿?' : `${d.operacion === 'recibo' ? '+' : d.operacion ? '−' : ''}${formatearPesos(d.monto)}`}</span>
+      <span class={`fila-monto cifra ${entra(d) ? 'entra' : ''}`}>{d.monto === null ? '¿?' : `${entra(d) ? '+' : d.operacion ? '−' : ''}${formatearPesos(d.monto)}`}</span>
     </div>
   );
   const sobran = (n: number) => n > MAXIMO_FILAS && <p class="ayuda">Y {n - MAXIMO_FILAS} más.</p>;

@@ -42,11 +42,13 @@ export const NOMBRE_OPERACION: Record<Operacion, string> = {
   pago: 'Pago',
   envio: 'Transferencia enviada',
   recibo: 'Dinero recibido',
+  devolucion: 'Devolución de una compra',
   retiro: 'Retiro de efectivo',
   pago_tarjeta: 'Pago de tarjeta de crédito',
 };
 
 export const NOMBRE_DUDA: Record<Duda, string> = {
+  sospechoso: 'Trae un enlace o te pide confirmar algo. Puede ser una estafa: revisa en la app de tu banco.',
   linea: 'La línea del archivo está incompleta o dañada.',
   interpretacion: 'Ninguna frase conocida coincide del todo. Compara con el mensaje.',
   monto: 'El monto no es claro.',

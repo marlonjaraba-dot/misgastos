@@ -104,24 +104,95 @@ export function compararRecientes(a: Movimiento, b: Movimiento): number {
   );
 }
 
-/** Última categoría usada con ese comercio o persona, si sigue activa. */
-export function sugerirCategoria(
-  movimientos: Movimiento[],
-  categorias: Categoria[],
-  tipo: TipoCategoria,
-  contraparte: string,
-): Categoria | null {
+/**
+ * Guarda el resultado de `crear` mientras la lista sea la misma. Las pantallas
+ * preguntan lo mismo por cada pendiente y recorrer todo cada vez se nota.
+ */
+export function recordar<T extends object, R>(crear: (lista: T[]) => R): (lista: T[]) => R {
+  const guardados = new WeakMap<T[], { largo: number; valor: R }>();
+  return (lista) => {
+    const previo = guardados.get(lista);
+    if (previo?.largo === lista.length) return previo.valor;
+    const valor = crear(lista);
+    guardados.set(lista, { largo: lista.length, valor });
+    return valor;
+  };
+}
+
+/** Pasarelas que se anteponen al comercio: "MERCADOPAGO*TIENDA". */
+const PASARELA = /^(?:mercado ?pago|merpago|mp|bold|pay ?u|wompi|epayco|dlo|sumup|paypal|placetopay)\s*\*\s*(?=\S)/;
+const RELLENO = new Set(['sas', 'sa', 'ltda', 'calle', 'cll', 'carrera', 'cra', 'kr', 'avenida', 'av', 'local', 'sede', 'suc', 'sucursal', 'colombia', 'col', 'bogota', 'medellin', 'cali']);
+/** Palabras con las que empiezan comercios que no tienen relación entre sí. */
+const GENERICAS = new Set([
+  'almacen', 'bar', 'cafe', 'cafeteria', 'casa', 'centro', 'clinica', 'club', 'colegio', 'comercializadora', 'cooperativa', 'corporacion',
+  'distribuidora', 'drogueria', 'edificio', 'estacion', 'farmacia', 'ferreteria', 'fundacion', 'grupo', 'hotel', 'inversiones', 'las', 'los',
+  'mercado', 'mini', 'minimercado', 'nueva', 'nuevo', 'pago', 'panaderia', 'papeleria', 'parque', 'parqueadero', 'peluqueria', 'restaurante',
+  'san', 'santa', 'super', 'supermercado', 'taller', 'tienda', 'universidad', 'cuenta',
+]);
+
+/** Palabras que identifican al comercio, sin sede, dirección ni códigos: "EXITO CALLE 80" → exito. */
+export function palabrasComercio(nombre: string): string[] {
+  const sinPasarela = normalizar(nombre).replace(PASARELA, '').split('*')[0]!;
+  return sinPasarela.replace(/[^a-z0-9ñ]+/g, ' ').trim().split(' ')
+    .filter((p, i) => p && (i === 0 || (p.length > 1 && !/\d/.test(p) && !RELLENO.has(p))));
+}
+
+interface Usado { nombre: string; palabras: string[]; movimientos: Movimiento[] }
+/** Gastos e ingresos con categoría, agrupados por comercio y del más reciente al más antiguo. */
+const usadosPor = recordar((movimientos: Movimiento[]) => {
+  const mapa = new Map<string, Usado>();
+  for (const m of [...movimientos].sort(compararRecientes)) {
+    if (m.cargo || !m.categoriaId || !m.contraparte) continue;
+    const clave = `${m.tipo}|${normalizar(m.contraparte)}`;
+    const usado = mapa.get(clave);
+    if (usado) usado.movimientos.push(m);
+    else mapa.set(clave, { nombre: m.contraparte, palabras: palabrasComercio(m.contraparte), movimientos: [m] });
+  }
+  return mapa;
+});
+
+export interface Sugerencia {
+  categoria: Categoria;
+  /** Comercio con el que la usaste: el mismo, o uno que se le parece. */
+  con: string;
+}
+
+/**
+ * Última categoría usada con ese comercio o persona, si sigue activa. Si es nuevo,
+ * la de uno muy parecido: los bancos escriben distinto la misma cadena en cada sede.
+ */
+export function sugerir(movimientos: Movimiento[], categorias: Categoria[], tipo: TipoCategoria, contraparte: string): Sugerencia | null {
   const clave = normalizar(contraparte);
   if (!clave) return null;
   const activas = new Map(categorias.filter((c) => !c.archivada).map((c) => [c.id, c]));
-  let mejor: Movimiento | null = null;
-  for (const m of movimientos) {
-    if (m.tipo !== tipo || m.cargo || !m.categoriaId || !activas.has(m.categoriaId)) continue;
-    if (normalizar(m.contraparte) !== clave) continue;
-    if (!mejor || compararRecientes(m, mejor) < 0) mejor = m;
-  }
-  return mejor ? activas.get(mejor.categoriaId!)! : null;
+  const usados = usadosPor(movimientos);
+  const ultimo = (u: Usado | undefined) => u?.movimientos.find((m) => activas.has(m.categoriaId!));
+  const crear = (u: Usado, m: Movimiento): Sugerencia => ({ categoria: activas.get(m.categoriaId!)!, con: u.nombre });
+
+  const igual = usados.get(`${tipo}|${clave}`);
+  const conocido = ultimo(igual);
+  if (conocido) return crear(igual!, conocido);
+
+  const palabras = palabrasComercio(contraparte);
+  const primera = palabras[0];
+  if (!primera || primera.length < 3) return null;
+  const candidatos = [...usados].flatMap(([k, u]) => {
+    const m = k.startsWith(`${tipo}|`) && u.palabras[0] === primera ? ultimo(u) : undefined;
+    return m ? [{ u, m }] : [];
+  }).sort((a, b) => compararRecientes(a.m, b.m));
+  const sirve = (comunes: number) => comunes > 1 || !GENERICAS.has(primera);
+  const parecido = candidatos.find(({ u }) => {
+    const comunes = Math.min(u.palabras.length, palabras.length);
+    return sirve(comunes) && u.palabras.slice(0, comunes).every((p, i) => p === palabras[i]);
+  });
+  if (parecido) return crear(parecido.u, parecido.m);
+  // Misma cadena en otras sedes: solo si siempre fue la misma categoría.
+  const unanime = candidatos.length > 1 && sirve(1) && new Set(candidatos.map(({ m }) => m.categoriaId)).size === 1;
+  return unanime ? crear(candidatos[0]!.u, candidatos[0]!.m) : null;
 }
+
+export const sugerirCategoria = (movimientos: Movimiento[], categorias: Categoria[], tipo: TipoCategoria, contraparte: string): Categoria | null =>
+  sugerir(movimientos, categorias, tipo, contraparte)?.categoria ?? null;
 
 /** Comercios o personas ya usados que coinciden con lo escrito, sin repetir. */
 export function buscarContrapartes(movimientos: Movimiento[], texto: string, limite = 4): string[] {

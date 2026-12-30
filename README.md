@@ -61,7 +61,7 @@ Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir 
 2. En **Por clasificar**, toca **Importar movimientos** y elige `misgastos-movimientos.txt`. Verás una vista previa; los repetidos se omiten.
 3. Clasifica, corrige, divide, marca como transferencia propia o descarta lo que quede pendiente. Hasta entonces no cuenta en tus totales.
 
-**Bancos.** La app entiende frases comunes de SMS bancarios. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.
+**Bancos.** La app entiende frases comunes de SMS bancarios, incluidos formatos de Bancolombia, Nequi, Nu y DaviPlata publicados por otros proyectos. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.
 
 ## Publicar
 

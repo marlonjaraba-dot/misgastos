@@ -79,7 +79,7 @@ export interface Movimiento {
 }
 
 /** Lo que un pago de Apple Pay o un SMS dice que pasó. */
-export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'retiro', 'pago_tarjeta'] as const;
+export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'devolucion', 'retiro', 'pago_tarjeta'] as const;
 export type Operacion = (typeof OPERACIONES)[number];
 
 export const ORIGENES = ['applepay', 'sms', 'otro'] as const;
@@ -89,7 +89,7 @@ export const ESTADOS_DETECTADO = ['pendiente', 'clasificado', 'descartado', 'ign
 export type EstadoDetectado = (typeof ESTADOS_DETECTADO)[number];
 
 /** Por qué conviene revisar un movimiento detectado antes de guardarlo. */
-export const DUDAS = ['linea', 'interpretacion', 'monto', 'moneda', 'fecha'] as const;
+export const DUDAS = ['sospechoso', 'linea', 'interpretacion', 'monto', 'moneda', 'fecha'] as const;
 export type Duda = (typeof DUDAS)[number];
 
 /**
