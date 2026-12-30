@@ -131,7 +131,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       )}
       <h3>Color</h3>
       <div class="paleta" role="group" aria-label="Color">
-        {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})` }} onClick={() => setColor(c)} />)}
+        {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})`, '--s': `var(--s-${c})` }} onClick={() => setColor(c)} />)}
       </div>
       <div class="acciones"><button type="button" class="boton principal" onClick={guardar}>{cuenta ? 'Guardar cambios' : 'Crear cuenta'}</button></div>
     </Hoja>

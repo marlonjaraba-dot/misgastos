@@ -48,7 +48,7 @@ export function Inicio() {
 
   return (
     <main class="pantalla">
-      <header class="encabezado marca"><h1>MisGastos</h1></header>
+      <header class="encabezado"><h1>MisGastos</h1></header>
 
       {!instalada() && (
         <a class="franja" href="#/instalar">

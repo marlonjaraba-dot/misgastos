@@ -122,10 +122,10 @@ export function FormCategoria({ tipo, categoria = null, onCerrar, onGuardada }: 
       </div>
       <h3>Color</h3>
       <div class="paleta" role="group" aria-label="Color">
-        {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})` }} onClick={() => setColor(c)} />)}
+        {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})`, '--s': `var(--s-${c})` }} onClick={() => setColor(c)} />)}
       </div>
       <h3>Icono</h3>
-      <div class="paleta iconos" role="group" aria-label="Icono" style={{ '--c': `var(--c-${color})` }}>
+      <div class="paleta iconos" role="group" aria-label="Icono" style={{ '--c': `var(--c-${color})`, '--s': `var(--s-${color})` }}>
         {Object.keys(ICONOS).map((i) => <button key={i} type="button" aria-label={i} aria-pressed={i === icono} onClick={() => setIcono(i)}><Icono nombre={i} tam={22} /></button>)}
       </div>
       <div class="acciones">

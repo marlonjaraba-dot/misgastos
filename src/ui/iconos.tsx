@@ -40,7 +40,7 @@ export function Icono({ nombre, tam = 20 }: { nombre: string; tam?: number }) {
 
 export function Ficha({ icono, color, tam = 40 }: { icono: string; color: Color; tam?: number }) {
   return (
-    <span class="ficha" style={{ '--c': `var(--c-${color})`, width: `${tam}px`, height: `${tam}px` }}>
+    <span class="ficha" style={{ '--c': `var(--c-${color})`, '--s': `var(--s-${color})`, width: `${tam}px`, height: `${tam}px` }}>
       <Icono nombre={icono} tam={Math.round(tam * 0.5)} />
     </span>
   );
@@ -51,5 +51,5 @@ export function IconoCuenta({ cuenta, ficha }: { cuenta: Pick<Cuenta, 'nombre' |
   const banco = cuenta.tipo === 'efectivo' ? null : bancoDeCuenta(cuenta.nombre);
   const tam = ficha ? 40 : 24;
   if (banco) return <img class="logo" src={LOGOS[banco]} width={tam} height={tam} alt="" />;
-  return ficha ? <Ficha icono={ICONO_CUENTA[cuenta.tipo]} color={cuenta.color} /> : <Icono nombre={ICONO_CUENTA[cuenta.tipo]} tam={18} />;
+  return ficha ? <Ficha icono={ICONO_CUENTA[cuenta.tipo]} color={cuenta.color} /> : <span class="mini ficha" style={{ '--s': `var(--s-${cuenta.color})` }}><Icono nombre={ICONO_CUENTA[cuenta.tipo]} tam={18} /></span>;
 }
