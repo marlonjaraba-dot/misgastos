@@ -99,7 +99,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Salud' }).click();
   await page.getByLabel('Cuenta', { exact: true }).selectOption({ label: 'Tarjeta Ejemplo (−$200.000)' });
   await page.getByLabel('Cuotas').fill('12');
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await guardar(page, 'Guardar gasto');
   await page.getByRole('link', { name: 'Inicio' }).click();
   await expect(tiquete(page)).toContainText('Llevas gastado$600.000');
 
@@ -113,7 +113,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await expect(page.getByText('Más el 4x1000: $1.200')).toBeVisible();
   await page.getByRole('button', { name: 'Agregar nota, comisión o 4x1000' }).click();
   await page.getByLabel('Comisión').fill('2500');
-  await page.getByRole('button', { name: 'Guardar transferencia' }).click();
+  await guardar(page, 'Guardar transferencia');
   await expect(tiquete(page)).toContainText('Llevas gastado$603.700');
   await expect(page.getByRole('link', { name: /Tarjeta Ejemplo −\$500\.000/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Banco Ficticio \$696\.300/ })).toBeVisible();
@@ -122,10 +122,10 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await page.getByRole('link', { name: /Salud.*Tarjeta Ejemplo/ }).click();
   await page.getByRole('button', { name: 'Registrar devolución' }).click();
   await marcar(page, ['7', '0', '0', '000']);
-  await page.getByRole('button', { name: 'Guardar devolución' }).click();
+  await guardar(page, 'Guardar devolución');
   await expect(page.getByText('De ese gasto quedan $600.000 por devolver.')).toBeVisible();
   await page.getByRole('button', { name: 'Borrar' }).click();
-  await page.getByRole('button', { name: 'Guardar devolución' }).click();
+  await guardar(page, 'Guardar devolución');
   await expect(page.getByText('Devolución guardada.')).toBeVisible();
   await page.goto('/misgastos/#/');
   await expect(tiquete(page)).toContainText('Llevas gastado$533.700');
