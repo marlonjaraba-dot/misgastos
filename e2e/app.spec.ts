@@ -1,5 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { hoy } from '../src/dominio/fechas';
+import { topeExento } from '../src/dominio/gmf';
+import { formatearPesos } from '../src/dominio/montos';
 import { cargar, elegirArchivo, guardar, marcar, registrarGasto, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
@@ -133,6 +136,26 @@ test('centavos y 4x1000: se escriben, se cobran solos y se pueden quitar', async
   await marcar(page, ['5', '0', '000']);
   await expect(page.getByRole('button', { name: 'Monto $50.000. Cambiar' })).toBeVisible();
   await expect(page.getByText(/4x1000:/)).toBeHidden();
+
+  // Hasta el tope del mes: lo que pase sí se cobra, y la cuenta dice cuánto queda. La UVT cambia cada año.
+  const tope = (cuenta: { bajoMonto?: boolean }) => formatearPesos(topeExento(cuenta, hoy()));
+  await page.goto('/misgastos/#/cuenta/billetera');
+  await expect(page.locator('.tope')).toContainText('sin 4x1000');
+  await expect(page.locator('.tope')).toContainText(` de ${tope({})}`);
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/63-tope.png' });
+  await page.goto('/misgastos/#/nuevo?cuenta=billetera');
+  await marcar(page, ['2', '0', '000', '000']);
+  await expect(page.getByText(/Pasaste el tope exento del mes\. Más el 4x1000:/)).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/64-pasado.png' });
+
+  // Un depósito de bajo monto tiene un tope menor.
+  await page.goto('/misgastos/#/cuenta/billetera');
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByRole('button', { name: 'Bajo monto · 65 UVT' }).click();
+  await expect(page.getByText(`Hasta ${tope({ bajoMonto: true })} al mes`)).toBeVisible();
+  if (process.env.CAPTURAS) { await page.waitForTimeout(400); await page.screenshot({ path: 'capturas/65-bajo-monto.png' }); }
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.locator('.tope')).toContainText(` de ${tope({ bajoMonto: true })}`);
 
   // Los campos con el teclado del iPhone también aceptan la coma.
   await page.goto('/misgastos/#/cuenta/banco');

@@ -2,7 +2,8 @@ import type { Cambio, Datos, Detectado, Duda } from './tipos';
 import { normalizar } from './calculos';
 import { enBogota } from './fechas';
 import { escritoAMonto, interpretarMonto } from './montos';
-import { conGmf, guardarMovimiento, porOrden } from './operaciones';
+import { conGmf } from './gmf';
+import { guardarMovimiento, porOrden } from './operaciones';
 import { limpiarSms, type Motivo } from './sms';
 import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensaje, estaCompleto } from './bandeja';
 
@@ -267,6 +268,8 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 
   const todos = [...leidos.values()];
   const conNuevos: Datos = { ...datos, detectados: [...datos.detectados, ...todos.filter((x) => !x.ignorar).map((x) => x.detectado)] };
+  /** Los de esta misma importación también gastan el tope exento de 4x1000. */
+  const movimientos = [...datos.movimientos];
   for (const { detectado, ignorar } of todos) {
     if (ignorar) {
       previa.ignorados.push({ detectado, motivo: ignorar });
@@ -274,12 +277,13 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
     }
     const categoria = categoriaRespondida(detectado, datos);
     if (categoria && estaCompleto(detectado, conNuevos)) {
-      const borrador = conGmf(borradorDetectado(detectado, datos), datos);
+      const borrador = conGmf(borradorDetectado(detectado, datos), { ...datos, movimientos });
       const r = borrador.tipo === categoria.tipo ? clasificar(detectado, guardarMovimiento(borrador, datos)) : null;
       if (r?.ok) {
         // El detectado aún no existe en la base: se crea ya clasificado.
         const cambios = r.cambios.map((c): Cambio => (c.almacen === 'detectados' ? { ...c, antes: null } : c));
         previa.listos.push({ detectado, categoria: categoria.nombre, cambios });
+        for (const c of cambios) if (c.almacen === 'movimientos' && c.despues) movimientos.push(c.despues);
         continue;
       }
     }

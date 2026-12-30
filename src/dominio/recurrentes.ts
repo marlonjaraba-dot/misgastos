@@ -2,7 +2,8 @@ import { normalizar } from './calculos';
 import { conDia, diasEntre, esFechaValida, mesDe, SIN_HORA, sumarDias, sumarMeses } from './fechas';
 import { etiquetasPara } from './etiquetas';
 import { alPeso, esMontoValido } from './montos';
-import { cargosDe, conGmf, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
+import { conGmf } from './gmf';
+import { cargosDe, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
 import type { Cambio, Datos, Frecuencia, Movimiento, Centavos, Recurrente } from './tipos';
 
 const MESES: Partial<Record<Frecuencia, number>> = { mensual: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 };

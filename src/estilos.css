@@ -435,6 +435,10 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .medidor.nivel-80 { --m: var(--c-mostaza); }
 .medidor.nivel-100 { --m: var(--alerta); }
 .medidor i { display: block; height: 100%; border-radius: 4px; background: var(--m); }
+.tope { display: grid; gap: 10px; padding: 14px 16px; }
+.tope > * { margin: 0; border: 0; box-shadow: none; }
+.tope > *::before, .tope > *::after { content: none; }
+.tope small { color: var(--tinta-2); }
 .aviso-nivel { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--tinta-2); font-size: .875rem; font-weight: 600; }
 .aviso-nivel.nivel-80 { color: var(--c-mostaza); }
 .aviso-nivel.nivel-100 { color: var(--alerta); }

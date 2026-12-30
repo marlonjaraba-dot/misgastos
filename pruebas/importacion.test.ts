@@ -494,6 +494,20 @@ describe('dinero propio y cuentas que faltan', () => {
   });
 });
 
+describe('tope exento de 4x1000 al importar', () => {
+  it('los de una misma importación gastan el mismo tope', () => {
+    const base = datosPrueba();
+    const datos: Datos = { ...base, cuentas: base.cuentas.map((c) => (c.id === 'nequi' ? { ...c, nombre: 'Nequi', exentaGmf: true } : c)) };
+    // La primera compra enseña de qué cuenta es la tarjeta; ya usa $330.900 del tope.
+    const uno = importar(datos, pago('g0', { monto: '$330.900' }));
+    const listo = guardarComo(uno.datos, uno.datos.detectados[0]!, { cuentaId: 'nequi', categoriaId: 'cat-mercado' }).datos;
+    const { previa } = importar(listo, pago('g1', { monto: '$10.000.000' }), pago('g2', { monto: '$9.000.000' }), respuesta('g1', 'Mercado'), respuesta('g2', 'Mercado'));
+    expect(previa.listos).toHaveLength(2);
+    const cobros = previa.listos.map((l) => l.cambios.flatMap((c) => (c.almacen === 'movimientos' && c.despues?.cargo === 'gmf' ? [c.despues.monto] : [])));
+    expect(cobros).toEqual([[], [4_000_00]]);
+  });
+});
+
 describe('una cuenta y una tarjeta de crédito del mismo banco', () => {
   const aviso = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: '2026-03-10T12:48:00-05:00', texto: `BBVA: ${texto}` });
   const compra = (id: string, tarjeta: string, valor = '84,570.00') => aviso(id, `Compra Exitosa. Hola, realizaste una compra por $${valor} en tiendafalsa con tu tarjeta BBVA *${tarjeta}. El 2026-03-10 a las 12:47.`);

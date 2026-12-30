@@ -11,10 +11,11 @@ import { etiquetasPara } from '../dominio/etiquetas';
 import { enBogota, fechaCorta, hoy, SIN_HORA, sumarDias } from '../dominio/fechas';
 import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
+import { gmfAutomatico, saleDinero } from '../dominio/gmf';
 import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
-  admiteCargos, cargosDe, dependientes, eliminarMovimiento, gmfAutomatico, guardarMovimiento, porOrden, saleDinero, type Borrador, type Errores,
+  admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
 } from '../dominio/operaciones';
 import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Detectado, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
 import { aplicar, useDatos } from '../datos/tienda';
@@ -121,8 +122,8 @@ function Editor({ original, datos, consulta, detectado }: {
   const [digitado, setDigitado] = useState('');
   const escrito = escritoAMonto(digitado) === b.monto ? digitado : montoAEscrito(b.monto);
   /** El 4x1000 sigue al monto y a la cuenta hasta que lo quites o lo escribas tú. */
-  const [gmfPropio, setGmfPropio] = useState(() => !!original && b.gmf !== gmfAutomatico(b, datos.cuentas));
-  const gmfCuenta = gmfAutomatico(b, datos.cuentas);
+  const [gmfPropio, setGmfPropio] = useState(() => !!original && b.gmf !== gmfAutomatico(b, datos, original));
+  const gmfCuenta = gmfAutomatico(b, datos, original);
   const gmf = gmfPropio ? b.gmf : gmfCuenta;
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   /** Para cuál campo se está creando una cuenta. */
@@ -430,7 +431,7 @@ function Editor({ original, datos, consulta, detectado }: {
         {b.tipo !== 'transferencia' && botonesCrear}
         {gmfCuenta > 0 && (
           <div class="ayuda con-boton">
-            <span>{gmf > 0 ? <>Más el 4x1000: <strong class="cifra">{formatearPesos(gmf)}</strong></> : 'Se guarda sin 4x1000.'}</span>
+            <span>{gmf > 0 ? <>{cuenta?.exentaGmf && 'Pasaste el tope exento del mes. '}Más el 4x1000: <strong class="cifra">{formatearPesos(gmf)}</strong></> : 'Se guarda sin 4x1000.'}</span>
             {gmf > 0
               ? <button type="button" class="boton" aria-label="Quitar 4x1000" onClick={() => cambiarGmf(0)}>Quitar</button>
               : <button type="button" class="boton" aria-label="Agregar 4x1000" onClick={() => setGmfPropio(false)}>Agregar</button>}

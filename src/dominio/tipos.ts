@@ -33,8 +33,10 @@ export interface Cuenta {
   /** Con signo: en una tarjeta de crédito la deuda es negativa. */
   saldoInicial: Centavos;
   color: Color;
-  /** No se le cobra el 4x1000: solo si tú la marcas. */
+  /** No se le cobra el 4x1000 hasta el tope del mes: solo si tú la marcas. */
   exentaGmf: boolean;
+  /** Depósito de bajo monto: su tope exento es de 65 UVT, no de 350. */
+  bajoMonto?: boolean;
   orden: number;
   archivada: boolean;
   creado: string;

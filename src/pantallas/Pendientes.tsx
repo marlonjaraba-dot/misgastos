@@ -3,7 +3,8 @@ import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, FileUp, Triangle
 import {
   borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
-import { conGmf, guardarMovimiento } from '../dominio/operaciones';
+import { conGmf } from '../dominio/gmf';
+import { guardarMovimiento } from '../dominio/operaciones';
 import type { Categoria, Datos, Detectado } from '../dominio/tipos';
 import { ARCHIVO_MOVIMIENTOS } from '../dominio/textosAtajos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';

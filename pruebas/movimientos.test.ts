@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buscarContrapartes, calcularSaldos, dineroEnCuentas, palabrasComercio, plegarCargos, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
 import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
+import { conGmf, gmfAutomatico, topeExento, usoExento } from '../src/dominio/gmf';
+import type { Cuenta, Datos } from '../src/dominio/tipos';
 import {
-  ajustarSaldo, conGmf, eliminarCategoria, eliminarMovimiento, gmfAutomatico, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador, type Borrador,
+  ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador, type Borrador,
 } from '../src/dominio/operaciones';
 import { aplicar, borrador, cuenta, datosPrueba, registrar } from './ayudas';
 
@@ -133,7 +135,7 @@ describe('comisiones y 4x1000', () => {
 describe('4x1000 automático', () => {
   const datos = { ...datosPrueba() };
   datos.cuentas = [...datos.cuentas, { ...cuenta('exenta', 'banco'), exentaGmf: true }];
-  const cobra = (b: Partial<Borrador>) => gmfAutomatico(borrador(b), datos.cuentas);
+  const cobra = (b: Partial<Borrador>) => gmfAutomatico(borrador(b), datos);
 
   it('se cobra al centavo en lo que sale de bancos y billeteras', () => {
     expect(cobra({ monto: 45_900_00 })).toBe(183_60);
@@ -159,6 +161,66 @@ describe('4x1000 automático', () => {
     // Si se filtra por la categoría 4x1000, se ve suelto.
     const suelto = uno.datos.movimientos.filter((m) => m.categoriaId === 'cat-gmf');
     expect(plegarCargos(suelto)).toHaveLength(1);
+  });
+});
+
+describe('tope de la cuenta exenta de 4x1000', () => {
+  const base = datosPrueba();
+  const exenta = (id: string, extra: object = {}) => ({ ...cuenta(id, 'billetera'), exentaGmf: true, ...extra });
+  const conCuentas = (...cuentas: Cuenta[]): Datos => ({ ...base, cuentas: [...base.cuentas, ...cuentas] });
+  const de = (cuentaId: string, monto: number, fecha = '2026-03-10') => borrador({ cuentaId, monto, fecha });
+  const TOPE = 18_330_900_00;
+
+  it('350 UVT para la cuenta marcada y 65 para un depósito de bajo monto, según el año', () => {
+    expect(topeExento({}, '2026-12-31')).toBe(TOPE);
+    expect(topeExento({ bajoMonto: true }, '2026-12-31')).toBe(3_404_310_00);
+    expect(topeExento({}, '2027-01-01')).toBe(19_485_550_00);
+    expect(topeExento({ bajoMonto: true }, '2027-01-01')).toBe(3_618_745_00);
+    // Sin la UVT de ese año se usa la más cercana.
+    expect(topeExento({}, '2031-01-01')).toBe(19_485_550_00);
+    expect(topeExento({}, '2024-01-01')).toBe(TOPE);
+  });
+
+  it('se cobra solo sobre lo que pasa del tope, y el mes siguiente empieza de cero', () => {
+    const datos = conCuentas(exenta('marcada'));
+    expect(gmfAutomatico(de('marcada', TOPE), datos)).toBe(0);
+    expect(gmfAutomatico(de('marcada', 20_000_000_00), datos)).toBe(6_676_40);
+    const casi = registrar(datos, conGmf(de('marcada', 18_000_000_00), datos)).datos;
+    expect(casi.movimientos).toHaveLength(1);
+    expect(gmfAutomatico(de('marcada', 330_900_00), casi)).toBe(0);
+    expect(gmfAutomatico(de('marcada', 430_900_00), casi)).toBe(400_00);
+    expect(gmfAutomatico(de('marcada', 430_900_00, '2026-04-01'), casi)).toBe(0);
+    const pasado = registrar(casi, conGmf(de('marcada', 430_900_00), casi)).datos;
+    // El cobro mismo no gasta el tope, y desde aquí se cobra todo.
+    expect(usoExento(datos.cuentas.at(-1)!, '2026-03-31', pasado)).toBe(18_430_900_00);
+    expect(gmfAutomatico(de('marcada', 50_000_00, '2026-03-02'), pasado)).toBe(200_00);
+  });
+
+  it('lo que entra o sale de otra cuenta no gasta el tope', () => {
+    let datos = conCuentas(exenta('marcada'));
+    for (const b of [{ tipo: 'ingreso', categoriaId: 'cat-salario', cuentaId: 'marcada' }, { tipo: 'transferencia', cuentaId: 'banco', cuentaDestinoId: 'marcada' }, { cuentaId: 'banco' }] as Array<Partial<Borrador>>) {
+      datos = registrar(datos, borrador({ monto: 19_000_000_00, fecha: '2026-03-10', ...b })).datos;
+    }
+    expect(usoExento(datos.cuentas.at(-1)!, '2026-03-10', datos)).toBe(0);
+    datos = registrar(datos, borrador({ tipo: 'transferencia', monto: 100_000_00, fecha: '2026-03-10', cuentaId: 'marcada', cuentaDestinoId: 'banco' })).datos;
+    expect(usoExento(datos.cuentas.find((c) => c.id === 'marcada')!, '2026-03-10', datos)).toBe(100_000_00);
+  });
+
+  it('dos cuentas marcadas comparten un solo tope; un depósito de bajo monto tiene el suyo', () => {
+    const datos = conCuentas(exenta('una'), exenta('otra'), exenta('bajo', { bajoMonto: true }));
+    const d = registrar(datos, de('una', TOPE)).datos;
+    expect(gmfAutomatico(de('otra', 10_000_00), d)).toBe(40_00);
+    expect(gmfAutomatico(de('bajo', 3_404_310_00), d)).toBe(0);
+    expect(gmfAutomatico(de('bajo', 3_414_310_00), d)).toBe(40_00);
+  });
+
+  it('editar un movimiento viejo no le agrega un cobro por lo que vino después', () => {
+    const datos = conCuentas(exenta('marcada'));
+    const uno = registrar(datos, de('marcada', 10_000_000_00));
+    const antes = { ...uno.movimiento, creado: '2026-03-01T00:00:00.000Z' };
+    const d = registrar({ ...uno.datos, movimientos: [antes] }, de('marcada', 10_000_000_00)).datos;
+    expect(gmfAutomatico(de('marcada', 10_000_000_00), d, antes)).toBe(0);
+    expect(gmfAutomatico(de('marcada', 10_000_000_00), d, d.movimientos.find((m) => m.id !== antes.id)!)).toBe(6_676_40);
   });
 });
 

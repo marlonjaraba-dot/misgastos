@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, saldosPrestamos } from '../dominio/calculos';
-import { enBogota } from '../dominio/fechas';
+import { enBogota, hoy } from '../dominio/fechas';
+import { compartenTope, topeExento, usoExento, UVT_BAJO_MONTO, UVT_MARCADA } from '../dominio/gmf';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CUENTA } from '../dominio/nombres';
 import { ajustarSaldo, mover, nombreRepetido, nuevoId, porOrden, usaCuenta } from '../dominio/operaciones';
@@ -94,8 +95,12 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
   const [saldoInicial, setSaldoInicial] = useState(cuenta?.saldoInicial ?? 0);
   const [color, setColor] = useState<Color>(cuenta?.color ?? COLORES[datos.cuentas.length % COLORES.length]!);
   const [exentaGmf, setExentaGmf] = useState(cuenta?.exentaGmf ?? false);
+  const [bajoMonto, setBajoMonto] = useState(cuenta?.bajoMonto ?? false);
   const [error, setError] = useState('');
   const conGmf = tipo === 'banco' || tipo === 'billetera';
+  const esBajoMonto = tipo === 'billetera' && bajoMonto;
+  /** La norma da un solo tope por persona a las cuentas marcadas. */
+  const otraMarcada = esBajoMonto ? undefined : datos.cuentas.find((c) => c.exentaGmf && !c.bajoMonto && !c.archivada && c.id !== cuenta?.id);
 
   const guardar = async () => {
     const limpio = nombre.trim();
@@ -104,7 +109,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
     const despues: Cuenta = {
       id: nuevoId(), archivada: false, creado: new Date().toISOString(),
       orden: Math.max(-1, ...datos.cuentas.map((c) => c.orden)) + 1,
-      ...cuenta, nombre: limpio, tipo, saldoInicial, color, exentaGmf: conGmf && exentaGmf,
+      ...cuenta, nombre: limpio, tipo, saldoInicial, color, exentaGmf: conGmf && exentaGmf, bajoMonto: tipo === 'billetera' && exentaGmf && bajoMonto,
     };
     if (!await aplicar([{ almacen: 'cuentas', antes: cuenta, despues }], cuenta ? 'Cuenta actualizada.' : 'Cuenta creada.')) return;
     onCreada?.(despues);
@@ -124,10 +129,17 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       {conGmf && (
         <div class="grupo">
           <label class="interruptor">
-            <span><strong>Exenta de 4x1000</strong><small>{exentaGmf ? 'La app no lo cobra en lo que salga de aquí' : 'La app lo suma a todo lo que salga de aquí'}</small></span>
+            <span><strong>Exenta de 4x1000</strong><small>{exentaGmf ? `Hasta ${formatearPesos(topeExento({ bajoMonto: esBajoMonto }, hoy()))} al mes. Después se cobra solo sobre lo que pase` : 'La app lo suma a todo lo que salga de aquí'}</small></span>
             <input type="checkbox" role="switch" checked={exentaGmf} onChange={(e) => setExentaGmf(e.currentTarget.checked)} />
           </label>
         </div>
+      )}
+      {conGmf && exentaGmf && tipo === 'billetera' && (
+        <Segmentado etiqueta="Tope exento" valor={bajoMonto ? 'bajo' : 'marcada'} onCambio={(v) => setBajoMonto(v === 'bajo')}
+          opciones={[{ valor: 'marcada', texto: `Marcada · ${UVT_MARCADA} UVT` }, { valor: 'bajo', texto: `Bajo monto · ${UVT_BAJO_MONTO} UVT` }]} />
+      )}
+      {conGmf && exentaGmf && otraMarcada && (
+        <p class="ayuda">También marcaste {otraMarcada.nombre}. El tope es uno solo por persona, así que la app lo reparte entre las dos.</p>
       )}
       <h3>Color</h3>
       <div class="paleta" role="group" aria-label="Color">
@@ -175,6 +187,7 @@ export function DetalleCuenta({ id }: { id: string }) {
           </button>
         )}
       </div>
+      {cuenta.exentaGmf && <TopeExento cuenta={cuenta} />}
       <div class="seccion"><h2>Movimientos</h2></div>
       {lista.length === 0
         ? <Vacio><p>Todavía no hay movimientos en esta cuenta.</p>{!cuenta.archivada && <a class="boton" href={`#/nuevo?cuenta=${id}`}>Registrar uno</a>}</Vacio>
@@ -189,6 +202,26 @@ export function DetalleCuenta({ id }: { id: string }) {
         </Confirmar>
       )}
     </main>
+  );
+}
+
+/** Cuánto queda este mes sin 4x1000. */
+function TopeExento({ cuenta }: { cuenta: Cuenta }) {
+  const datos = useDatos();
+  const tope = topeExento(cuenta, hoy());
+  const uso = usoExento(cuenta, hoy(), datos);
+  const porcentaje = Math.floor((uso / tope) * 100);
+  const otras = compartenTope(cuenta, datos.cuentas).filter((c) => c.id !== cuenta.id);
+  return (
+    <div class="grupo tope">
+      <p>{uso <= tope
+        ? <>Este mes te quedan <strong class="cifra">{formatearPesos(tope - uso)}</strong> sin 4x1000</>
+        : <>Pasaste el tope por <strong class="cifra">{formatearPesos(uso - tope)}</strong>: a eso se le cobra el 4x1000</>}</p>
+      <span class={`medidor nivel-${porcentaje >= 100 ? 100 : porcentaje >= 80 ? 80 : 0}`} role="img" aria-label={`${porcentaje} % usado`}>
+        <i style={{ width: `${Math.min(100, porcentaje)}%` }} />
+      </span>
+      <small>Han salido {formatearPesos(uso)} de {formatearPesos(tope)}{otras.length > 0 && `, contando ${otras.map((c) => c.nombre).join(' y ')}`}</small>
+    </div>
   );
 }
 
