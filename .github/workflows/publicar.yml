@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Un cambio nuevo cancela los anteriores: si salieran a la vez, una versión vieja podría quedar publicada de última.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pruebas:
     runs-on: ubuntu-24.04
