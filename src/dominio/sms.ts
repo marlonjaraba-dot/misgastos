@@ -250,9 +250,16 @@ const posicion = (plegado: string, nombre: string): number =>
 const primero = <T,>(lista: T[], donde: (x: T) => number): T | null =>
   lista.map((x) => ({ x, i: donde(x) })).filter((p) => p.i >= 0).sort((a, b) => a.i - b.i)[0]?.x ?? null;
 
+/** "A la llave @bbva***" nombra el banco de quien recibe, no el que manda el aviso. */
+export const sinLlaves = (texto: string): string => texto.replace(/@\w+/g, (t) => ' '.repeat(t.length));
+export function bancoDeLlave(texto: string): string {
+  const alias = /\bllave @([a-z]{2,})/.exec(plegar(texto))?.[1];
+  return BANCOS.find((b) => palabras(plegar(b)).replace(/ /g, '') === alias) ?? '';
+}
+
 /** Regla del banco que se nombra primero: el comercio suele ir después. */
 export const reglaPara = (texto: string, reglas: ReglaBanco[]): ReglaBanco | null => {
-  const t = plegar(texto);
+  const t = plegar(sinLlaves(texto));
   return primero(reglas, (r) => {
     const halladas = r.palabras.map((p) => posicion(t, p)).filter((i) => i >= 0);
     return halladas.length ? Math.min(...halladas) : -1;
@@ -303,7 +310,7 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
   const dudas = new Set<Duda>();
   const lectura: Lectura = {
     texto, ignorar: motivoIgnorar(texto), operacion: null, monto: null, contraparte: '',
-    banco: regla?.nombre ?? primero(BANCOS, (b) => posicion(plegado, b)) ?? '', fuente: '', ...recibido, dudas: [], frase: null,
+    banco: regla?.nombre ?? primero(BANCOS, (b) => posicion(sinLlaves(plegado), b)) ?? '', fuente: '', ...recibido, dudas: [], frase: null,
   };
   const propia = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(plegado)
     ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(plegado) ?? /\*+\s?(\d{4})\b/.exec(plegado);

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, entra, guardarDividido,
-  nombraComercio, parecePropia, parecidos, parejaPropia, type Parte,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, destinoPorCrear, entra, guardarDividido,
+  nombraComercio, parecePropia, parecidos, parejaPropia, type CuentaPropuesta, type Parte,
 } from '../dominio/bandeja';
 import {
   buscarContrapartes, calcularSaldos, compararRecientes, devueltoPorGasto, normalizar, sugerir,
@@ -123,7 +123,7 @@ function Editor({ original, datos, consulta, detectado }: {
   const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   /** Para cuál campo se está creando una cuenta. */
-  const [creando, setCreando] = useState<{ campo: 'cuentaId' | 'cuentaDestinoId'; propuesta?: ReturnType<typeof cuentaPorCrear> } | null>(null);
+  const [creando, setCreando] = useState<{ campo: 'cuentaId' | 'cuentaDestinoId'; propuesta?: CuentaPropuesta } | null>(null);
   const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf || b.fijo));
   const recurrente = datos.recurrentes.find((r) => r.id === (original ? original.recurrenteId : b.recurrenteId));
   /** Hasta que las cambies, siguen al comercio que escribas. */
@@ -252,11 +252,12 @@ function Editor({ original, datos, consulta, detectado }: {
   // El banco del aviso todavía no está en Cuentas: se puede crear aquí mismo.
   const ladoPropio = b.tipo === 'transferencia' && detectado && entra(detectado) ? 'cuentaDestinoId' : 'cuentaId';
   const otroLado = ladoPropio === 'cuentaId' ? 'cuentaDestinoId' : 'cuentaId';
-  const porCrear = [[detectado, ladoPropio], [pareja, otroLado]] as const;
-  const botonesCrear = porCrear.flatMap(([d, campo]) => {
-    const propuesta = d && !b[campo] ? cuentaPorCrear(d, datos) : null;
-    return propuesta ? [<button key={campo} type="button" class="boton ancho" onClick={() => setCreando({ campo, propuesta })}><Plus size={18} /> Crear cuenta {propuesta.nombre}</button>] : [];
-  });
+  const porCrear = [
+    [ladoPropio, detectado ? cuentaPorCrear(detectado, datos) : null],
+    [otroLado, pareja ? cuentaPorCrear(pareja, datos) : detectado && b.tipo === 'transferencia' ? destinoPorCrear(detectado, datos) : null],
+  ] as const;
+  const botonesCrear = porCrear.flatMap(([campo, propuesta]) => (
+    propuesta && !b[campo] ? [<button key={campo} type="button" class="boton ancho" onClick={() => setCreando({ campo, propuesta })}><Plus size={18} /> Crear cuenta {propuesta.nombre}</button>] : []));
   const segmento = b.tipo === 'devolucion' || b.tipo === 'prestamo' ? 'otro' : b.tipo;
   return (
     <main class="formulario">
@@ -497,7 +498,7 @@ function Editor({ original, datos, consulta, detectado }: {
       {hoja === 'categoria' && conCategoria && (
         <FormCategoria tipo={b.tipo as Categoria['tipo']} onCerrar={() => setHoja(null)} onGuardada={(c) => { cambiar({ categoriaId: c.id }); setHoja(null); }} />
       )}
-      {creando && <FormCuenta propuesta={creando.propuesta ?? undefined} onCreada={usarNueva} onCerrar={() => setCreando(null)} />}
+      {creando && <FormCuenta propuesta={creando.propuesta} onCreada={usarNueva} onCerrar={() => setCreando(null)} />}
       {hoja === 'gasto' && (
         <ElegirGasto datos={datos} onCerrar={() => setHoja(null)} onElegir={(m) => { cambiar({ vinculoId: m.id, cuentaId: (detectado && b.cuentaId) || m.cuentaId }); setHoja(null); }} />
       )}

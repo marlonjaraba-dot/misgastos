@@ -2,7 +2,7 @@ import type { Cambio, Categoria, Cuenta, Datos, Detectado, Id, Medio, Movimiento
 import { compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
 import { formatearPesos } from './montos';
 import { guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
-import { leerSms, plegar } from './sms';
+import { bancoDeLlave, leerSms, plegar, sinLlaves } from './sms';
 import { diasEntre, enBogota } from './fechas';
 import { etiquetasPara } from './etiquetas';
 import { DIAS_CERCA } from './recurrentes';
@@ -97,17 +97,25 @@ export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const candidatas = activas.filter((c) => c.tipo !== 'efectivo' && limpio(c.nombre).length > 3);
   const banco = limpio(d.banco || d.fuente);
   const porNombre = candidatas.filter((c) => limpio(d.fuente).includes(limpio(c.nombre)) || (banco.trim() && limpio(c.nombre).includes(banco)));
-  const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(c.nombre).length > 4 && limpio(d.texto).includes(limpio(c.nombre)));
+  const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(c.nombre).length > 4 && limpio(sinLlaves(d.texto)).includes(limpio(c.nombre)));
   return iguales.length === 1 ? { cuenta: iguales[0]!, segura: false } : null;
 }
 
 const BILLETERAS = ['nequi', 'daviplata', 'dale!', 'movii', 'rappipay', 'uala', 'global66'];
 
 /** El banco del aviso, si todavía no es una de tus cuentas: queda listo para crearla. */
-export function cuentaPorCrear(d: Detectado, datos: Datos): Pick<Cuenta, 'nombre' | 'tipo'> | null {
-  const banco = normalizar(d.banco);
-  if (!banco || datos.cuentas.some((c) => normalizar(c.nombre).includes(banco)) || cuentaPara(d, datos)) return null;
-  return { nombre: d.banco.slice(0, 30), tipo: BILLETERAS.includes(banco) ? 'billetera' : 'banco' };
+export const cuentaPorCrear = (d: Detectado, datos: Datos): CuentaPropuesta | null =>
+  (cuentaPara(d, datos) ? null : proponerCuenta(d.banco, datos));
+
+/** El banco al que apunta la llave ("@bbva***"), si pasaste dinero a una cuenta tuya que falta. */
+export const destinoPorCrear = (d: Detectado, datos: Datos): CuentaPropuesta | null =>
+  (entra(d) ? null : proponerCuenta(bancoDeLlave(d.texto), datos));
+
+export type CuentaPropuesta = Pick<Cuenta, 'nombre' | 'tipo'>;
+function proponerCuenta(banco: string, datos: Datos): CuentaPropuesta | null {
+  const clave = normalizar(banco);
+  if (!clave || datos.cuentas.some((c) => normalizar(c.nombre).includes(clave))) return null;
+  return { nombre: banco.slice(0, 30), tipo: BILLETERAS.includes(clave) ? 'billetera' : 'banco' };
 }
 
 const esTraslado = (d: Detectado): boolean => d.operacion === 'recibo' || d.operacion === 'envio' || d.operacion === 'pago';
@@ -145,6 +153,12 @@ export function cuentasPropias(d: Detectado, datos: Datos, elegida = ''): Pick<B
     : c.tipo === 'banco' || c.tipo === 'billetera');
   const posibles = activas.filter((c) => c.id !== propia && sirve(c));
   const recordada = activa(entra(d) ? previa?.cuentaId : previa?.cuentaDestinoId);
+  // La llave dice el banco de destino: vale más que lo que elegiste la vez anterior.
+  const banco = entra(d) ? '' : normalizar(bancoDeLlave(d.texto));
+  if (banco) {
+    const destinos = posibles.filter((c) => normalizar(c.nombre).includes(banco));
+    return { cuentaId: propia, cuentaDestinoId: destinos.length === 1 ? destinos[0]!.id : null };
+  }
   // Sin saber cuál es la propia, la otra tampoco se puede adivinar.
   const otra = (recordada !== propia && recordada) || (propia && posibles.length === 1 ? posibles[0]!.id : '');
   return entra(d) ? { cuentaId: otra, cuentaDestinoId: propia || null } : { cuentaId: propia, cuentaDestinoId: otra || null };

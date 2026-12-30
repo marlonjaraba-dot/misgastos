@@ -295,6 +295,27 @@ test('transferencia propia sin tener las cuentas: se crean sin salir y después 
   await expect(page.getByRole('link', { name: /Nequi/ })).toContainText('−$8.000');
 });
 
+test('pasar dinero a otro banco propio por llave: propone el destino y ofrece crearlo', async ({ page }) => {
+  const hoja = page.getByRole('dialog');
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, JSON.stringify({
+    v: '1', tipo: 'sms', id: 'll1', fecha: new Date().toISOString(),
+    texto: 'Bancolombia: PEPITA, transferiste $27,800.00 a la llave @bbva*** desde tu cuenta *0000 a PEPITA PRUEBA FALSA. Con Bre-b es de una y gratis.',
+  }));
+  await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
+  await page.getByRole('article').getByRole('link').first().click();
+  await page.getByRole('button', { name: 'Sí, es mío' }).click();
+  for (const nombre of ['Bancolombia', 'BBVA']) {
+    await page.getByRole('button', { name: `Crear cuenta ${nombre}` }).click();
+    await hoja.getByRole('button', { name: 'Crear cuenta' }).click();
+    await expect(hoja).toBeHidden();
+  }
+  await expect(page.getByLabel('Sale de').locator('option:checked')).toHaveText('Bancolombia ($0)');
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText('BBVA ($0)');
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/31-llave.png' });
+  await guardar(page, 'Guardar transferencia');
+});
+
 test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un gasto', async ({ page }) => {
   await preparar(page);
   await page.goto('/misgastos/#/');

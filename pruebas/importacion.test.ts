@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Datos, Detectado, ReglaBanco } from '../src/dominio/tipos';
 import {
-  borradorDetectado, borradorPareja, clasificar, cuentaPara, cuentaPorCrear, cuentasPropias, describirDetectado, descartar, guardarDividido, llegoVacio, parecePropia, parecidos, parejaPropia, pendientes,
+  borradorDetectado, borradorPareja, clasificar, cuentaPara, cuentaPorCrear, cuentasPropias, describirDetectado, destinoPorCrear, descartar, guardarDividido, llegoVacio, parecePropia, parecidos, parejaPropia, pendientes,
   pregunta, releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
 import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
@@ -442,6 +442,30 @@ describe('dinero propio y cuentas que faltan', () => {
       .toEqual([{ nombre: 'Bancolombia', tipo: 'banco' }, { nombre: 'Nequi', tipo: 'billetera' }]);
     const lista = { ...datos, cuentas: [...datos.cuentas, cuenta('b', 'Ahorros Bancolombia', 'banco')] };
     expect(cuentaPorCrear(pendientes(lista).find((d) => d.id === 's1')!, lista)).toBeNull();
+  });
+
+  it('la llave dice a qué banco va el dinero, no de cuál sale', () => {
+    const LLAVE = 'Bancolombia: PEPITA, transferiste $27,800.00 a la llave @bbva*** desde tu cuenta *0000 a PEPITA PRUEBA FALSA el 09/03/26 a las 05:36. Con Bre-b es de una y gratis. Dudas al ***';
+    const conCuentas = (...cuentas: Datos['cuentas']) => {
+      const base = soloEfectivo();
+      const datos = con({ ...base, cuentas: [...base.cuentas, ...cuentas] }, sms('s1', LLAVE));
+      const d = pendientes(datos)[0]!;
+      return { d, datos, propias: cuentasPropias(d, datos), falta: cuentaPorCrear(d, datos), destino: destinoPorCrear(d, datos) };
+    };
+    const [bancolombia, bbva, nequi] = [cuenta('b', 'Bancolombia', 'banco'), cuenta('v', 'BBVA', 'banco'), cuenta('n', 'Nequi', 'billetera')];
+    expect(conCuentas().d).toMatchObject({ operacion: 'envio', monto: 27_800, banco: 'Bancolombia', contraparte: 'PEPITA PRUEBA FALSA', dudas: [] });
+    // Con BBVA creada y Bancolombia no, BBVA no puede ser la cuenta de la que salió.
+    const { d, datos, falta, destino } = conCuentas(bbva);
+    expect(cuentaPara(d, datos)).toBeNull();
+    expect([falta, destino]).toEqual([{ nombre: 'Bancolombia', tipo: 'banco' }, null]);
+    expect(conCuentas(bancolombia, bbva, nequi).propias).toEqual({ cuentaId: 'b', cuentaDestinoId: 'v' });
+    // Si BBVA falta, se propone crearla en vez de adivinar otra.
+    expect(conCuentas(bancolombia, nequi)).toMatchObject({ propias: { cuentaId: 'b', cuentaDestinoId: null }, destino: { nombre: 'BBVA', tipo: 'banco' } });
+  });
+
+  it('una compra que pide un código todavía no ocurrió', () => {
+    const v = prepararImportacion(sms('s1', 'Estas realizando una compra en Tienda Inventada por COP 425.000,00 con tu tarjeta BBVA *0000. Ingresa el codigo 00000000 para confirmar tu compra.'), datosPrueba(), AHORA);
+    expect(pendientes(aplicar(datosPrueba(), cambiosImportacion(v)))).toEqual([]);
   });
 
   it('sospecha que es tuyo por el nombre y después recuerda lo que elegiste', () => {

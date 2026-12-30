@@ -142,6 +142,10 @@ Si la app está protegida con Face ID desde la pantalla de inicio, es posible qu
    - **Notificación:** sigue el paso 2D.
    - **Correo:** Atajos tiene un disparador de correo con filtros por remitente y asunto 🍏. No lo he probado con este atajo ⚠️.
 
+Un SMS que solo trae un código para confirmar una compra no sirve: la compra todavía no ha ocurrido, y la app lo aparta.
+
+Lo que pases **desde otro banco que sí avisa** no necesita nada de BBVA. Por ejemplo, Bancolombia escribe «transferiste … a la llave @bbva…»: la app reconoce el destino y propone la transferencia entre tus cuentas.
+
 Si no llega ninguno, registra esos movimientos a mano. Para los que se repiten, usa **Más → Recurrentes**.
 
 ## 3. Atajo para Apple Pay
