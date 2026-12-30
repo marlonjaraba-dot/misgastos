@@ -284,7 +284,7 @@ test('una versión nueva avisa, se instala y conserva los datos', async ({ page,
   const antes = await tiquete(page).innerText();
   await request.post(`/__version?app=${app}&carpeta=dist-nueva`);
   await page.goto(`/${app}/#/mas`);
-  await expect(page.getByText('MisGastos 1.')).toBeVisible();
+  await expect(page.getByText(/^MisGastos (?!99)\d/)).toBeVisible();
   await page.getByRole('button', { name: 'Buscar actualización' }).click();
   await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
   await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible();
@@ -310,10 +310,12 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
   ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Ingresos']],
-  ['etiquetas', 'Etiquetas'], ['movimientos?etiqueta=Amazon', 'Amazon'],
+  ['etiquetas', 'Etiquetas'], ['extractos', 'Extractos'], ['extractos/clasificar', 'Sin clasificar'], ['movimientos?etiqueta=Amazon', 'Amazon'],
 ];
 
-for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) test(`a ${tamano.width} px todo cabe, los botones miden 44 px y nada sale a otro dominio`, async ({ page }) => {
+for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }]) test(`a ${tamano.width} px todo cabe, los botones miden 44 px y nada sale a otro dominio`, async ({ page, browserName }) => {
+  // Recorre unas 60 vistas, y en Linux WebKit dibuja las transparencias sin tarjeta gráfica.
+  test.slow(browserName === 'webkit');
   const ajenas: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4179/') && !/^(blob|data):/.test(r.url())) ajenas.push(r.url()); });
   await cargar(page, 'misgastos', copiaConHistoria());

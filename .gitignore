@@ -11,3 +11,6 @@ misgastos-*.json
 misgastos-*.csv
 misgastos-*.txt
 *.jsonl
+# Extractos: solo los inventados de las pruebas
+*.pdf
+!e2e/extractos/*.pdf

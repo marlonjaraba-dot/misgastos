@@ -8,3 +8,7 @@ export type Banco = keyof typeof BANCOS;
 
 export const bancoDeCuenta = (nombre: string): Banco | null =>
   (Object.keys(BANCOS) as Banco[]).find((b) => BANCOS[b].test(normalizar(nombre))) ?? null;
+
+const NOMBRES: Record<Banco, string> = { nequi: 'Nequi', daviplata: 'Daviplata', davivienda: 'Davivienda', bancolombia: 'Bancolombia', bbva: 'BBVA' };
+export const nombreBanco = (b: Banco): string => NOMBRES[b];
+export const esBilletera = (b: Banco): boolean => b === 'nequi' || b === 'daviplata';

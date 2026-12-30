@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
+import { esSinClasificar } from '../dominio/conciliar';
 import { resumir } from '../dominio/calculos';
 import { agrupar, compararMes, primerMes, resumirMeses, type Agrupacion, type Grupo } from '../dominio/estadisticas';
 import { hoy, mesCorto, mesDe, nombreMes, soloMes, sumarMeses } from '../dominio/fechas';
@@ -48,6 +49,7 @@ export function Estadisticas() {
   const cambio = total - anterior;
   const bueno = tipo === 'gasto' ? cambio < 0 : cambio > 0;
   const porClasificar = pendientes(datos).length;
+  const deExtractos = datos.movimientos.filter((m) => esSinClasificar(m.categoriaId)).length;
   const mayor = grupos[0]?.total ?? 1;
   const lista = todos ? grupos : grupos.slice(0, VISIBLES);
 
@@ -117,6 +119,7 @@ export function Estadisticas() {
       <p class="ayuda">
         {vista === 'etiqueta' && 'Lo que tiene varias etiquetas cuenta en cada una. '}Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.
         {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}
+        {deExtractos > 0 && <> De tus extractos {deExtractos === 1 ? 'hay 1 movimiento' : `hay ${deExtractos} movimientos`} <a href="#/extractos/clasificar">sin clasificar</a>.</>}
       </p>
     </main>
   );

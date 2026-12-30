@@ -202,7 +202,9 @@ describe('paso a montos con centavos', () => {
     const nuevos = completos();
     const viejos = enPesos(nuevos);
     let bd = await abrirBD(nombre, MIGRACIONES.slice(0, 3));
-    await reemplazarTodo(bd, viejos as unknown as Datos);
+    const tx = bd.transaction([...bd.objectStoreNames], 'readwrite');
+    for (const a of bd.objectStoreNames) for (const r of a === 'ajustes' ? [viejos.ajustes] : (viejos as unknown as Record<string, object[]>)[a]!) tx.objectStore(a).put(r);
+    await new Promise((ok) => { tx.oncomplete = ok; });
     bd.close();
     bd = await abrirBD(nombre);
     const leidos = await leerTodo(bd);

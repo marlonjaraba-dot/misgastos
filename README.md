@@ -10,6 +10,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 | 1 | Registro manual, cuentas, categorías, inicio, historial y copias | Lista |
 | 2 | Importar movimientos, bandeja «Por clasificar» y lectura de SMS | Lista |
 | 3 | Presupuestos, recurrentes, etiquetas y estadísticas | Lista |
+| 4 | Centavos, 4x1000 automático y extractos en PDF | Lista |
 
 ## Instalar en el iPhone
 
@@ -60,6 +61,23 @@ Cómo cuenta cada cosa:
 
 **Estadísticas** (Más → Estadísticas): por categoría, comercio, etiqueta y mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
 
+## Extractos en PDF
+
+Más → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios bancos a la vez.
+
+1. Descarga el extracto **en PDF** desde la app o la página del banco y guárdalo en Archivos. Una foto o una captura no sirve.
+2. Si tiene clave, la app la pide. Casi siempre es tu número de documento. Solo se usa para abrir el PDF: no se guarda.
+3. Revisa cada extracto. **Cuadra** significa que el saldo inicial más todos los movimientos da el saldo final que dice el banco.
+4. Toca **Importar**. Lo que ya habías registrado no se repite, y lo que pasó entre dos cuentas tuyas queda como una sola transferencia.
+5. Clasifica por comercio: al elegir una categoría se aplica a todos sus movimientos.
+
+**El saldo de hoy no cambia.** Si entre el último extracto y hoy faltan movimientos, la app anota la diferencia como un ajuste y la recalcula al importar los meses que faltan.
+
+- Todo se lee en el iPhone. El PDF no se sube a ningún lado ni se guarda en la app.
+- Los formatos de Bancolombia, Nequi y BBVA se probaron con extractos **inventados**. Si uno real no se entiende, toca **Copiar muestra sin datos**: reemplaza las letras por x y los números por 0.
+- Los extractos de tarjeta de crédito todavía no se leen.
+- Los retiros quedan como transferencia a Efectivo, con un ajuste que evita que cambie el efectivo que tienes hoy.
+
 ## Copias de seguridad
 
 **Guardar:** Más → Copias de seguridad → **Preparar copia** → **Guardar archivo** → **Guardar en Archivos** → iCloud Drive.
@@ -102,7 +120,8 @@ npm run webkitgtk  # motor WebKit en Linux (requiere webkit2gtk-driver y xvfb)
 ```
 
 - `src/dominio`: montos, fechas, saldos, lectura de SMS e importación, sin interfaz.
-- `src/datos`: IndexedDB, copias, cifrado y CSV.
+- `src/datos`: IndexedDB, copias, cifrado, CSV y lectura de PDF (`pdfjs-dist`, solo se carga al usarla).
+- `herramientas/extractos-ficticios.py`: crea los PDF inventados de `e2e/extractos`.
 - `src/pantallas` y `src/ui`: interfaz con Preact.
 - `src/pwa`: instalación, modo sin conexión y actualizaciones.
 

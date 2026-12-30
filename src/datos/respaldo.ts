@@ -24,7 +24,7 @@ export function crearRespaldo(datos: Datos, exportado: string = new Date().toISO
 }
 
 /** Versión en la que apareció cada almacén que no estaba en la primera. */
-const DESDE: Partial<Record<string, number>> = { detectados: 2, reglas: 2, recurrentes: 3, presupuestos: 3 };
+const DESDE: Partial<Record<string, number>> = { detectados: 2, reglas: 2, recurrentes: 3, presupuestos: 3, extractos: 5 };
 
 type Objeto = Record<string, unknown>;
 const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -160,6 +160,11 @@ function validar(crudos: Crudos): Datos {
     (p.categoriaId === null ? p.id === ID_GENERAL : p.id === p.categoriaId && tipoCategoria.get(p.categoriaId) === 'gasto') &&
       esMontoValido(p.monto) && p.monto > 0 && en(PERIODOS, p.periodo) && texto(p.creado),
     `presupuesto ${i + 1}`));
+  unicos('extractos');
+  crudos.extractos!.forEach((e, i) => revisar(
+    texto(e.cuentaId) && esFechaValida(e.desde) && esFechaValida(e.hasta) && e.desde <= e.hasta && nuloO(e.inicial, esMontoValido) &&
+      nuloO(e.final, esMontoValido) && !!e.vistos && typeof e.vistos === 'object' && Object.values(e.vistos).every(esFechaValida) && texto(e.creado),
+    `extracto ${i + 1}`));
   const ajustes = crudos.ajustes![0]!;
   revisar(
     ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&

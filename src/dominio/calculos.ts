@@ -63,6 +63,9 @@ export function resumir(movimientos: Movimiento[], rango: Rango): Resumen {
   return { ingresos, gastos, balance: ingresos - gastos };
 }
 
+/** Salió de un extracto en PDF: tiene la fecha del banco, pero casi nunca la hora. */
+export const esDeExtracto = (m: Movimiento): boolean => m.id.startsWith('ext-');
+
 /** Comisión y 4x1000 de cada movimiento. */
 export const cargosPorMovimiento = recordar((movimientos: Movimiento[]): Map<Id, Movimiento[]> => {
   const mapa = new Map<Id, Movimiento[]>();

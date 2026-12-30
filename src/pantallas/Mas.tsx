@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CalendarClock, ChartColumn, ChevronRight, Database, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
+import { CalendarClock, ChartColumn, ChevronRight, Database, FileText, Gauge, Inbox, MessageSquareText, Share, ShieldCheck, Smartphone, SquarePlus, Tag, Tags } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
+import { esSinClasificar } from '../dominio/conciliar';
 import { useDatos } from '../datos/tienda';
 import { diasSinCopia } from '../datos/respaldo';
 import { instalada } from '../pwa/instalacion';
@@ -21,6 +22,7 @@ export function Mas() {
   };
   const dias = diasSinCopia(datos.ajustes);
   const porClasificar = pendientes(datos).length;
+  const sinClasificar = datos.movimientos.filter((m) => esSinClasificar(m.categoriaId)).length;
   const desactualizadas = categoriasDesactualizadas(datos);
   const buscar = async () => {
     const r = await buscarActualizacion();
@@ -36,6 +38,7 @@ export function Mas() {
         <a class="fila menu" href="#/etiquetas"><Burbuja tono="rosa"><Tag size={19} /></Burbuja><span class="fila-texto"><strong>Etiquetas</strong><small>Por tienda, viaje o proyecto</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/pendientes"><Burbuja tono="azul"><Inbox size={19} /></Burbuja><span class="fila-texto"><strong>Por clasificar</strong><small>{porClasificar === 0 ? 'Importar pagos y SMS' : porClasificar === 1 ? '1 pendiente' : `${porClasificar} pendientes`}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/atajos"><Burbuja tono="verde"><MessageSquareText size={19} /></Burbuja><span class="fila-texto"><strong>Atajos y SMS</strong><small class={desactualizadas ? 'marca' : ''}>{desactualizadas ? 'Actualiza la lista de categorías' : 'Automatizaciones y reglas por banco'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+        <a class="fila menu" href="#/extractos"><Burbuja tono="coral"><FileText size={19} /></Burbuja><span class="fila-texto"><strong>Extractos</strong><small>{sinClasificar ? `${sinClasificar} sin clasificar` : 'Sube los PDF de meses anteriores'}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/categorias"><Burbuja tono="ambar"><Tags size={19} /></Burbuja><span class="fila-texto"><strong>Categorías</strong></span><ChevronRight size={20} aria-hidden="true" /></a>
         <a class="fila menu" href="#/copias">
           <Burbuja tono="gris"><Database size={19} /></Burbuja>

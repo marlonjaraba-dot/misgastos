@@ -206,6 +206,23 @@ export function eliminarMovimiento(m: Movimiento, movimientos: Movimiento[]): Ca
   }));
 }
 
+/** Cómo quedarían los datos. No guarda nada. */
+export function conCambios(datos: Datos, cambios: Cambio[]): Datos {
+  const nuevo: Datos = { ...datos };
+  for (const almacen of ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos', 'extractos'] as const) {
+    const propios = cambios.filter((c) => c.almacen === almacen);
+    if (!propios.length) continue;
+    const mapa = new Map<string, unknown>(datos[almacen].map((x) => [x.id, x]));
+    for (const c of propios) {
+      if (c.despues) mapa.set(c.despues.id, c.despues);
+      else if (c.antes) mapa.delete(c.antes.id);
+    }
+    Object.assign(nuevo, { [almacen]: [...mapa.values()] });
+  }
+  for (const c of cambios) if (c.almacen === 'ajustes' && c.despues) nuevo.ajustes = c.despues;
+  return nuevo;
+}
+
 export const invertir = (cambios: Cambio[]): Cambio[] =>
   cambios.map((c) => ({ ...c, antes: c.despues, despues: c.antes }) as Cambio).reverse();
 

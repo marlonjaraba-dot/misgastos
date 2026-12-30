@@ -384,7 +384,7 @@ function Editor({ original, datos, consulta, detectado }: {
           </button>
         )}
         {conCategoria && !completas && (
-          <Categorias
+          <ElegirCategoria
             key={b.tipo} categorias={categorias} elegida={b.categoriaId} error={errores.categoria}
             onElegir={(categoriaId) => cambiar({ categoriaId })} onNueva={() => setHoja('categoria')}
           />
@@ -533,10 +533,11 @@ function Editor({ original, datos, consulta, detectado }: {
 
 const VISIBLES = 7;
 
-function Categorias({ categorias, elegida, error, onElegir, onNueva }: {
-  categorias: Categoria[]; elegida: string | null; error?: string; onElegir: (id: string) => void; onNueva: () => void;
+/** Rejilla para elegir categoría. */
+export function ElegirCategoria({ categorias, elegida, error, completa, onElegir, onNueva }: {
+  categorias: Categoria[]; elegida: string | null; error?: string; completa?: boolean; onElegir: (id: string) => void; onNueva: () => void;
 }) {
-  const [todas, setTodas] = useState(categorias.length <= VISIBLES);
+  const [todas, setTodas] = useState(completa || categorias.length <= VISIBLES);
   let lista = todas ? categorias : categorias.slice(0, VISIBLES);
   const activa = categorias.find((c) => c.id === elegida);
   if (activa && !lista.includes(activa)) lista = [...lista.slice(0, VISIBLES - 1), activa];

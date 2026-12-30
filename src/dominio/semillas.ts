@@ -41,6 +41,7 @@ export function datosIniciales(momento: string = new Date().toISOString()): Dato
     reglas: [],
     recurrentes: [],
     presupuestos: [],
+    extractos: [],
     ajustes: {
       id: 'general', instaladoEn: momento, ultimaCopia: null,
       categoriaComisionId: 'cat-comisiones', categoriaGmfId: 'cat-gmf', categoriasEnAtajos: null, diaInicioMes: 1,

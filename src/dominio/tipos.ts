@@ -185,6 +185,20 @@ export interface Presupuesto {
   creado: string;
 }
 
+/** Extracto importado: con sus saldos se reconstruye cuánto había en la cuenta. */
+export interface ExtractoGuardado {
+  id: Id;
+  cuentaId: Id;
+  desde: string;
+  hasta: string;
+  /** null si el PDF no traía saldos. */
+  inicial: Centavos | null;
+  final: Centavos | null;
+  /** Movimientos que ya aparecieron en él, con la fecha del banco: así ninguno cuenta dos veces. */
+  vistos: Record<Id, string>;
+  creado: string;
+}
+
 export interface Ajustes {
   id: 'general';
   instaladoEn: string;
@@ -205,10 +219,11 @@ export interface Datos {
   reglas: ReglaBanco[];
   recurrentes: Recurrente[];
   presupuestos: Presupuesto[];
+  extractos: ExtractoGuardado[];
   ajustes: Ajustes;
 }
 
-export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'detectados' | 'reglas' | 'recurrentes' | 'presupuestos' | 'ajustes';
+export type Almacen = 'cuentas' | 'categorias' | 'movimientos' | 'detectados' | 'reglas' | 'recurrentes' | 'presupuestos' | 'extractos' | 'ajustes';
 
 /** Cambio reversible: `antes` es null al crear y `despues` es null al eliminar. */
 export type Cambio =
@@ -219,4 +234,5 @@ export type Cambio =
   | { almacen: 'reglas'; antes: ReglaBanco | null; despues: ReglaBanco | null }
   | { almacen: 'recurrentes'; antes: Recurrente | null; despues: Recurrente | null }
   | { almacen: 'presupuestos'; antes: Presupuesto | null; despues: Presupuesto | null }
+  | { almacen: 'extractos'; antes: ExtractoGuardado | null; despues: ExtractoGuardado | null }
   | { almacen: 'ajustes'; antes: Ajustes | null; despues: Ajustes | null };

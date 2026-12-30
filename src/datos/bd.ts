@@ -2,7 +2,7 @@ import { etiquetasPara } from '../dominio/etiquetas';
 import type { Almacen, Cambio, Datos } from '../dominio/tipos';
 import { datosIniciales } from '../dominio/semillas';
 
-export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos', 'ajustes'];
+export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos', 'extractos', 'ajustes'];
 
 export type Crudos = Record<string, Array<Record<string, unknown>>>;
 
@@ -67,6 +67,11 @@ export const MIGRACIONES: Migracion[] = [
         ...Object.fromEntries(['movimientos', 'detectados', 'recurrentes', 'presupuestos'].map((nombre) => [nombre, enCentavos(nombre, 'monto')])),
       };
     },
+  },
+  // 5: extractos importados.
+  {
+    esquema(bd) { bd.createObjectStore('extractos', { keyPath: 'id' }); },
+    datos: (crudos) => ({ ...crudos, extractos: [] }),
   },
 ];
 

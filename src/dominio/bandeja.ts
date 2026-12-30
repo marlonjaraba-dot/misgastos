@@ -1,5 +1,5 @@
 import type { Cambio, Categoria, Cuenta, Datos, Detectado, Id, Medio, Movimiento, ReglaBanco, TipoMovimiento } from './tipos';
-import { compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
+import { esDeExtracto, compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
 import { calcularGmf, formatearPesos } from './montos';
 import { cargosDe, guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
 import { bancoDeLlave, leerSms, plegar, sinLlaves } from './sms';
@@ -294,6 +294,8 @@ export function guardarDividido(b: Borrador, partes: Parte[], datos: Datos): Res
 const MINUTOS_DETECTADOS = 30;
 /** Un movimiento escrito a mano guarda la hora del registro, no la de la compra. */
 const MINUTOS_MANUAL = 180;
+/** El extracto trae el día en que el banco lo registró, sin hora. */
+const DIAS_EXTRACTO = 2;
 
 const minutos = (x: { fecha: string; hora: string }): number => Date.parse(`${x.fecha}T${x.hora}:00Z`) / 60_000;
 
@@ -325,7 +327,7 @@ export function parecidos(d: Detectado, datos: Datos): Parecido[] {
     return m.tipo === 'transferencia' || lado === null || efectos(m)[0]![1] > 0 === lado;
   };
   const aMano = (movimientosPorMonto(datos.movimientos).get(d.monto) ?? [])
-    .filter((m) => libre(m) && !m.recurrenteId && Math.abs(minutos(m) - cuando) <= MINUTOS_MANUAL);
+    .filter((m) => libre(m) && !m.recurrenteId && (esDeExtracto(m) ? Math.abs(diasEntre(m.fecha, d.fecha)) <= DIAS_EXTRACTO : Math.abs(minutos(m) - cuando) <= MINUTOS_MANUAL));
   // Un recurrente se registra con el monto y la fecha previstos; el banco avisa con los reales.
   const persona = normalizar(d.contraparte);
   const previstos = deRecurrentes(datos.movimientos).filter((m) =>
