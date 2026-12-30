@@ -18,17 +18,21 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
     await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Mercado' }).click();
     await page.getByLabel('Cuenta').selectOption({ index: 1 });
   };
+  // Al guardar la app vuelve atrás: hay que esperar a que termine antes de abrir otra pantalla.
+  const guardar = async () => {
+    const formulario = page.url();
+    await page.getByRole('button', { name: 'Guardar gasto' }).click();
+    await expect(page).not.toHaveURL(formulario);
+  };
   await clasificar('a1');
   // Además de la automática, una propia.
   await etiquetas.getByRole('button', { name: 'Etiqueta', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Nueva').fill('  #Regalo de mamá ');
   await page.getByRole('button', { name: 'Agregar Regalo de mamá' }).click();
   await expect(etiquetas.getByRole('button', { name: 'Quitar etiqueta Regalo de mamá' })).toBeVisible();
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
-  await expect(page.getByText('Gasto guardado.')).toBeVisible();
+  await guardar();
   await clasificar('s1');
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
-  await expect(page.getByText('Gasto guardado.')).toBeVisible();
+  await guardar();
 
   // A mano, la misma cadena también se reconoce, y se puede quitar.
   await abrir(page, 'nuevo');
@@ -38,14 +42,14 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
   await etiquetas.getByRole('button', { name: 'Quitar etiqueta Amazon' }).click();
   await expect(etiquetas.getByRole('button', { name: 'Quitar etiqueta Amazon' })).toBeHidden();
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Mercado' }).click();
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
-  await expect(page.getByText('Gasto guardado.')).toBeVisible();
+  await guardar();
 
   await abrir(page, 'etiquetas');
   await page.getByRole('link', { name: /^Amazon/ }).click();
   await expect(page.locator('h1')).toHaveText('Amazon');
   await expect(page.getByText('2 movimientos · Gastos $125.900')).toBeVisible();
   await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('h1')).toHaveText('Etiquetas');
 
   // Renombrar cambia todos, y se deshace.
   await page.getByRole('button', { name: 'Editar etiqueta Amazon' }).click();
