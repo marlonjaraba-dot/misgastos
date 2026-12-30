@@ -73,6 +73,7 @@ test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', asyn
   expect(texto).toContain('reciba un mensaje que contenga');
   expect(texto).toContain('app Nequi');
   expect(texto).toContain('Apple Pay');
+  expect(texto).toContain('Muestra la notificación "Guardado en MisGastos"');
   expect(texto).not.toContain('BBVA');
   await foto(page, '74-agregado');
   await page.getByRole('button', { name: 'Ya terminé' }).click();
@@ -82,10 +83,9 @@ test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', asyn
 
   await expect(page.getByRole('region', { name: /^Resumen de/ })).toContainText('$170.000');
   await expect(page.getByRole('link', { name: /Nequi/ })).toBeVisible();
-  // El botón ya está en Inicio y ejecuta el mismo atajo.
-  await page.evaluate(() => navigator.clipboard.writeText(''));
+  // El botón ya está en Inicio y explica dónde está el archivo.
   await page.getByRole('button', { name: 'Importar movimientos' }).click();
-  await expect(page.getByRole('dialog')).toContainText('tu atajo MisGastos');
+  await expect(page.getByRole('dialog')).toContainText('misgastos-movimientos.txt');
   await page.reload();
   await expect(page.getByText('Llevas gastado')).toBeVisible();
 });
@@ -127,7 +127,6 @@ test('quien ya usa la app no la ve, y si la abre no repite cuentas', async ({ pa
 test('el aviso de BBVA entra aunque la app se llame «BBVA Colombia»', async ({ page }) => {
   await page.goto('/misgastos/#/pendientes');
   await elegirArchivo(page, JSON.stringify({ v: '1', tipo: 'sms', id: 'todo-1', fecha: new Date().toISOString(), texto: 'BBVA Colombia: Compra Exitosa. Tu compra por $12,500 en TIENDA FICTICIA con tu tarjeta *0000 fue exitosa' }));
-  await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
   await expect(page.getByRole('article').first()).toContainText('$12.500');
 });
 

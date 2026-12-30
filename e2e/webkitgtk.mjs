@@ -102,7 +102,7 @@ try {
     await wd('POST', `/element/${id}/value`, { text: archivo });
     await ve('Código o aprobación');
     await foto('importar');
-    await tocar('Importar 1 movimiento');
+    await tocar('Continuar');
     await ve('Recibiste $200.000 de Ñoño Prueba. ¿A qué ingreso corresponde?');
     await js("location.hash = '#/pendiente/wk-1'");
     await ve('Ver mensaje');

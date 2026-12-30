@@ -39,5 +39,9 @@ describe('puesta en marcha', () => {
     const copia = JSON.stringify(crearRespaldo(d));
     expect(leerRespaldo(copia)).toMatchObject({ respaldo: { datos: { ajustes: { guia: { paso: 'avisos', atajos: ['todo'] } } } } });
     expect(() => leerRespaldo(copia.replace('"avisos"', '"otro"'))).toThrow(/ajustes/);
+    // Cómo se importa también viaja en la copia; las de antes no lo traen y siguen sirviendo.
+    const elegido = JSON.stringify(crearRespaldo({ ...d, ajustes: { ...d.ajustes, importar: 'archivo' } }));
+    expect(leerRespaldo(elegido)).toMatchObject({ respaldo: { datos: { ajustes: { importar: 'archivo' } } } });
+    expect(() => leerRespaldo(elegido.replace('"importar":"archivo"', '"importar":"otro"'))).toThrow(/ajustes/);
   });
 });

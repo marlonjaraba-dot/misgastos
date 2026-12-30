@@ -139,8 +139,8 @@ Lo más corto es **Más → Configurar paso a paso**, que usa un solo atajo. La 
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 
-1. Llega un SMS o pagas con Apple Pay. Atajos guarda el movimiento y pregunta «¿A qué corresponde?».
-2. En Inicio, toca **Importar movimientos**. Trae lo que copió el atajo (**MisGastos**, o **Copiar movimientos** si los creaste por separado), omite los repetidos y te lleva a lo que falta por clasificar. Sin ese atajo, usa **Por clasificar → Archivo** y elige `misgastos-movimientos.txt`; ahí verás antes una vista previa.
+1. Llega un SMS o pagas con Apple Pay. Atajos guarda el movimiento y avisa «Guardado en MisGastos». Si lo prefieres, también pregunta «¿A qué corresponde?».
+2. En Inicio, toca **Importar movimientos** y después tu archivo `misgastos-movimientos.txt`. La app importa lo nuevo, omite los repetidos y te lleva a lo que falta por clasificar. Si prefieres copiar y pegar con un atajo, cámbialo en **Más → Atajos y SMS**.
 3. Clasifica, corrige, divide, marca como transferencia propia o descarta lo que quede pendiente. Hasta entonces no cuenta en tus totales.
 
 **Bancos.** La app entiende frases comunes de SMS bancarios, incluidos formatos de Bancolombia, Nequi, Nu y DaviPlata publicados por otros proyectos. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.

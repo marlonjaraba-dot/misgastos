@@ -378,7 +378,7 @@ for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }])
   await cargar(page, 'misgastos', copiaConHistoria());
   await page.goto('/misgastos/#/pendientes');
   await elegirArchivo(page, archivoFicticio());
-  await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Continuar' }).click();
   await page.setViewportSize(tamano);
   // En la pantalla angosta, además, una letra más ancha que la del iPhone.
   if (tamano.width === 320) await page.addStyleTag({ content: ':root { --texto: "DejaVu Sans", Verdana, sans-serif } body { letter-spacing: .02em }' });

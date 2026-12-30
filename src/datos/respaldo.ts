@@ -170,6 +170,7 @@ function validar(crudos: Crudos): Datos {
   revisar(
     ajustes.id === 'general' && texto(ajustes.instaladoEn) && nuloO(ajustes.ultimaCopia, texto) &&
       nuloO(ajustes.categoriasEnAtajos, texto) && esDia(ajustes.diaInicioMes) && esGuia(ajustes.guia) &&
+      (ajustes.importar === undefined || en(['archivo', 'atajo'], ajustes.importar)) &&
       tipoCategoria.get(ajustes.categoriaComisionId) === 'gasto' && tipoCategoria.get(ajustes.categoriaGmfId) === 'gasto',
     'ajustes');
 

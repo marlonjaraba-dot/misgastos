@@ -11,7 +11,6 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
     linea('s1', { tipo: 'sms', texto: 'Banco Ficticio: Compraste $80.000 en AMAZON.COM*99 con tu tarjeta *0000' }),
   ].join('\n');
   await elegirArchivo(page, texto);
-  await page.getByRole('button', { name: 'Importar 2 movimientos' }).click();
   const etiquetas = page.getByRole('group', { name: 'Etiquetas' });
   const clasificar = async (id: string) => {
     await abrir(page, `pendiente/${id}`);

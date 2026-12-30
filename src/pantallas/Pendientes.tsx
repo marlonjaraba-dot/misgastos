@@ -1,5 +1,5 @@
 import { useMemo } from 'preact/hooks';
-import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, FileUp, TriangleAlert } from 'lucide-preact';
+import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, TriangleAlert } from 'lucide-preact';
 import {
   borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
@@ -17,19 +17,16 @@ import { detalleDetectado } from './Pregunta';
 export function Pendientes() {
   const datos = useDatos();
   const lista = useMemo(() => pendientes(datos), [datos]);
-  const { importar, elegirArchivo, vista } = useImportar();
+  const { importar, vista } = useImportar();
 
   return (
     <main class="pantalla">
       <Encabezado titulo="Por clasificar" atras="" />
-      <div class="botonera">
-        <button type="button" class="boton principal" onClick={importar}><Download size={18} /> Importar movimientos</button>
-        <button type="button" class="boton corto" onClick={elegirArchivo}><FileUp size={18} /> Archivo</button>
-      </div>
+      <button type="button" class="boton principal ancho" onClick={importar}><Download size={18} /> Importar movimientos</button>
 
       {lista.length === 0 ? (
         <Vacio>
-          <p>{datos.detectados.length ? 'No queda nada por clasificar.' : `Importar movimientos trae lo que copió tu atajo. Si todavía no lo tienes, toca Archivo y elige ${ARCHIVO_MOVIMIENTOS} en iCloud Drive.`}</p>
+          <p>{datos.detectados.length ? 'No queda nada por clasificar.' : `Importar movimientos trae lo que tu iPhone guardó en ${ARCHIVO_MOVIMIENTOS}.`}</p>
           {!datos.detectados.length && <a class="boton" href="#/atajos">Preparar Atajos</a>}
         </Vacio>
       ) : (

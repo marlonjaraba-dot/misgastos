@@ -80,12 +80,12 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('/misgastos/#/pendientes');
     await foto('20-bandeja-vacia');
     await page.getByRole('button', { name: 'Importar movimientos' }).click();
-    await foto('20b-nada-copiado');
+    await foto('20b-toca-tu-archivo');
     await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
     await elegirArchivo(page, archivoFicticio());
-    await foto('21-vista-previa');
-    await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
-    await page.getByText('7 movimientos importados.').click();
+    await foto('21-revisar');
+    await page.getByRole('dialog').getByRole('button', { name: 'Continuar' }).click();
+    await page.getByText('7 movimientos importados, 7 por clasificar.').click();
     await foto('22-bandeja');
     await page.goto('/misgastos/#/');
     await foto('23-inicio');

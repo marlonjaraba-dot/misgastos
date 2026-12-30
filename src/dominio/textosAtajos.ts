@@ -30,6 +30,8 @@ const ID = [
 const diccionario = (tipo: string, campos: string) =>
   `Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = ${tipo}; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; ${campos}.`;
 const AGREGAR = `Agrega el diccionario como línea nueva al final de ${ARCHIVO_MOVIMIENTOS}, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.`;
+/** Va después de escribir en el archivo: si el aviso no sale, no se guardó. */
+const CONFIRMAR = 'Muestra la notificación "Guardado en MisGastos".';
 const ocultar = (donde: string) => `En ${donde}, reemplaza con expresión regular (?<![\\d$.,P]|COP |\\$ )\\d{7,} por ***`;
 
 const preguntar = (lista: string[]) => [
@@ -47,12 +49,12 @@ const SOLO_GASTO = preguntar([`Lee ${ARCHIVO_CATEGORIAS} de la misma carpeta, co
 /** Una notificación se guarda como si fuera un SMS que empieza por el nombre del banco. */
 const avisoDe = (app: string) => [
   `Crea un texto con "${app}: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.`, ocultar('ese texto'), ...ID,
-  diccionario('sms', 'texto = el texto con los números reemplazados'), AGREGAR,
+  diccionario('sms', 'texto = el texto con los números reemplazados'), AGREGAR, CONFIRMAR,
 ];
 
 const escribir = (titulo: string, pasos: string[], final?: string) =>
   [titulo, ...pasos.map((p, i) => `${i + 1}. ${p}`), ...(final ? [final] : [])].join('\n');
-const SIN_PREGUNTA = 'No muestres nada ni pidas confirmación.';
+const SIN_PREGUNTA = 'No muestres nada más ni pidas confirmación.';
 
 /** Una automatización por filtro: si queda uno vacío, como «Título» o «Subtítulo», Atajos no la activa. */
 const notificacion = (app: string, campo: 'Título' | 'Mensaje', palabra: string) =>
@@ -89,11 +91,11 @@ export function textoTodo(avisos: Aviso[]): string {
   return escribir(automatizaciones(ATAJO_TODO, avisos), [
     `Si la Entrada del atajo no tiene ningún valor, obtén ${obtener}, cópialo al portapapeles solo en este iPhone y detén el atajo.`,
     ...ID,
-    ...(pago ? [`Si la Entrada del atajo es un pago de Apple Pay: ${diccionario('applepay', PAGO).replace(/^C/, 'c')} ${AGREGAR} Después detén el atajo.`] : []),
+    ...(pago ? [`Si la Entrada del atajo es un pago de Apple Pay: ${diccionario('applepay', PAGO).replace(/^C/, 'c')} ${AGREGAR} ${CONFIRMAR} Después detén el atajo.`] : []),
     ...(sms || app ? [
       ...(sms && app ? [`Si la Entrada del atajo es un mensaje, ${deMensaje}. Si es una notificación, ${deApp}.`]
         : [`Con la Entrada del atajo, ${sms ? deMensaje : deApp}.`]),
-      ocultar('el texto AVISO'), diccionario('sms', 'texto = el texto AVISO con los números reemplazados'), AGREGAR,
+      ocultar('el texto AVISO'), diccionario('sms', 'texto = el texto AVISO con los números reemplazados'), AGREGAR, CONFIRMAR,
     ] : []),
   ], SIN_PREGUNTA);
 }
@@ -113,10 +115,10 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
       AGREGAR, 'Muestra la notificación "Gasto guardado".',
     ], 'No abras ninguna app.');
     case 'sms': return cerrar(
-      [ocultar('el texto del mensaje'), ...ID, diccionario('sms', 'texto = el mensaje con los números reemplazados'), AGREGAR], SEGUN_MENSAJE,
+      [ocultar('el texto del mensaje'), ...ID, diccionario('sms', 'texto = el mensaje con los números reemplazados'), AGREGAR, CONFIRMAR], SEGUN_MENSAJE,
       automatizaciones('MisGastos SMS', ['sms']));
     case 'applepay': return cerrar(
-      [...ID, diccionario('applepay', PAGO), AGREGAR], SOLO_GASTO,
+      [...ID, diccionario('applepay', PAGO), AGREGAR, CONFIRMAR], SOLO_GASTO,
       automatizaciones('MisGastos Apple Pay', ['applepay']));
     case 'nequi': return cerrar(avisoDe('Nequi'), SEGUN_MENSAJE,
       automatizaciones('MisGastos Nequi', ['nequi']));

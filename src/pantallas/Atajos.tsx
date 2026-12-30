@@ -12,9 +12,10 @@ import { OPERACIONES, type Cambio, type Datos, type Frase, type ReglaBanco } fro
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { abrirAtajo } from '../ui/abrirAtajo';
 import { avisar } from '../ui/avisos';
-import { CampoTexto, Encabezado, Hoja, Selector } from '../ui/basicos';
+import { CampoTexto, Encabezado, Hoja, Segmentado, Selector } from '../ui/basicos';
 import { Entregar } from '../ui/entregar';
 import { ir } from '../ui/ruta';
+import { recordarModo } from './Importar';
 
 const GUIA = 'https://github.com/marlonjaraba-dot/misgastos/blob/main/docs/atajos.md';
 /** Las categorías cambiaron desde la última vez que se guardó el archivo para Atajos. */
@@ -63,6 +64,15 @@ export function Atajos() {
       </div>
 
       <section>
+        <div class="seccion"><h2>Al importar movimientos</h2></div>
+        <Segmentado etiqueta="Al importar movimientos" valor={datos.ajustes.importar ?? 'archivo'} onCambio={recordarModo}
+          opciones={[{ valor: 'archivo', texto: 'Tocar el archivo' }, { valor: 'atajo', texto: 'Copiar y pegar' }]} />
+        <p class="ayuda">{datos.ajustes.importar === 'atajo'
+          ? 'Se abre Atajos, copia los movimientos y vuelves a pegarlos. El iPhone pide permiso con un globo que dice Pegar.'
+          : 'Se abre Archivos y tocas el tuyo. No sales de MisGastos ni aparece el globo de Pegar.'}</p>
+      </section>
+
+      <section>
         <div class="seccion"><h2>Categorías y cuentas para Atajos</h2></div>
         <p class={`estado ${cambio ? 'alerta' : ''}`}>
           <strong>{categoriasEnAtajos === null ? 'Todavía no has guardado el archivo' : cambio ? 'La lista cambió' : 'La lista está al día'}</strong>
@@ -99,7 +109,7 @@ export function Atajos() {
         <ol class="pasos">
           <li>En <a href="#/pendientes">Por clasificar</a>, importa el archivo.</li>
           <li>Haz una <a href="#/copias">copia de seguridad</a>.</li>
-          <li>Importa otra vez. Debe decir que no hay nada nuevo.</li>
+          <li>Importa otra vez. Debe decir que no hay movimientos nuevos.</li>
           <li><span>En la app <strong>Archivos</strong>, abre iCloud Drive → Atajos, mantén presionado <strong>{ARCHIVO_MOVIMIENTOS}</strong> y toca <strong>Eliminar</strong>.</span></li>
         </ol>
         <p class="ayuda">Atajos crea uno nuevo con el siguiente movimiento.</p>

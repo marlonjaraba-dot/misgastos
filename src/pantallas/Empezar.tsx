@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { Check, CircleMinus, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
+import { BellRing, Check, CircleMinus, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
 import { CLAVES_BANCO, esBilletera, nombreBanco, type Banco } from '../dominio/bancos';
 import { avisosNecesarios, BANCOS_COMUNES, bancosConCuenta, crearCuentas } from '../dominio/guia';
 import { conCambios } from '../dominio/operaciones';
@@ -137,6 +137,7 @@ export function Empezar() {
         <li><span class="guia-mas" aria-hidden="true"><Plus size={24} strokeWidth={2.75} /></span><span>Para anotar un gasto, toca el <strong>botón amarillo</strong>.</span></li>
         {hechos.length > 0 && (
           <>
+            <li><BellRing size={28} aria-hidden="true" /><span>Cuando el iPhone anote un pago, avisa <strong>«Guardado en MisGastos»</strong>.</span></li>
             <li><Download size={28} aria-hidden="true" /><span>Para traer lo del banco, toca <strong>Importar movimientos</strong> en Inicio.</span></li>
             <li><ShieldCheck size={28} aria-hidden="true" /><span>Si el iPhone pide permiso para Atajos, toca <strong>Permitir siempre</strong>.</span></li>
           </>

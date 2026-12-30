@@ -22,7 +22,7 @@ describe('textos para crear los atajos', () => {
         expect(texto).toContain('misgastos-movimientos.txt');
       }
     }
-    expect(textoAtajo('sms')).toContain('No muestres nada ni pidas confirmación.');
+    expect(textoAtajo('sms')).toContain('No muestres nada más ni pidas confirmación.');
     expect(ejecutarAtajo(ATAJO_COPIAR)).toBe('shortcuts://run-shortcut?name=Copiar%20movimientos');
   });
 
@@ -33,9 +33,15 @@ describe('textos para crear los atajos', () => {
     expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
     const deSms = textoTodo(['sms']);
     expect(deSms).toContain('con esta automatización:');
-    expect(deSms).not.toMatch(/notificación|Apple Pay|BBVA|Nequi/);
+    expect(deSms).not.toMatch(/una notificación|Apple Pay|BBVA|Nequi/);
     expect(textoTodo(['nequi'])).not.toMatch(/contenido del mensaje|BBVA|Apple Pay/);
     expect(textoTodo(['applepay'])).not.toContain('AVISO');
+    // El aviso va después de escribir en el archivo: si no sale, no se guardó.
+    for (const t of [completo, deSms, ...(['sms', 'applepay', 'nequi', 'bbva'] as ClaseAtajo[]).map((c) => textoAtajo(c, true))]) {
+      const partes = t.split('Muestra la notificación "Guardado en MisGastos".');
+      expect(partes.length).toBe(t === completo ? 3 : 2);
+      for (const antes of partes.slice(0, -1)) expect(antes.trimEnd()).toMatch(/sin borrar lo que ya tenga\.(\n\d+\.)?$/);
+    }
     // Con un filtro vacío, la automatización de una notificación no se activa.
     for (const t of [completo, textoTodo(['bbva']), textoAtajo('nequi'), textoAtajo('bbva')]) expect(t).toContain('no dejes Título, Subtítulo ni Mensaje vacíos');
     // Cada automatización de notificación dice en qué campo va su único filtro.

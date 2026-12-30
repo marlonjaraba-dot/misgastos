@@ -423,7 +423,6 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .bandeja > svg { flex: none; color: var(--tinta-2); }
 .bandeja.llena, .parecido { border-color: color-mix(in srgb, var(--amarillo) 45%, transparent); background: color-mix(in srgb, var(--amarillo) 7%, var(--papel)); }
 .contador { min-width: 30px; padding: 3px 9px; border-radius: 15px; text-align: center; font-weight: 750; background: var(--amarillo); color: var(--sobre-amarillo); }
-.botonera .corto { flex: 0 1 auto; padding: 10px 14px; }
 .tarjeta { background: var(--papel); border-radius: var(--borde); overflow: hidden; }
 .tarjeta > a { display: flex; align-items: center; gap: 12px; padding: 14px; color: inherit; text-decoration: none; }
 .tarjeta > a:active { background: var(--hundido); }
