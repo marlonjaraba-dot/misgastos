@@ -55,7 +55,25 @@ export function Mas() {
         </div>
       </section>
       <p class="version">MisGastos {__VERSION__} <button type="button" class="enlace" onClick={buscar}>Buscar actualización</button></p>
+      <Firma />
     </main>
+  );
+}
+
+const AUTOR = 'Marlon Jaraba';
+/** Barras de adorno, como las del pie de un tiquete. Salen de las letras del nombre. */
+const BARRAS = [...AUTOR].flatMap((letra) => [1, 2, 4, 8].map((bit) => (letra.charCodeAt(0) & bit ? 3 : 1)));
+
+function Firma() {
+  let x = 0;
+  const ancho = BARRAS.reduce((s, b) => s + b + 2, -2);
+  return (
+    <footer class="tiquete firma">
+      <svg viewBox={`0 0 ${ancho} 30`} preserveAspectRatio="none" aria-hidden="true">
+        {BARRAS.map((b, i) => { const en = x; x += b + 2; return <rect key={i} x={en} width={b} height="30" />; })}
+      </svg>
+      <p><small>Powered by</small> <strong>{AUTOR}</strong></p>
+    </footer>
   );
 }
 

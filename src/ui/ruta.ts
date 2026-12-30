@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 
 /** Navegación con #/ruta: funciona en GitHub Pages sin configurar nada en el servidor. */
 export interface Ruta {
@@ -34,7 +34,8 @@ export function volver(alternativa = ''): void {
 
 export function useRuta(): Ruta {
   const [ruta, setRuta] = useState(leer);
-  useEffect(() => {
+  // Escucha desde que se dibuja: con useEffect, un toque muy rápido al abrir se perdía.
+  useLayoutEffect(() => {
     history.scrollRestoration = 'manual';
     const alCambiar = () => {
       posiciones.set(entradaActual, scrollY);

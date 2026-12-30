@@ -69,6 +69,13 @@ export interface SaldoPrestamo {
   saldo: Pesos;
 }
 
+/** Lo que hay hoy en las cuentas activas. La deuda de las tarjetas va aparte. */
+export function dineroEnCuentas(cuentas: Cuenta[], saldos: Map<Id, Pesos>): { disponible: Pesos; tarjetas: Pesos; tieneTarjetas: boolean } {
+  const activas = cuentas.filter((c) => !c.archivada);
+  const total = (deTarjeta: boolean) => activas.filter((c) => (c.tipo === 'tarjeta') === deTarjeta).reduce((s, c) => s + (saldos.get(c.id) ?? 0), 0);
+  return { disponible: total(false), tarjetas: total(true), tieneTarjetas: activas.some((c) => c.tipo === 'tarjeta') };
+}
+
 export function saldosPrestamos(movimientos: Movimiento[]): SaldoPrestamo[] {
   const porPersona = new Map<string, SaldoPrestamo>();
   for (const m of movimientos) {

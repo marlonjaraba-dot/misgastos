@@ -1,7 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import { Bell, ChevronRight, Download, Gauge, Inbox, Smartphone } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
-import { calcularSaldos, compararRecientes, devueltoPorGasto, resumir } from '../dominio/calculos';
+import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { porOrden } from '../dominio/operaciones';
@@ -43,6 +43,7 @@ export function Inicio() {
   const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
   const apretados = presupuestos.filter((e) => e !== general && e.nivel >= 80);
   const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
+  const dinero = dineroEnCuentas(datos.cuentas, saldos);
   const nueva = datos.movimientos.length === 0;
 
   return (
@@ -80,7 +81,11 @@ export function Inicio() {
         <dl class="tiquete-cierre">
           <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} />
           <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} />
-          <Linea nombre="Balance" valor={formatearPesos(mes.balance)} clase="fuerte" />
+          <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} />
+        </dl>
+        <dl class="tiquete-cierre">
+          <Linea nombre="En tus cuentas" valor={formatearPesos(dinero.disponible)} clase="fuerte" />
+          {dinero.tieneTarjetas && <Linea nombre="Tarjetas de crédito" valor={formatearPesos(dinero.tarjetas)} />}
         </dl>
         {!nueva && <a class="tiquete-enlace" href="#/estadisticas">Ver en qué se fue</a>}
       </section>

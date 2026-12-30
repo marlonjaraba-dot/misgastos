@@ -104,6 +104,8 @@ test('ajustar el saldo no crea gasto ni ingreso', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Ajustar saldo' }).click();
   await page.getByRole('link', { name: 'Inicio' }).click();
   await expect(tiquete(page)).toContainText('Ingresos$0');
+  await expect(tiquete(page)).toContainText('Balance del mes$0');
+  await expect(tiquete(page)).toContainText('En tus cuentas$80.000');
   await expect(page.getByRole('link', { name: /Efectivo \$80\.000/ })).toBeVisible();
 });
 
@@ -320,4 +322,26 @@ test('la hora se guarda, se corrige y ordena los movimientos del día', async ({
   const orden = (await filas.allInnerTexts()).filter((t) => /Tienda Ficticia|Café Ficticio/.test(t));
   expect(orden[0]).toContain('Café Ficticio');
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/35-lista-hora.png' });
+});
+
+test('la firma aparece al final de Más y cabe en pantallas angostas', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/misgastos/#/mas');
+  const firma = page.getByText('Powered by Marlon Jaraba');
+  await firma.scrollIntoViewIfNeeded();
+  await expect(firma).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('un toque apenas se dibuja la pantalla no se pierde', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.hash !== '#/mas') return;
+    new MutationObserver((_, o) => {
+      if (document.querySelector('h1')?.textContent !== 'Más') return;
+      o.disconnect();
+      location.hash = '#/cuentas';
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/misgastos/#/mas');
+  await expect(page.locator('h1')).toHaveText('Cuentas');
 });

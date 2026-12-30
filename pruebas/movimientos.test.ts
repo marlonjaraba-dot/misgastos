@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buscarContrapartes, calcularSaldos, palabrasComercio, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
+import { buscarContrapartes, calcularSaldos, dineroEnCuentas, palabrasComercio, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
 import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
 import {
   ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador,
@@ -24,6 +24,17 @@ describe('saldos', () => {
     expect(saldo(nuevos, 'banco')).toBe(940_000);
     expect(resumir(nuevos.movimientos, MARZO).gastos).toBe(0);
     expect(ajustarSaldo(banco, 5, 5, { fecha: '2026-03-02', hora: '08:00' })).toBeNull();
+  });
+  it('el dinero en cuentas suma los ajustes, separa las tarjetas y omite las archivadas', () => {
+    const datos = datosPrueba();
+    const total = (d: typeof datos) => dineroEnCuentas(d.cuentas, calcularSaldos(d.cuentas, d.movimientos));
+    expect(total(datos)).toEqual({ disponible: 1_000_000, tarjetas: -200_000, tieneTarjetas: true });
+    const nequi = datos.cuentas.find((c) => c.id === 'nequi')!;
+    const ajustado = aplicar(datos, [ajustarSaldo(nequi, 0, 75_000, { fecha: '2026-03-02', hora: '08:00' })!]);
+    expect(total(ajustado).disponible).toBe(1_075_000);
+    expect(resumir(ajustado.movimientos, MARZO).balance).toBe(0);
+    const archivada = { ...ajustado, cuentas: ajustado.cuentas.map((c) => (c.id === 'nequi' || c.id === 'visa' ? { ...c, archivada: true } : c)) };
+    expect(total(archivada)).toEqual({ disponible: 1_000_000, tarjetas: 0, tieneTarjetas: false });
   });
 });
 

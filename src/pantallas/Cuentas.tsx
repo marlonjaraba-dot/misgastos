@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
-import { calcularSaldos, compararRecientes, devueltoPorGasto, saldosPrestamos } from '../dominio/calculos';
+import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, saldosPrestamos } from '../dominio/calculos';
 import { enBogota } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CUENTA } from '../dominio/nombres';
@@ -19,9 +19,7 @@ export function Cuentas({ crear }: { crear?: boolean }) {
   const saldos = calcularSaldos(datos.cuentas, datos.movimientos);
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const archivadas = datos.cuentas.filter((c) => c.archivada).sort(porOrden);
-  const total = (f: (c: Cuenta) => boolean) => activas.filter(f).reduce((s, c) => s + (saldos.get(c.id) ?? 0), 0);
-  const disponible = total((c) => c.tipo !== 'tarjeta');
-  const tarjetas = total((c) => c.tipo === 'tarjeta');
+  const { disponible, tarjetas, tieneTarjetas } = dineroEnCuentas(datos.cuentas, saldos);
   const prestamos = saldosPrestamos(datos.movimientos);
   const fila = (c: Cuenta) => (
     <a class="fila" href={`#/cuenta/${c.id}`}>
@@ -37,7 +35,7 @@ export function Cuentas({ crear }: { crear?: boolean }) {
       </Encabezado>
       <dl class="totales">
         <div><dt>Disponible</dt><dd class="cifra">{formatearPesos(disponible)}</dd></div>
-        {activas.some((c) => c.tipo === 'tarjeta') && (
+        {tieneTarjetas && (
           <>
             <div><dt>Tarjetas de crédito</dt><dd class="cifra">{formatearPesos(tarjetas)}</dd></div>
             <div><dt>Después de pagarlas</dt><dd class="cifra">{formatearPesos(disponible + tarjetas)}</dd></div>
