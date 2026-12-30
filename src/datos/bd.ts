@@ -55,6 +55,19 @@ export const MIGRACIONES: Migracion[] = [
       };
     },
   },
+  // 4: montos en centavos y cuentas exentas del 4x1000.
+  {
+    esquema: () => {},
+    datos: (crudos) => {
+      const enCentavos = (nombre: string, campo: string) =>
+        (crudos[nombre] ?? []).map((r) => (Number.isInteger(r[campo]) ? { ...r, [campo]: (r[campo] as number) * 100 } : r));
+      return {
+        ...crudos,
+        cuentas: enCentavos('cuentas', 'saldoInicial').map((c) => ({ ...c, exentaGmf: false })),
+        ...Object.fromEntries(['movimientos', 'detectados', 'recurrentes', 'presupuestos'].map((nombre) => [nombre, enCentavos(nombre, 'monto')])),
+      };
+    },
+  },
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;

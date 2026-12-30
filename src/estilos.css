@@ -138,6 +138,8 @@ a.fila:active, button.fila:active { background: var(--hundido); }
 .fila-orden { display: flex; align-items: center; padding-right: 6px; }
 .fila-orden .fila { flex: 1; min-width: 0; }
 .ficha { flex: none; display: grid; place-items: center; border-radius: 30%; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+/* La forma redondeada ya viene en la imagen. */
+.logo { flex: none; display: block; }
 .ficha.hueca { width: 40px; height: 40px; background: none; border: 2px dashed var(--tinta-2); color: var(--tinta-2); }
 .vacio { background: var(--papel); border-radius: var(--borde); padding: 22px 20px; display: grid; gap: 14px; justify-items: start; color: var(--tinta-2); }
 

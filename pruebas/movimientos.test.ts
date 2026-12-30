@@ -1,49 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { buscarContrapartes, calcularSaldos, dineroEnCuentas, palabrasComercio, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
+import { buscarContrapartes, calcularSaldos, dineroEnCuentas, palabrasComercio, plegarCargos, resumir, saldosPrestamos, sugerir, sugerirCategoria } from '../src/dominio/calculos';
 import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
 import {
-  ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador,
+  ajustarSaldo, conGmf, eliminarCategoria, eliminarMovimiento, gmfAutomatico, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador, type Borrador,
 } from '../src/dominio/operaciones';
-import { aplicar, borrador, datosPrueba, registrar } from './ayudas';
+import { aplicar, borrador, cuenta, datosPrueba, registrar } from './ayudas';
 
 const MARZO = mesDe('2026-03-01');
 const saldo = (d: ReturnType<typeof datosPrueba>, id: string) => calcularSaldos(d.cuentas, d.movimientos).get(id);
 
 describe('saldos', () => {
   it('gastos restan, ingresos suman y todo parte del saldo inicial', () => {
-    let { datos } = registrar(datosPrueba(), { monto: 50_000 });
-    datos = registrar(datos, { tipo: 'ingreso', monto: 300_000, categoriaId: 'cat-salario' }).datos;
-    expect(saldo(datos, 'banco')).toBe(1_250_000);
-    expect(resumir(datos.movimientos, MARZO)).toEqual({ ingresos: 300_000, gastos: 50_000, balance: 250_000 });
+    let { datos } = registrar(datosPrueba(), { monto: 50_000_00 });
+    datos = registrar(datos, { tipo: 'ingreso', monto: 300_000_00, categoriaId: 'cat-salario' }).datos;
+    expect(saldo(datos, 'banco')).toBe(1_250_000_00);
+    expect(resumir(datos.movimientos, MARZO)).toEqual({ ingresos: 300_000_00, gastos: 50_000_00, balance: 250_000_00 });
   });
   it('el ajuste lleva al saldo real sin contar como gasto ni ingreso', () => {
     const datos = datosPrueba();
     const banco = datos.cuentas.find((c) => c.id === 'banco')!;
-    const cambio = ajustarSaldo(banco, 1_000_000, 940_000, { fecha: '2026-03-02', hora: '08:00' })!;
+    const cambio = ajustarSaldo(banco, 1_000_000_00, 940_000_00, { fecha: '2026-03-02', hora: '08:00' })!;
     const nuevos = aplicar(datos, [cambio]);
-    expect(saldo(nuevos, 'banco')).toBe(940_000);
+    expect(saldo(nuevos, 'banco')).toBe(940_000_00);
     expect(resumir(nuevos.movimientos, MARZO).gastos).toBe(0);
     expect(ajustarSaldo(banco, 5, 5, { fecha: '2026-03-02', hora: '08:00' })).toBeNull();
   });
   it('el dinero en cuentas suma los ajustes, separa las tarjetas y omite las archivadas', () => {
     const datos = datosPrueba();
     const total = (d: typeof datos) => dineroEnCuentas(d.cuentas, calcularSaldos(d.cuentas, d.movimientos));
-    expect(total(datos)).toEqual({ disponible: 1_000_000, tarjetas: -200_000, tieneTarjetas: true });
+    expect(total(datos)).toEqual({ disponible: 1_000_000_00, tarjetas: -200_000_00, tieneTarjetas: true });
     const nequi = datos.cuentas.find((c) => c.id === 'nequi')!;
-    const ajustado = aplicar(datos, [ajustarSaldo(nequi, 0, 75_000, { fecha: '2026-03-02', hora: '08:00' })!]);
-    expect(total(ajustado).disponible).toBe(1_075_000);
+    const ajustado = aplicar(datos, [ajustarSaldo(nequi, 0, 75_000_00, { fecha: '2026-03-02', hora: '08:00' })!]);
+    expect(total(ajustado).disponible).toBe(1_075_000_00);
     expect(resumir(ajustado.movimientos, MARZO).balance).toBe(0);
     const archivada = { ...ajustado, cuentas: ajustado.cuentas.map((c) => (c.id === 'nequi' || c.id === 'visa' ? { ...c, archivada: true } : c)) };
-    expect(total(archivada)).toEqual({ disponible: 1_000_000, tarjetas: 0, tieneTarjetas: false });
+    expect(total(archivada)).toEqual({ disponible: 1_000_000_00, tarjetas: 0, tieneTarjetas: false });
   });
 });
 
 describe('transferencias propias', () => {
   it('un retiro y el pago de la tarjeta mueven saldo y no son gasto ni ingreso', () => {
-    let { datos } = registrar(datosPrueba(), { tipo: 'transferencia', monto: 100_000, cuentaDestinoId: 'cta-efectivo' });
-    datos = registrar(datos, { tipo: 'transferencia', monto: 200_000, cuentaDestinoId: 'visa' }).datos;
-    expect(saldo(datos, 'banco')).toBe(700_000);
-    expect(saldo(datos, 'cta-efectivo')).toBe(100_000);
+    let { datos } = registrar(datosPrueba(), { tipo: 'transferencia', monto: 100_000_00, cuentaDestinoId: 'cta-efectivo' });
+    datos = registrar(datos, { tipo: 'transferencia', monto: 200_000_00, cuentaDestinoId: 'visa' }).datos;
+    expect(saldo(datos, 'banco')).toBe(700_000_00);
+    expect(saldo(datos, 'cta-efectivo')).toBe(100_000_00);
     expect(saldo(datos, 'visa')).toBe(0);
     expect(resumir(datos.movimientos, MARZO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
   });
@@ -56,11 +56,11 @@ describe('transferencias propias', () => {
 
 describe('cuotas', () => {
   it('la compra cuenta completa en su fecha y las cuotas son informativas', () => {
-    const { datos, movimiento } = registrar(datosPrueba(), { monto: 1_200_000, cuentaId: 'visa', cuotas: 12 });
+    const { datos, movimiento } = registrar(datosPrueba(), { monto: 1_200_000_00, cuentaId: 'visa', cuotas: 12 });
     expect(movimiento.cuotas).toBe(12);
-    expect(resumir(datos.movimientos, MARZO).gastos).toBe(1_200_000);
+    expect(resumir(datos.movimientos, MARZO).gastos).toBe(1_200_000_00);
     expect(resumir(datos.movimientos, mesDe('2026-04-01')).gastos).toBe(0);
-    expect(saldo(datos, 'visa')).toBe(-1_400_000);
+    expect(saldo(datos, 'visa')).toBe(-1_400_000_00);
   });
   it('solo se guardan en tarjetas de crédito', () => {
     expect(registrar(datosPrueba(), { cuotas: 6 }).movimiento.cuotas).toBeNull();
@@ -70,26 +70,26 @@ describe('cuotas', () => {
 
 describe('devoluciones y gastos compartidos', () => {
   it('reducen el gasto original en su mes y suman a la cuenta', () => {
-    const uno = registrar(datosPrueba(), { monto: 80_000 });
+    const uno = registrar(datosPrueba(), { monto: 80_000_00 });
     const { datos } = registrar(uno.datos, {
-      tipo: 'devolucion', monto: 30_000, vinculoId: uno.movimiento.id, fecha: '2026-04-02', cuentaId: 'nequi', motivoDevolucion: 'compartido',
+      tipo: 'devolucion', monto: 30_000_00, vinculoId: uno.movimiento.id, fecha: '2026-04-02', cuentaId: 'nequi', motivoDevolucion: 'compartido',
     });
-    expect(resumir(datos.movimientos, MARZO).gastos).toBe(50_000);
+    expect(resumir(datos.movimientos, MARZO).gastos).toBe(50_000_00);
     expect(resumir(datos.movimientos, mesDe('2026-04-01'))).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
-    expect(saldo(datos, 'nequi')).toBe(30_000);
+    expect(saldo(datos, 'nequi')).toBe(30_000_00);
   });
   it('no pueden superar el gasto, ni sumadas', () => {
-    const uno = registrar(datosPrueba(), { monto: 80_000 });
-    const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 50_000, vinculoId: uno.movimiento.id });
-    const otra = borrador({ tipo: 'devolucion', monto: 30_001, vinculoId: uno.movimiento.id });
+    const uno = registrar(datosPrueba(), { monto: 80_000_00 });
+    const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 50_000_00, vinculoId: uno.movimiento.id });
+    const otra = borrador({ tipo: 'devolucion', monto: 30_001_00, vinculoId: uno.movimiento.id });
     expect(validarBorrador(otra, dos.datos).monto).toContain('$30.000');
     // Al editar la propia devolución su monto vuelve a estar disponible.
-    expect(validarBorrador({ ...otra, monto: 80_000 }, dos.datos, dos.movimiento)).toEqual({});
+    expect(validarBorrador({ ...otra, monto: 80_000_00 }, dos.datos, dos.movimiento)).toEqual({});
   });
   it('protegen el gasto original al editarlo y se eliminan con él', () => {
-    const uno = registrar(datosPrueba(), { monto: 80_000 });
-    const { datos } = registrar(uno.datos, { tipo: 'devolucion', monto: 50_000, vinculoId: uno.movimiento.id });
-    expect(validarBorrador(borrador({ monto: 40_000 }), datos, uno.movimiento).monto).toBeTruthy();
+    const uno = registrar(datosPrueba(), { monto: 80_000_00 });
+    const { datos } = registrar(uno.datos, { tipo: 'devolucion', monto: 50_000_00, vinculoId: uno.movimiento.id });
+    expect(validarBorrador(borrador({ monto: 40_000_00 }), datos, uno.movimiento).monto).toBeTruthy();
     expect(validarBorrador(borrador({ tipo: 'ingreso', categoriaId: 'cat-ventas' }), datos, uno.movimiento).tipo).toBeTruthy();
     const sinNada = aplicar(datos, eliminarMovimiento(uno.movimiento, datos.movimientos));
     expect(sinNada.movimientos).toHaveLength(0);
@@ -98,13 +98,13 @@ describe('devoluciones y gastos compartidos', () => {
 
 describe('préstamos', () => {
   it('mueven saldo pero no son gasto ni ingreso', () => {
-    let { datos } = registrar(datosPrueba(), { tipo: 'prestamo', clasePrestamo: 'preste', monto: 100_000, contraparte: 'Persona Uno' });
-    datos = registrar(datos, { tipo: 'prestamo', clasePrestamo: 'me_pagaron', monto: 40_000, contraparte: 'persona  uno' }).datos;
-    datos = registrar(datos, { tipo: 'prestamo', clasePrestamo: 'me_prestaron', monto: 70_000, contraparte: 'Persona Dos' }).datos;
-    expect(saldo(datos, 'banco')).toBe(1_010_000);
+    let { datos } = registrar(datosPrueba(), { tipo: 'prestamo', clasePrestamo: 'preste', monto: 100_000_00, contraparte: 'Persona Uno' });
+    datos = registrar(datos, { tipo: 'prestamo', clasePrestamo: 'me_pagaron', monto: 40_000_00, contraparte: 'persona  uno' }).datos;
+    datos = registrar(datos, { tipo: 'prestamo', clasePrestamo: 'me_prestaron', monto: 70_000_00, contraparte: 'Persona Dos' }).datos;
+    expect(saldo(datos, 'banco')).toBe(1_010_000_00);
     expect(resumir(datos.movimientos, MARZO)).toEqual({ ingresos: 0, gastos: 0, balance: 0 });
     expect(saldosPrestamos(datos.movimientos)).toEqual([
-      { persona: 'Persona Dos', saldo: -70_000 }, { persona: 'Persona Uno', saldo: 60_000 },
+      { persona: 'Persona Dos', saldo: -70_000_00 }, { persona: 'Persona Uno', saldo: 60_000_00 },
     ]);
   });
 });
@@ -112,15 +112,15 @@ describe('préstamos', () => {
 describe('comisiones y 4x1000', () => {
   it('se guardan como gastos vinculados y siguen al movimiento', () => {
     const uno = registrar(datosPrueba(), {
-      tipo: 'transferencia', monto: 500_000, cuentaDestinoId: 'nequi', comision: 7_000, gmf: 2_000,
+      tipo: 'transferencia', monto: 500_000_00, cuentaDestinoId: 'nequi', comision: 7_000_00, gmf: 2_000_00,
     });
-    expect(resumir(uno.datos.movimientos, MARZO).gastos).toBe(9_000);
-    expect(saldo(uno.datos, 'banco')).toBe(491_000);
+    expect(resumir(uno.datos.movimientos, MARZO).gastos).toBe(9_000_00);
+    expect(saldo(uno.datos, 'banco')).toBe(491_000_00);
     expect(uno.datos.movimientos.find((m) => m.cargo === 'gmf')!.categoriaId).toBe('cat-gmf');
 
     // Editar: sin comisión y con otra fecha.
     const dos = registrar(uno.datos, {
-      tipo: 'transferencia', monto: 500_000, cuentaDestinoId: 'nequi', gmf: 2_000, fecha: '2026-03-12',
+      tipo: 'transferencia', monto: 500_000_00, cuentaDestinoId: 'nequi', gmf: 2_000_00, fecha: '2026-03-12',
     }, uno.movimiento);
     expect(dos.datos.movimientos).toHaveLength(2);
     expect(dos.datos.movimientos.find((m) => m.cargo)!.fecha).toBe('2026-03-12');
@@ -130,10 +130,42 @@ describe('comisiones y 4x1000', () => {
   });
 });
 
+describe('4x1000 automático', () => {
+  const datos = { ...datosPrueba() };
+  datos.cuentas = [...datos.cuentas, { ...cuenta('exenta', 'banco'), exentaGmf: true }];
+  const cobra = (b: Partial<Borrador>) => gmfAutomatico(borrador(b), datos.cuentas);
+
+  it('se cobra al centavo en lo que sale de bancos y billeteras', () => {
+    expect(cobra({ monto: 45_900_00 })).toBe(183_60);
+    expect(cobra({ monto: 41_565_60, cuentaId: 'nequi' })).toBe(166_26);
+    expect(cobra({ tipo: 'transferencia', monto: 200_000_00, cuentaDestinoId: 'cta-efectivo' })).toBe(800_00);
+    expect(cobra({ tipo: 'transferencia', monto: 200_000_00, cuentaId: 'nequi', cuentaDestinoId: 'banco' })).toBe(800_00);
+    expect(cobra({ tipo: 'prestamo', clasePrestamo: 'preste', monto: 100_000_00 })).toBe(400_00);
+  });
+
+  it('no se cobra en lo que entra, en efectivo, en tarjeta de crédito ni en una cuenta exenta', () => {
+    for (const b of [
+      { tipo: 'ingreso' }, { tipo: 'devolucion' }, { tipo: 'ajuste' }, { tipo: 'prestamo', clasePrestamo: 'me_pagaron' }, { tipo: 'prestamo', clasePrestamo: 'me_prestaron' },
+      { cuentaId: 'cta-efectivo' }, { cuentaId: 'visa' }, { cuentaId: 'exenta' }, { tipo: 'transferencia', cuentaId: 'exenta', cuentaDestinoId: 'banco' }, { cuentaId: 'no-existe' },
+    ] as Array<Partial<Borrador>>) expect(cobra(b), JSON.stringify(b)).toBe(0);
+  });
+
+  it('queda ligado a su movimiento, suma al gasto y se ve dentro de su fila', () => {
+    const b = borrador({ monto: 45_900_00 });
+    const uno = registrar(datos, conGmf(b, datos));
+    expect(uno.datos.movimientos.map((m) => [m.contraparte, m.monto])).toEqual([['Tienda Ficticia', 45_900_00], ['4x1000', 183_60]]);
+    expect(calcularSaldos(uno.datos.cuentas, uno.datos.movimientos).get('banco')).toBe(1_000_000_00 - 45_900_00 - 183_60);
+    expect(plegarCargos(uno.datos.movimientos).map((m) => m.id)).toEqual([uno.movimiento.id]);
+    // Si se filtra por la categoría 4x1000, se ve suelto.
+    const suelto = uno.datos.movimientos.filter((m) => m.categoriaId === 'cat-gmf');
+    expect(plegarCargos(suelto)).toHaveLength(1);
+  });
+});
+
 describe('crear, editar, eliminar y deshacer', () => {
   it('deshacer deja los datos exactamente como estaban', () => {
-    const inicio = registrar(datosPrueba(), { comision: 1_000 });
-    const editar = registrar(inicio.datos, { monto: 10, comision: 0 }, inicio.movimiento);
+    const inicio = registrar(datosPrueba(), { comision: 1_000_00 });
+    const editar = registrar(inicio.datos, { monto: 10_00, comision: 0 }, inicio.movimiento);
     const orden = (d: typeof inicio.datos) => [...d.movimientos].sort((a, b) => a.id.localeCompare(b.id));
     expect(orden(aplicar(editar.datos, invertir(editar.cambios)))).toEqual(orden(inicio.datos));
     const borrar = eliminarMovimiento(inicio.movimiento, inicio.datos.movimientos);

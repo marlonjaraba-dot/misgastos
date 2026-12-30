@@ -1,7 +1,7 @@
 import type { Cambio, Categoria, Cuenta, Datos, Detectado, Id, Medio, Movimiento, ReglaBanco, TipoMovimiento } from './tipos';
 import { compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
-import { formatearPesos } from './montos';
-import { guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
+import { calcularGmf, formatearPesos } from './montos';
+import { cargosDe, guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
 import { bancoDeLlave, leerSms, plegar, sinLlaves } from './sms';
 import { diasEntre, enBogota } from './fechas';
 import { etiquetasPara } from './etiquetas';
@@ -20,10 +20,10 @@ const TIPO: Record<NonNullable<Detectado['operacion']>, TipoMovimiento> = {
   compra: 'gasto', pago: 'gasto', envio: 'gasto', recibo: 'ingreso', devolucion: 'devolucion', retiro: 'transferencia', pago_tarjeta: 'transferencia',
 };
 
-/** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
 /** SMS, notificación o correo: el dato viene en un texto que hay que leer. */
 export const esMensaje = (d: Detectado): boolean => d.origen === 'sms' || d.origen === 'correo';
 
+/** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
 export const llegoVacio = (d: Detectado): boolean => d.origen === 'applepay' && d.monto === null && !d.contraparte && !d.fuente;
 
 export function describirDetectado(d: Detectado): string {
@@ -81,6 +81,11 @@ export interface CuentaProbable {
 export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   const activas = datos.cuentas.filter((c) => !c.archivada);
   const activa = (id: Id | null | undefined) => activas.find((c) => c.id === id) ?? null;
+  if (d.origen === 'manual') {
+    // Elegiste la cuenta de tu propia lista: solo vale la que se llama igual.
+    const elegida = activas.find((c) => normalizar(c.nombre) === normalizar(d.fuente));
+    return elegida ? { cuenta: elegida, segura: true } : null;
+  }
   const regla = esMensaje(d) ? datos.reglas.find((r) => r.nombre === d.banco) : undefined;
   const deRegla = activa(regla?.cuentaId);
   if (deRegla) return { cuenta: deRegla, segura: true };
@@ -167,7 +172,13 @@ export function cuentasPropias(d: Detectado, datos: Datos, elegida = ''): Pick<B
   return entra(d) ? { cuentaId: otra, cuentaDestinoId: propia || null } : { cuentaId: propia, cuentaDestinoId: otra || null };
 }
 
-function medioDe(d: Detectado): Medio | null {
+/** El medio con el que se suele pagar desde cada tipo de cuenta. */
+export const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
+  efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
+};
+
+function medioDe(d: Detectado, cuenta?: Cuenta): Medio | null {
+  if (d.origen === 'manual') return cuenta ? MEDIO_HABITUAL[cuenta.tipo] : null;
   if (d.origen === 'applepay' || d.operacion === 'compra') return 'tarjeta';
   if (/\bpse\b/.test(plegar(d.texto))) return 'pse';
   if (normalizar(d.banco) === 'nequi') return 'nequi';
@@ -178,7 +189,8 @@ function medioDe(d: Detectado): Medio | null {
 export const nombraComercio = (d: Detectado): boolean => d.operacion === 'compra' || d.operacion === 'pago';
 
 export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
-  const propia = cuentaPara(d, datos)?.cuenta.id ?? '';
+  const probable = cuentaPara(d, datos)?.cuenta;
+  const propia = probable?.id ?? '';
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const unica = (tipo: Cuenta['tipo']) => {
     const lista = activas.filter((c) => c.tipo === tipo && c.id !== propia);
@@ -195,7 +207,7 @@ export function borradorDetectado(d: Detectado, datos: Datos): Borrador {
     .sort(compararRecientes)[0];
   return {
     tipo, monto: d.monto ?? 0, fecha: d.fecha, hora: d.hora, categoriaId: categoria?.id ?? null,
-    contraparte: d.contraparte, medio: medioDe(d), cuentaId: propia,
+    contraparte: d.contraparte, medio: medioDe(d, probable), cuentaId: propia,
     cuentaDestinoId: d.operacion === 'retiro' ? unica('efectivo') : d.operacion === 'pago_tarjeta' ? unica('tarjeta') : null,
     nota: '', cuotas: null, vinculoId: gasto?.id ?? null, motivoDevolucion: d.operacion === 'recibo' ? 'compartido' : 'comercio',
     clasePrestamo: d.operacion === 'recibo' ? 'me_pagaron' : 'preste', comision: 0, gmf: 0, recurrenteId: null,
@@ -361,6 +373,10 @@ export function sonElMismo(d: Detectado, p: Parecido, datos: Datos): { cambios: 
     if (p.tipo === 'movimiento' && p.otro.recurrenteId && d.monto !== null && d.monto !== p.otro.monto
       && d.monto >= (devueltoPorGasto(datos.movimientos).get(p.otro.id) ?? 0)) {
       cambios.unshift({ almacen: 'movimientos', antes: p.otro, despues: { ...p.otro, monto: d.monto, fecha: d.fecha, hora: d.hora } });
+      const { gmf } = cargosDe(datos.movimientos, p.otro.id);
+      if (gmf?.monto === calcularGmf(p.otro.monto)) {
+        cambios.unshift({ almacen: 'movimientos', antes: gmf, despues: { ...gmf, monto: calcularGmf(d.monto), fecha: d.fecha, hora: d.hora } });
+      }
     }
     return { cambios, queda: p.otro.id };
   }

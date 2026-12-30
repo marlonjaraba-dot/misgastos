@@ -1,8 +1,8 @@
-import type { Categoria, Cuenta, Id, Movimiento, Pesos, TipoCategoria } from './tipos';
+import type { Categoria, Cuenta, Id, Movimiento, Centavos, TipoCategoria } from './tipos';
 import type { Rango } from './fechas';
 
 /** Cuánto suma o resta el movimiento en cada cuenta. */
-export function efectos(m: Movimiento): Array<[Id, Pesos]> {
+export function efectos(m: Movimiento): Array<[Id, Centavos]> {
   switch (m.tipo) {
     case 'gasto':
       return [[m.cuentaId, -m.monto]];
@@ -22,7 +22,7 @@ export function efectos(m: Movimiento): Array<[Id, Pesos]> {
 export const entraDinero = (m: Pick<Movimiento, 'clasePrestamo'>): boolean =>
   m.clasePrestamo === 'me_prestaron' || m.clasePrestamo === 'me_pagaron';
 
-export function calcularSaldos(cuentas: Cuenta[], movimientos: Movimiento[]): Map<Id, Pesos> {
+export function calcularSaldos(cuentas: Cuenta[], movimientos: Movimiento[]): Map<Id, Centavos> {
   const saldos = new Map(cuentas.map((c) => [c.id, c.saldoInicial]));
   for (const m of movimientos) {
     for (const [id, efecto] of efectos(m)) saldos.set(id, (saldos.get(id) ?? 0) + efecto);
@@ -31,8 +31,8 @@ export function calcularSaldos(cuentas: Cuenta[], movimientos: Movimiento[]): Ma
 }
 
 /** Total devuelto por cada gasto. */
-export function devueltoPorGasto(movimientos: Movimiento[]): Map<Id, Pesos> {
-  const total = new Map<Id, Pesos>();
+export function devueltoPorGasto(movimientos: Movimiento[]): Map<Id, Centavos> {
+  const total = new Map<Id, Centavos>();
   for (const m of movimientos) {
     if (m.tipo === 'devolucion' && m.vinculoId) {
       total.set(m.vinculoId, (total.get(m.vinculoId) ?? 0) + m.monto);
@@ -42,9 +42,9 @@ export function devueltoPorGasto(movimientos: Movimiento[]): Map<Id, Pesos> {
 }
 
 export interface Resumen {
-  ingresos: Pesos;
-  gastos: Pesos;
-  balance: Pesos;
+  ingresos: Centavos;
+  gastos: Centavos;
+  balance: Centavos;
 }
 
 /**
@@ -63,14 +63,27 @@ export function resumir(movimientos: Movimiento[], rango: Rango): Resumen {
   return { ingresos, gastos, balance: ingresos - gastos };
 }
 
+/** Comisión y 4x1000 de cada movimiento. */
+export const cargosPorMovimiento = recordar((movimientos: Movimiento[]): Map<Id, Movimiento[]> => {
+  const mapa = new Map<Id, Movimiento[]>();
+  for (const m of movimientos) if (m.cargo && m.vinculoId) mapa.set(m.vinculoId, [...(mapa.get(m.vinculoId) ?? []), m]);
+  return mapa;
+});
+
+/** En una lista, los cargos se ven dentro de su movimiento. Si él no está, quedan sueltos. */
+export function plegarCargos(lista: Movimiento[]): Movimiento[] {
+  const ids = new Set(lista.map((m) => m.id));
+  return lista.filter((m) => !m.cargo || !ids.has(m.vinculoId!));
+}
+
 export interface SaldoPrestamo {
   persona: string;
   /** Positivo: esa persona me debe. Negativo: yo le debo. */
-  saldo: Pesos;
+  saldo: Centavos;
 }
 
 /** Lo que hay hoy en las cuentas activas. La deuda de las tarjetas va aparte. */
-export function dineroEnCuentas(cuentas: Cuenta[], saldos: Map<Id, Pesos>): { disponible: Pesos; tarjetas: Pesos; tieneTarjetas: boolean } {
+export function dineroEnCuentas(cuentas: Cuenta[], saldos: Map<Id, Centavos>): { disponible: Centavos; tarjetas: Centavos; tieneTarjetas: boolean } {
   const activas = cuentas.filter((c) => !c.archivada);
   const total = (deTarjeta: boolean) => activas.filter((c) => (c.tipo === 'tarjeta') === deTarjeta).reduce((s, c) => s + (saldos.get(c.id) ?? 0), 0);
   return { disponible: total(false), tarjetas: total(true), tieneTarjetas: activas.some((c) => c.tipo === 'tarjeta') };

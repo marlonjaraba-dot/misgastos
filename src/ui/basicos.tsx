@@ -1,8 +1,8 @@
 import type { ComponentChildren, TargetedClipboardEvent } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { ChevronLeft, X } from 'lucide-preact';
-import { digitosAMonto, formatearPesos, interpretarMonto } from '../dominio/montos';
-import type { Pesos } from '../dominio/tipos';
+import { escritoAMonto, formatearPesos, interpretarMonto, limpiarEscrito, montoAEscrito, mostrarEscrito } from '../dominio/montos';
+import type { Centavos } from '../dominio/tipos';
 import { avisar } from './avisos';
 import { volver } from './ruta';
 
@@ -84,32 +84,44 @@ export function CampoTexto({ etiqueta, error, onCambio, type = 'text', ...resto 
   );
 }
 
-/** Monto con teclado numérico. Al pegar texto se interpretan los separadores. */
+/** Monto con teclado numérico y coma decimal. Al pegar texto se interpretan los separadores. */
 export function CampoMonto({ etiqueta, valor, onCambio, error }: {
-  etiqueta: string; valor: Pesos; onCambio: (v: Pesos) => void; error?: string;
+  etiqueta: string; valor: Centavos; onCambio: (v: Centavos) => void; error?: string;
 }) {
+  const id = useId();
+  const [previo, setPrevio] = useState(() => montoAEscrito(valor));
+  // Si el valor cambió por otro lado, como un botón, se muestra ese.
+  const escrito = escritoAMonto(previo) === Math.abs(valor) ? previo : montoAEscrito(valor);
+  const mostrar = (e: string) => (e ? mostrarEscrito(e) : '');
   return (
-    <CampoTexto
-      etiqueta={etiqueta} error={error} class="cifra" inputMode="numeric" placeholder="$0"
-      value={valor ? formatearPesos(Math.abs(valor)) : ''}
-      onCambio={(t) => onCambio(digitosAMonto(t))}
-      onPaste={(e) => {
-        e.preventDefault();
-        const leido = interpretarMonto(e.clipboardData?.getData('text') ?? '');
-        if (leido.valor === null) return avisar('Lo que pegaste no parece un monto.', { tono: 'error' });
-        onCambio(leido.valor);
-        if (leido.estado === 'dudoso') avisar(`Lo leí como ${formatearPesos(leido.valor)}. Revisa que esté bien.`);
-      }}
-    />
+    <Campo etiqueta={etiqueta} error={error} para={id}>
+      <input
+        id={id} type="text" class="cifra" inputMode="decimal" autocomplete="off" placeholder="$0" value={mostrar(escrito)}
+        onInput={(e) => {
+          const nuevo = limpiarEscrito(e.currentTarget.value);
+          // Un tercer decimal no cambia nada, pero hay que quitarlo de la vista.
+          e.currentTarget.value = mostrar(nuevo);
+          setPrevio(nuevo);
+          onCambio(escritoAMonto(nuevo));
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          const leido = interpretarMonto(e.clipboardData?.getData('text') ?? '');
+          if (leido.valor === null) return avisar('Lo que pegaste no parece un monto.', { tono: 'error' });
+          onCambio(leido.valor);
+          if (leido.estado === 'dudoso') avisar(`Lo leí como ${formatearPesos(leido.valor)}. Revisa que esté bien.`);
+        }}
+      />
+    </Campo>
   );
 }
 
 /** Saldo con signo: el teclado numérico del iPhone no tiene tecla de menos. */
 export function CampoSaldo({ etiqueta, valor, onCambio, esTarjeta }: {
-  etiqueta: string; valor: Pesos; onCambio: (v: Pesos) => void; esTarjeta: boolean;
+  etiqueta: string; valor: Centavos; onCambio: (v: Centavos) => void; esTarjeta: boolean;
 }) {
   const [negativo, setNegativo] = useState(valor < 0 || (valor === 0 && esTarjeta));
-  const signo = (n: boolean, v: Pesos) => (n ? -Math.abs(v) : Math.abs(v)) || 0;
+  const signo = (n: boolean, v: Centavos) => (n ? -Math.abs(v) : Math.abs(v)) || 0;
   return (
     <>
       <Segmentado

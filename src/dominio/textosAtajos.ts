@@ -7,10 +7,12 @@ export const ARCHIVO_MOVIMIENTOS = 'misgastos-movimientos.txt';
 export const ARCHIVO_CATEGORIAS = 'misgastos-categorias.json';
 export const ATAJO_COPIAR = 'Copiar movimientos';
 
+export const ATAJO_GASTO = 'Nuevo gasto';
+
 export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 export const EJECUTAR_COPIAR = `shortcuts://run-shortcut?name=${encodeURIComponent(ATAJO_COPIAR)}`;
 
-export type ClaseAtajo = 'sms' | 'applepay' | 'copiar' | 'nequi' | 'correo';
+export type ClaseAtajo = 'gasto' | 'sms' | 'applepay' | 'copiar' | 'nequi' | 'correo';
 
 const ID = [
   'Genera un número aleatorio entre 100000 y 999999.',
@@ -41,6 +43,16 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
   const cerrar = (pasos: string[], pregunta: string[], titulo: string) =>
     escribir(titulo, conPregunta ? [...pasos, ...pregunta] : pasos, conPregunta ? undefined : SIN_PREGUNTA);
   switch (clase) {
+    case 'gasto': return escribir(`Crea un atajo llamado "${ATAJO_GASTO}", sin automatización, para el Centro de control:`, [
+      'Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto gastaste?".',
+      `Lee ${ARCHIVO_CATEGORIAS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.`,
+      'Pídeme elegir un elemento de la lista de la clave gasto con la pregunta "¿A qué categoría corresponde?".',
+      'Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿De dónde salió la plata?".',
+      'Pídeme un texto con la pregunta "¿Dónde o a quién? Puedes dejarlo vacío".',
+      ...ID,
+      diccionario('manual', 'monto = el número que escribí; categoria = la categoría que elegí; cuenta = la cuenta que elegí; comercio = el texto que escribí'),
+      AGREGAR, 'Muestra la notificación "Gasto guardado".',
+    ], 'No abras ninguna app.');
     case 'sms': return cerrar(
       [ocultar('el texto del mensaje'), ...ID, diccionario('sms', 'texto = el mensaje con los números reemplazados'), AGREGAR], SEGUN_MENSAJE,
       'Crea un atajo llamado "MisGastos SMS" que se ejecute cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa":');

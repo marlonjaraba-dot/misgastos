@@ -5,7 +5,8 @@ import { cifrar, ClaveIncorrecta, descifrar } from '../src/datos/cifrado';
 import { crearCsv } from '../src/datos/csv';
 import { crearRespaldo, debeAvisarCopia, leerRespaldo } from '../src/datos/respaldo';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
-import type { Datos } from '../src/dominio/tipos';
+import { calcularSaldos } from '../src/dominio/calculos';
+import type { Datos, Detectado } from '../src/dominio/tipos';
 import { borrador, datosPrueba, presupuesto, recurrente, registrar } from './ayudas';
 
 let n = 0;
@@ -16,12 +17,12 @@ const ordenar = (d: Datos) => {
 };
 function conMovimientos(): Datos {
   const uno = registrar(datosPrueba(), { nota: 'Con "comillas"; tildes á ñ y\nsalto', comision: 500 });
-  const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 10_000, vinculoId: uno.movimiento.id });
+  const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 10_000_00, vinculoId: uno.movimiento.id });
   const { datos } = registrar(dos.datos, { tipo: 'prestamo', contraparte: 'Persona Uno' });
   return {
     ...datos,
     recurrentes: [recurrente()],
-    presupuestos: [presupuesto(1_000_000), presupuesto(200_000, 'cat-mercado', 'semanal')],
+    presupuestos: [presupuesto(1_000_000_00), presupuesto(200_000_00, 'cat-mercado', 'semanal')],
   };
 }
 const plano = (texto: string, m?: Migracion[]) => {
@@ -88,13 +89,26 @@ describe('base de datos', () => {
   });
 });
 
+/** Antes de la versión 4 los montos iban en pesos y las cuentas no tenían la marca de exenta. */
+const enPesos = (datos: Datos) => {
+  const dividir = <T extends { monto: number | null }>(lista: T[]) => lista.map((x) => ({ ...x, monto: x.monto === null ? null : x.monto / 100 }));
+  return {
+    ...datos,
+    cuentas: datos.cuentas.map(({ exentaGmf: _, ...c }) => ({ ...c, saldoInicial: c.saldoInicial / 100 })),
+    movimientos: dividir(datos.movimientos), detectados: dividir(datos.detectados),
+    recurrentes: dividir(datos.recurrentes), presupuestos: dividir(datos.presupuestos),
+  };
+};
+const enCentavos = <T extends { monto: number | null }>(lista: T[]) => lista.map((m) => ({ ...m, monto: m.monto! * 100 }));
+const cuentasNuevas = <T extends { saldoInicial: number }>(lista: T[]) => lista.map((c) => ({ ...c, saldoInicial: c.saldoInicial * 100, exentaGmf: false }));
+
 /** Los datos tal como los guardaba la versión con la bandeja, antes de los recurrentes. */
 const deFase2 = () => {
-  const { recurrentes: _, presupuestos: __, movimientos, ajustes, ...resto } = conMovimientos();
+  const { recurrentes: _, presupuestos: __, movimientos, ajustes, ...resto } = enPesos(conMovimientos());
   const { diaInicioMes: ___, ...ajustesViejos } = ajustes;
   return { ...resto, movimientos: movimientos.map(({ fijo: _f, etiquetas: _e, recurrenteId: _r, ...m }) => m), ajustes: ajustesViejos };
 };
-const sinFase3 = <T extends object>(movimientos: T[]) => movimientos.map((m) => ({ ...m, fijo: false, etiquetas: [] as string[], recurrenteId: null }));
+const sinFase3 = <T extends { monto: number | null }>(movimientos: T[]) => enCentavos(movimientos).map((m) => ({ ...m, fijo: false, etiquetas: [] as string[], recurrenteId: null }));
 
 describe('paso de la fase 1 a la actual', () => {
   /** Los datos tal como los guardaba la primera versión publicada. */
@@ -116,7 +130,7 @@ describe('paso de la fase 1 a la actual', () => {
     bd = await abrirBD(nombre);
     const leidos = await leerTodo(bd);
     expect(ordenar(leidos)).toEqual(ordenar({
-      ...viejos, movimientos: sinFase3(viejos.movimientos), detectados: [], reglas: [], recurrentes: [], presupuestos: [],
+      ...viejos, cuentas: cuentasNuevas(viejos.cuentas), movimientos: sinFase3(viejos.movimientos), detectados: [], reglas: [], recurrentes: [], presupuestos: [],
       ajustes: { ...viejos.ajustes, categoriasEnAtajos: null, diaInicioMes: 1 },
     } as Datos));
   });
@@ -153,7 +167,7 @@ describe('paso de la fase 2 a la fase 3', () => {
     bd.close();
     bd = await abrirBD(nombre);
     expect(ordenar(await leerTodo(bd))).toEqual(ordenar({
-      ...viejos, movimientos: sinFase3(viejos.movimientos), detectados: [detectado], reglas: [regla], recurrentes: [], presupuestos: [],
+      ...viejos, cuentas: cuentasNuevas(viejos.cuentas), movimientos: sinFase3(viejos.movimientos), detectados: [detectado], reglas: [regla], recurrentes: [], presupuestos: [],
       ajustes: { ...viejos.ajustes, diaInicioMes: 1 },
     } as unknown as Datos));
   });
@@ -173,6 +187,39 @@ describe('paso de la fase 2 a la fase 3', () => {
     const viejos = deFase2();
     const { datos } = plano(JSON.stringify({ app: 'MisGastos', esquema: 2, exportado: '2026-02-01T10:00:00.000Z', datos: viejos }));
     expect(datos).toMatchObject({ movimientos: sinFase3(viejos.movimientos), recurrentes: [], presupuestos: [], ajustes: { diaInicioMes: 1 } });
+  });
+});
+
+describe('paso a montos con centavos', () => {
+  const detectado: Detectado = {
+    id: 'd1', origen: 'sms', estado: 'pendiente', operacion: 'compra', monto: 45_900_00, fecha: '2026-03-01', hora: '10:00', contraparte: 'Tienda Ficticia',
+    banco: '', fuente: '', texto: 'inventado', dudas: [], respuesta: null, distintoDe: [], duplicadoDe: null, movimientoIds: [], recibido: '2026-03-01T15:00:00.000Z',
+  };
+  const completos = (): Datos => ({ ...conMovimientos(), detectados: [detectado, { ...detectado, id: 'd2', monto: null }] });
+
+  it('actualizar la app conserva cada saldo, movimiento, recurrente y presupuesto', async () => {
+    const nombre = nombreBD();
+    const nuevos = completos();
+    const viejos = enPesos(nuevos);
+    let bd = await abrirBD(nombre, MIGRACIONES.slice(0, 3));
+    await reemplazarTodo(bd, viejos as unknown as Datos);
+    bd.close();
+    bd = await abrirBD(nombre);
+    const leidos = await leerTodo(bd);
+    expect(ordenar(leidos)).toEqual(ordenar(nuevos));
+    expect(calcularSaldos(leidos.cuentas, leidos.movimientos)).toEqual(calcularSaldos(nuevos.cuentas, nuevos.movimientos));
+    bd.close();
+    // Abrir otra vez no vuelve a multiplicar.
+    bd = await abrirBD(nombre);
+    expect(ordenar(await leerTodo(bd))).toEqual(ordenar(nuevos));
+  });
+
+  it('una copia anterior se restaura con los mismos valores, y una dañada se rechaza', () => {
+    const nuevos = completos();
+    const copia = { app: 'MisGastos', esquema: 3, exportado: '', datos: enPesos(nuevos) };
+    expect(ordenar(plano(JSON.stringify(copia)).datos)).toEqual(ordenar(nuevos));
+    copia.datos.movimientos[0]!.monto = 10.5;
+    expect(() => leerRespaldo(JSON.stringify(copia))).toThrow(/datos dañados/);
   });
 });
 
@@ -199,7 +246,7 @@ describe('copias de seguridad', () => {
       (d) => { d.movimientos[0]!.cuentaId = 'no-existe'; },
       (d) => { d.movimientos[0]!.categoriaId = 'cat-salario'; },
       (d) => { d.movimientos[1]!.id = d.movimientos[0]!.id; },
-      (d) => { d.movimientos.find((m) => m.tipo === 'devolucion')!.monto = 999_999; },
+      (d) => { d.movimientos.find((m) => m.tipo === 'devolucion')!.monto = 999_999_00; },
       (d) => { d.movimientos = d.movimientos.filter((m) => m.tipo !== 'gasto'); },
       (d) => { d.ajustes.categoriaGmfId = 'no-existe'; },
       (d) => { d.cuentas[0]!.saldoInicial = NaN; },
@@ -258,5 +305,6 @@ describe('CSV', () => {
     expect(csv).toContain("'=SUMA(A1)");
     expect(csv).toContain('"Con ""comillas""; tildes á ñ y\nsalto"');
     expect(csv).toContain(';50000;-50000;Mercado;');
+    expect(crearCsv(registrar(datos, { monto: 41_565_60 }).datos)).toContain(';41565,60;-41565,60;Mercado;');
   });
 });

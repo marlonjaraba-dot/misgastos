@@ -3,7 +3,7 @@ import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, FileUp, Triangle
 import {
   borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
-import { guardarMovimiento } from '../dominio/operaciones';
+import { conGmf, guardarMovimiento } from '../dominio/operaciones';
 import type { Categoria, Datos, Detectado } from '../dominio/tipos';
 import { ARCHIVO_MOVIMIENTOS } from '../dominio/textosAtajos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
@@ -56,7 +56,7 @@ function Tarjeta({ d, datos }: { d: Detectado; datos: Datos }) {
   const hayPareja = !hayParecido && !!(parejaPropia(d, datos) ?? parecePropia(d, datos));
   const confirmar = async (c: Categoria) => {
     const actuales = datosActuales();
-    const r = clasificar(d, guardarMovimiento({ ...borradorDetectado(d, actuales), categoriaId: c.id }, actuales));
+    const r = clasificar(d, guardarMovimiento(conGmf({ ...borradorDetectado(d, actuales), categoriaId: c.id }, actuales), actuales));
     if (r.ok) await aplicar(r.cambios, `Guardado en ${c.nombre}.`);
   };
   const enlace = `#/pendiente/${encodeURIComponent(d.id)}`;

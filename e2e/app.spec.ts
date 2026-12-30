@@ -59,7 +59,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
 
   // Compra a 12 cuotas: cuenta completa hoy.
   await page.getByRole('link', { name: 'Registrar movimiento' }).click();
-  await marcar(page, ['6', '00', '000']);
+  await marcar(page, ['6', '0', '0', '000']);
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Salud' }).click();
   await page.getByLabel('Cuenta', { exact: true }).selectOption({ label: 'Tarjeta Ejemplo (−$200.000)' });
   await page.getByLabel('Cuotas').fill('12');
@@ -69,14 +69,14 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
 
   // Pago de la tarjeta con comisión: solo la comisión es gasto.
   await page.getByRole('link', { name: 'Registrar movimiento' }).click();
-  await marcar(page, ['3', '00', '000']);
+  await marcar(page, ['3', '0', '0', '000']);
   await page.getByRole('button', { name: 'Transferir' }).click();
   await page.getByLabel('Sale de').selectOption({ label: 'Banco Ficticio ($1.000.000)' });
   await page.getByLabel('Entra a').selectOption({ label: 'Tarjeta Ejemplo (−$800.000)' });
   await expect(page.getByText('Pago de tarjeta.')).toBeVisible();
+  await expect(page.getByText('Más el 4x1000: $1.200')).toBeVisible();
   await page.getByRole('button', { name: 'Agregar nota, comisión o 4x1000' }).click();
   await page.getByLabel('Comisión').fill('2500');
-  await page.getByRole('button', { name: 'Calcular 4x1000: $1.200' }).click();
   await page.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(tiquete(page)).toContainText('Llevas gastado$603.700');
   await expect(page.getByRole('link', { name: /Tarjeta Ejemplo −\$500\.000/ })).toBeVisible();
@@ -85,7 +85,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   // Me devuelven parte de la compra.
   await page.getByRole('link', { name: /Salud.*Tarjeta Ejemplo/ }).click();
   await page.getByRole('button', { name: 'Registrar devolución' }).click();
-  await marcar(page, ['7', '00', '000']);
+  await marcar(page, ['7', '0', '0', '000']);
   await page.getByRole('button', { name: 'Guardar devolución' }).click();
   await expect(page.getByText('De ese gasto quedan $600.000 por devolver.')).toBeVisible();
   await page.getByRole('button', { name: 'Borrar' }).click();
@@ -94,6 +94,53 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await page.goto('/misgastos/#/');
   await expect(tiquete(page)).toContainText('Llevas gastado$533.700');
   await expect(tiquete(page)).toContainText('Ingresos$0');
+});
+
+test('centavos y 4x1000: se escriben, se cobran solos y se pueden quitar', async ({ page }) => {
+  await cargar(page);
+  await page.goto('/misgastos/#/nuevo?cuenta=billetera');
+  await marcar(page, ['4', '1', '5', '6', '5', 'Coma decimal', '6', '0']);
+  await expect(page.getByRole('button', { name: 'Monto $41.565,60. Cambiar' })).toBeVisible();
+  await expect(page.getByText('Más el 4x1000: $166,26')).toBeVisible();
+  await page.getByRole('button', { name: 'Listo', exact: true }).click();
+  await page.getByLabel('Dónde o a quién').fill('Tienda con Centavos');
+  await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Mercado' }).click();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/60-gmf.png' });
+  await guardar(page, 'Guardar gasto');
+  await page.goto('/misgastos/#/movimientos');
+  const fila = page.getByRole('link', { name: /Tienda con Centavos/ });
+  await expect(fila).toContainText('−$41.565,60');
+  await expect(fila).toContainText('4x1000 $166,26');
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/61-lista-gmf.png' });
+
+  // Se puede quitar en un movimiento, y al editarlo no vuelve solo.
+  await fila.click();
+  await page.getByRole('button', { name: 'Quitar 4x1000' }).click();
+  await expect(page.getByText('Se guarda sin 4x1000.')).toBeVisible();
+  await guardar(page, 'Guardar cambios');
+  await expect(fila).not.toContainText('4x1000');
+  await fila.click();
+  await expect(page.getByText('Se guarda sin 4x1000.')).toBeVisible();
+
+  // Una cuenta exenta no lo cobra.
+  await page.goto('/misgastos/#/cuenta/billetera');
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByRole('switch', { name: /Exenta de 4x1000/ }).check();
+  if (process.env.CAPTURAS) { await page.waitForTimeout(400); await page.screenshot({ path: 'capturas/62-exenta.png' }); }
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText(/Exenta de 4x1000/)).toBeVisible();
+  await page.goto('/misgastos/#/nuevo?cuenta=billetera');
+  await marcar(page, ['5', '0', '000']);
+  await expect(page.getByRole('button', { name: 'Monto $50.000. Cambiar' })).toBeVisible();
+  await expect(page.getByText(/4x1000:/)).toBeHidden();
+
+  // Los campos con el teclado del iPhone también aceptan la coma.
+  await page.goto('/misgastos/#/cuenta/banco');
+  await page.getByRole('button', { name: 'Ajustar saldo' }).click();
+  const real = page.getByLabel('Saldo real');
+  await real.fill('');
+  await real.pressSequentially('151597,507');
+  await expect(real).toHaveValue('$151.597,50');
 });
 
 test('ajustar el saldo no crea gasto ni ingreso', async ({ page }) => {

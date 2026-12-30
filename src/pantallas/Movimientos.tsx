@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Search, SlidersHorizontal } from 'lucide-preact';
-import { devueltoPorGasto, resumir } from '../dominio/calculos';
+import { devueltoPorGasto, plegarCargos, resumir } from '../dominio/calculos';
 import { mismaEtiqueta, resumirEtiquetas } from '../dominio/etiquetas';
 import { etiquetaDia } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
@@ -30,7 +30,8 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
     setFiltros(nuevos);
     setLimite(60);
   };
-  const lista = useMemo(() => filtrar(datos, filtros), [datos, filtros]);
+  const encontrados = useMemo(() => filtrar(datos, filtros), [datos, filtros]);
+  const lista = useMemo(() => plegarCargos(encontrados), [encontrados]);
   const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
   const etiquetas = resumirEtiquetas(datos.movimientos).map((e) => e.nombre).sort((a, b) => a.localeCompare(b, 'es'));
 
@@ -42,12 +43,12 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
   const totales = useMemo(() => {
     let ingresos = 0;
     let gastos = 0;
-    for (const m of lista) {
+    for (const m of encontrados) {
       if (m.tipo === 'ingreso') ingresos += m.monto;
       if (m.tipo === 'gasto') gastos += m.monto - (devuelto.get(m.id) ?? 0);
     }
     return { ingresos, gastos };
-  }, [lista, devuelto]);
+  }, [encontrados, devuelto]);
 
   return (
     <main class="pantalla">

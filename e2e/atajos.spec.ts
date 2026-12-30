@@ -186,7 +186,7 @@ test('la lista de categorías para Atajos se entrega y avisa si cambia', async (
   await page.goto('/misgastos/#/categorias');
   await page.getByRole('button', { name: 'Bajar Mercado' }).click();
   await page.getByRole('link', { name: 'Actualizarla' }).click();
-  await expect(page.getByText('Cambiaste tus categorías')).toBeVisible();
+  await expect(page.getByText('La lista cambió')).toBeVisible();
 });
 
 test('importar de una vez lo que copió el atajo', async ({ page, context, browserName }) => {
@@ -250,6 +250,8 @@ test('crear los atajos: copia la descripción y abre Atajos', async ({ page, con
   await page.goto('/misgastos/#/atajos');
   await page.getByRole('button', { name: 'Crear los atajos' }).click();
   await expect(hoja.getByRole('switch')).toBeDisabled();
+  // Sin el archivo de categorías y cuentas, «Nuevo gasto» no tendría de dónde elegir.
+  await expect(hoja.getByRole('link', { name: 'Nuevo gasto' })).toBeVisible();
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/32-crear-atajos.png' }); }
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await hoja.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -323,7 +325,8 @@ test('transferencia propia sin tener las cuentas: se crean sin salir y después 
   await guardar(page, 'Guardar transferencia');
   await page.goto('/misgastos/#/cuentas');
   await expect(page.getByRole('link', { name: /Bancolombia/ })).toContainText('$8.000');
-  await expect(page.getByRole('link', { name: /Nequi/ })).toContainText('−$8.000');
+  // Salieron $8.000 y el 4x1000 de las dos transferencias.
+  await expect(page.getByRole('link', { name: /Nequi/ })).toContainText('−$8.032');
 });
 
 test('pasar dinero a otro banco propio por llave: propone el destino y ofrece crearlo', async ({ page }) => {
@@ -350,7 +353,8 @@ test('pasar dinero a otro banco propio por llave: propone el destino y ofrece cr
 test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un gasto', async ({ page }) => {
   await preparar(page);
   await page.goto('/misgastos/#/');
-  const antes = await tiquete(page).innerText();
+  const ingresos = tiquete(page).locator('div', { hasText: /^Ingresos/ }).last();
+  const antes = await ingresos.innerText();
   await page.goto('/misgastos/#/pendientes');
   const sms = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: new Date().toISOString(), texto });
   await elegirArchivo(page, [
@@ -370,7 +374,11 @@ test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un g
   await page.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(page.getByText('No queda nada por clasificar.')).toBeVisible();
   await page.goto('/misgastos/#/');
-  expect(await tiquete(page).innerText()).toBe(antes);
+  // La transferencia no cuenta como ingreso ni gasto; el 4x1000 sí es un gasto.
+  expect(await ingresos.innerText()).toBe(antes);
+  await page.goto('/misgastos/#/movimientos');
+  await expect(page.getByRole('link', { name: /70\.000/ }).first()).toContainText('4x1000 $280');
+  await page.goto('/misgastos/#/');
   await expect(page.getByText('Último aviso importado: hoy')).toBeVisible();
 
   await page.getByRole('link', { name: /Café de Prueba/ }).click();
@@ -380,4 +388,23 @@ test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un g
   await guardar(page, 'Guardar gasto');
   await page.goto('/misgastos/#/movimientos');
   await expect(page.getByRole('link', { name: /Café de Prueba/ })).toHaveCount(2);
+});
+
+test('un gasto del Centro de control entra completo, con su cuenta y su 4x1000', async ({ page }) => {
+  await preparar(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/misgastos/#/pendientes');
+  const linea = (id: string, extra: object) => JSON.stringify({ v: '1', tipo: 'manual', id, fecha: new Date().toISOString(), monto: '12500,5', categoria: 'Mercado', cuenta: 'Nequi', comercio: 'Tienda del Centro', ...extra });
+  await elegirArchivo(page, [linea('cc-1', {}), linea('cc-2', { categoria: 'Después', comercio: 'Otra Tienda' })].join('\n'));
+  await page.getByRole('button', { name: 'Importar 2 movimientos' }).click();
+  await expect(tarjeta(page, 'Otra Tienda')).toContainText('$12.500,50');
+  await page.goto('/misgastos/#/movimientos');
+  const fila = page.getByRole('link', { name: /Tienda del Centro/ });
+  await expect(fila).toContainText('−$12.500,50');
+  await expect(fila).toContainText('4x1000 $50');
+  await expect(fila).toContainText('Mercado · Nequi');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.goto('/misgastos/#/cuentas');
+  await expect(page.getByRole('link', { name: /Nequi/ }).locator('img.logo')).toHaveJSProperty('naturalWidth', 132);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

@@ -133,7 +133,7 @@ function FormPresupuesto({ inicial, onCerrar }: { inicial: Presupuesto | 'genera
   const categoria = datos.categorias.find((c) => c.id === categoriaId);
   const libres = datos.categorias.filter((c) => c.tipo === 'gasto' && !c.archivada && !datos.presupuestos.some((p) => p.categoriaId === c.id)).sort(porOrden);
   const promedio = useMemo(() => (general || categoriaId ? promedioVariable(datos, periodo, categoriaId, hoy()) : null), [periodo, categoriaId]);
-  const propuesto = promedio && Math.ceil(promedio.monto / 1000) * 1000;
+  const propuesto = promedio && Math.ceil(promedio.monto / 1000_00) * 1000_00;
 
   const guardar = async () => {
     const e = {

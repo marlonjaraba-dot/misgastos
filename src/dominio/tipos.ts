@@ -1,5 +1,5 @@
-/** Todos los montos son pesos colombianos enteros. */
-export type Pesos = number;
+/** Todos los montos son pesos colombianos guardados en centavos enteros: $183,60 es 18360. */
+export type Centavos = number;
 export type Id = string;
 
 export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'transferencia', 'devolucion', 'prestamo', 'ajuste'] as const;
@@ -31,8 +31,10 @@ export interface Cuenta {
   nombre: string;
   tipo: TipoCuenta;
   /** Con signo: en una tarjeta de crédito la deuda es negativa. */
-  saldoInicial: Pesos;
+  saldoInicial: Centavos;
   color: Color;
+  /** No se le cobra el 4x1000: solo si tú la marcas. */
+  exentaGmf: boolean;
   orden: number;
   archivada: boolean;
   creado: string;
@@ -53,7 +55,7 @@ export interface Movimiento {
   id: Id;
   tipo: TipoMovimiento;
   /** Entero positivo. Solo el ajuste de saldo puede ser negativo. */
-  monto: Pesos;
+  monto: Centavos;
   /** Fecha en Bogotá, AAAA-MM-DD. */
   fecha: string;
   /** Hora en Bogotá, HH:MM. */
@@ -88,7 +90,8 @@ export interface Movimiento {
 export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'devolucion', 'retiro', 'pago_tarjeta'] as const;
 export type Operacion = (typeof OPERACIONES)[number];
 
-export const ORIGENES = ['applepay', 'sms', 'correo', 'otro'] as const;
+/** manual: lo escribiste en el atajo «Nuevo gasto». */
+export const ORIGENES = ['applepay', 'sms', 'correo', 'manual', 'otro'] as const;
 export type Origen = (typeof ORIGENES)[number];
 
 export const ESTADOS_DETECTADO = ['pendiente', 'clasificado', 'descartado', 'ignorado'] as const;
@@ -108,13 +111,13 @@ export interface Detectado {
   origen: Origen;
   estado: EstadoDetectado;
   operacion: Operacion | null;
-  monto: Pesos | null;
+  monto: Centavos | null;
   fecha: string;
   hora: string;
   /** Comercio o persona. */
   contraparte: string;
   banco: string;
-  /** Tarjeta de Cartera, o banco y últimos dígitos: sirve para recordar la cuenta. */
+  /** Tarjeta de Cartera, banco y últimos dígitos o el nombre de la cuenta: sirve para recordarla. */
   fuente: string;
   /** SMS sin números de cuenta ni enlaces, o la línea original si no se entendió. */
   texto: string;
@@ -151,7 +154,7 @@ export type Frecuencia = (typeof FRECUENCIAS)[number];
 export interface Recurrente {
   id: Id;
   tipo: TipoCategoria;
-  monto: Pesos;
+  monto: Centavos;
   categoriaId: Id;
   contraparte: string;
   medio: Medio | null;
@@ -177,7 +180,7 @@ export interface Presupuesto {
   /** "general" o el ID de la categoría: así no puede haber dos iguales. */
   id: Id;
   categoriaId: Id | null;
-  monto: Pesos;
+  monto: Centavos;
   periodo: Periodo;
   creado: string;
 }

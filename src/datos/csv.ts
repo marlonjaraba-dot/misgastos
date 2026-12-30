@@ -1,5 +1,6 @@
-import type { Datos } from '../dominio/tipos';
+import type { Centavos, Datos } from '../dominio/tipos';
 import { compararRecientes, efectos } from '../dominio/calculos';
+import { montoAEscrito } from '../dominio/montos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nombres';
 
 const COLUMNAS = [
@@ -7,8 +8,12 @@ const COLUMNAS = [
   'Cuenta', 'Cuenta de destino', 'Cuotas', 'Gasto fijo', 'Etiquetas', 'Nota', 'Vinculado a', 'ID',
 ];
 
-function celda(valor: string | number | null): string {
+/** Un monto lleva coma decimal: es lo que Excel y Numbers en español leen como número. */
+const enPesos = (monto: Centavos) => ({ monto });
+
+function celda(valor: string | number | null | { monto: Centavos }): string {
   if (valor === null) return '';
+  if (typeof valor === 'object') return `${valor.monto < 0 ? '-' : ''}${montoAEscrito(valor.monto) || '0'}`;
   if (typeof valor === 'number') return String(valor);
   // Evita que Excel ejecute como fórmula un texto que empieza por =, +, - o @.
   const seguro = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
@@ -22,7 +27,7 @@ export function crearCsv(datos: Datos): string {
   const filas = [...datos.movimientos].sort(compararRecientes).map((m) => [
     m.fecha, m.hora,
     m.clasePrestamo ? NOMBRE_CLASE_PRESTAMO[m.clasePrestamo] : NOMBRE_TIPO[m.tipo],
-    m.monto, efectos(m)[0]![1],
+    enPesos(m.monto), enPesos(efectos(m)[0]![1]),
     m.categoriaId ? (categorias.get(m.categoriaId) ?? '') : '',
     m.contraparte, m.medio ? NOMBRE_MEDIO[m.medio] : '',
     cuentas.get(m.cuentaId) ?? '', m.cuentaDestinoId ? (cuentas.get(m.cuentaDestinoId) ?? '') : '',

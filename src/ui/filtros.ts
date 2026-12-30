@@ -1,4 +1,5 @@
 import { compararRecientes, normalizar } from '../dominio/calculos';
+import { montoAEscrito } from '../dominio/montos';
 import { etiquetasDe, tieneEtiqueta } from '../dominio/etiquetas';
 import type { Datos, Medio, Movimiento, TipoMovimiento } from '../dominio/tipos';
 import { describir } from './fila';
@@ -14,7 +15,7 @@ export interface Filtros {
   /** Nombre exacto: lo usan las estadísticas, porque buscar el texto traería otros parecidos. */
   comercio: string;
   etiqueta: string;
-  /** Solo cifras. Vacío si no hay límite. */
+  /** En centavos. Vacío si no hay límite. */
   minimo: string;
   maximo: string;
 }
@@ -37,7 +38,7 @@ export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
     if (f.desde && m.fecha < f.desde) return false;
     if (f.hasta && m.fecha > f.hasta) return false;
     if (!texto) return true;
-    if (/^\d+$/.test(cifras) && String(Math.abs(m.monto)).includes(cifras)) return true;
+    if (/^\d+(?:,\d{0,2})?$/.test(cifras) && montoAEscrito(m.monto).includes(cifras)) return true;
     const d = describir(m, datos);
     return normalizar([d.titulo, d.categoria, m.nota, ...m.etiquetas, cuentas.get(m.cuentaId), cuentas.get(m.cuentaDestinoId ?? '')].join(' ')).includes(texto);
   }).sort(compararRecientes);

@@ -1,9 +1,9 @@
 import { normalizar } from './calculos';
 import { conDia, diasEntre, esFechaValida, mesDe, SIN_HORA, sumarDias, sumarMeses } from './fechas';
 import { etiquetasPara } from './etiquetas';
-import { esMontoValido } from './montos';
-import { cargosDe, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
-import type { Cambio, Datos, Frecuencia, Movimiento, Pesos, Recurrente } from './tipos';
+import { alPeso, esMontoValido } from './montos';
+import { cargosDe, conGmf, guardarMovimiento, nuevoId, porOrden, type Borrador } from './operaciones';
+import type { Cambio, Datos, Frecuencia, Movimiento, Centavos, Recurrente } from './tipos';
 
 const MESES: Partial<Record<Frecuencia, number>> = { mensual: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 };
 /** Veces que ocurre al mes, en promedio. */
@@ -63,7 +63,7 @@ export function registrar(r: Recurrente, datos: Datos): Cambio[] {
   const cambios: Cambio[] = [{ almacen: 'recurrentes', antes: r, despues: avanzar(r) }];
   const id = idOcurrencia(r);
   if (datos.movimientos.some((m) => m.id === id)) return cambios;
-  const guardado = guardarMovimiento(borradorRecurrente(r, datos.movimientos), datos, null, id);
+  const guardado = guardarMovimiento(conGmf(borradorRecurrente(r, datos.movimientos), datos), datos, null, id);
   return guardado.ok ? [...guardado.cambios, ...cambios] : [];
 }
 
@@ -143,17 +143,17 @@ export function proximas(recurrentes: Recurrente[], hasta: string): Ocurrencia[]
 
 export interface ResumenRecurrentes {
   /** De aquí a fin de mes, contando lo que está por confirmar. */
-  porPagar: Pesos;
-  porRecibir: Pesos;
+  porPagar: Centavos;
+  porRecibir: Centavos;
   /** Lo que suman los gastos en un mes promedio. */
-  alMes: Pesos;
+  alMes: Centavos;
 }
 
 export function resumirRecurrentes(recurrentes: Recurrente[], hoy: string): ResumenRecurrentes {
   const suma = (tipo: Recurrente['tipo']) =>
     proximas(recurrentes, mesDe(hoy).hasta).reduce((t, o) => t + (o.recurrente.tipo === tipo ? o.recurrente.monto : 0), 0);
   const alMes = recurrentes.reduce((t, r) => t + (r.pausado || r.tipo !== 'gasto' ? 0 : r.monto * VECES_AL_MES[r.frecuencia]), 0);
-  return { porPagar: suma('gasto'), porRecibir: suma('ingreso'), alMes: Math.round(alMes) };
+  return { porPagar: suma('gasto'), porRecibir: suma('ingreso'), alMes: alPeso(alMes) };
 }
 
 /** Al reanudar no se registran las fechas que pasaron en pausa. */

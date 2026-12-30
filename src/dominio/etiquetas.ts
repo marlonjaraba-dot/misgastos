@@ -1,5 +1,5 @@
 import { devueltoPorGasto, GENERICAS, normalizar, palabrasComercio, recordar, sinPasarela, usadosPor } from './calculos';
-import type { Cambio, Movimiento, Pesos } from './tipos';
+import type { Cambio, Movimiento, Centavos } from './tipos';
 
 export const LARGO_ETIQUETA = 30;
 export const MAXIMO_ETIQUETAS = 8;
@@ -44,8 +44,8 @@ export const etiquetasDe = (m: Movimiento, movimientos: Movimiento[]): string[] 
 export interface ResumenEtiqueta {
   nombre: string;
   /** Gasto neto: sin lo devuelto y con sus comisiones. */
-  gastos: Pesos;
-  ingresos: Pesos;
+  gastos: Centavos;
+  ingresos: Centavos;
   cantidad: number;
 }
 

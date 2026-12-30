@@ -1,7 +1,7 @@
 import { devueltoPorGasto } from './calculos';
 import { diasEntre, mesDesde, semanaDe, sumarDias, type Rango } from './fechas';
-import { formatearPesos } from './montos';
-import type { Datos, Id, Movimiento, Periodo, Pesos, Presupuesto } from './tipos';
+import { alPeso, formatearPesos } from './montos';
+import type { Datos, Id, Movimiento, Periodo, Centavos, Presupuesto } from './tipos';
 
 export const ID_GENERAL = 'general';
 
@@ -9,14 +9,14 @@ export const rangoPeriodo = (periodo: Periodo, fecha: string, diaInicioMes: numb
   (periodo === 'semanal' ? semanaDe(fecha) : mesDesde(fecha, diaInicioMes));
 
 /** Lo que descuenta del presupuesto: gastos menos devoluciones, sin los fijos. */
-export function gastoVariable(movimientos: Movimiento[], rango: Rango, categoriaId: Id | null = null): Pesos {
+export function gastoVariable(movimientos: Movimiento[], rango: Rango, categoriaId: Id | null = null): Centavos {
   const devuelto = devueltoPorGasto(movimientos);
   return movimientos.reduce((t, m) => (
     m.tipo === 'gasto' && !m.fijo && m.fecha >= rango.desde && m.fecha <= rango.hasta && (categoriaId === null || m.categoriaId === categoriaId)
       ? t + m.monto - (devuelto.get(m.id) ?? 0) : t), 0);
 }
 
-export function gastoFijo(movimientos: Movimiento[], rango: Rango): Pesos {
+export function gastoFijo(movimientos: Movimiento[], rango: Rango): Centavos {
   const devuelto = devueltoPorGasto(movimientos);
   return movimientos.reduce((t, m) => (
     m.tipo === 'gasto' && m.fijo && m.fecha >= rango.desde && m.fecha <= rango.hasta ? t + m.monto - (devuelto.get(m.id) ?? 0) : t), 0);
@@ -27,16 +27,16 @@ export type Nivel = 0 | 50 | 80 | 100;
 export interface EstadoPresupuesto {
   presupuesto: Presupuesto;
   rango: Rango;
-  gastado: Pesos;
+  gastado: Centavos;
   /** Negativo si te pasaste. */
-  queda: Pesos;
+  queda: Centavos;
   /** Hacia abajo: solo dice 100 cuando de verdad se completó. */
   porcentaje: number;
   nivel: Nivel;
   /** Días que faltan, contando hoy. */
   dias: number;
   /** Lo que puedes gastar cada día hasta el final. */
-  porDia: Pesos;
+  porDia: Centavos;
 }
 
 export function estadoDe(p: Presupuesto, datos: Datos, hoy: string): EstadoPresupuesto {
@@ -47,7 +47,7 @@ export function estadoDe(p: Presupuesto, datos: Datos, hoy: string): EstadoPresu
   const nivel = ([100, 80, 50] as const).find((n) => gastado * 100 >= p.monto * n) ?? 0;
   return {
     presupuesto: p, rango, gastado, queda, nivel, dias,
-    porcentaje: Math.floor((gastado * 100) / p.monto), porDia: queda > 0 ? Math.floor(queda / dias) : 0,
+    porcentaje: Math.floor((gastado * 100) / p.monto), porDia: queda > 0 ? Math.floor(queda / dias / 100) * 100 : 0,
   };
 }
 
@@ -78,7 +78,7 @@ export function avisoAlCruzar(antes: Datos, despues: Datos, hoy: string): string
 }
 
 export interface Promedio {
-  monto: Pesos;
+  monto: Centavos;
   periodos: number;
 }
 
@@ -95,5 +95,5 @@ export function promedioVariable(datos: Datos, periodo: Periodo, categoriaId: Id
     desde = rango.desde;
     periodos++;
   }
-  return periodos && suma > 0 ? { monto: Math.round(suma / periodos), periodos } : null;
+  return periodos && suma > 0 ? { monto: alPeso(suma / periodos), periodos } : null;
 }

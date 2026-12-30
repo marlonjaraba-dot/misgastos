@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, destinoPorCrear, entra, guardarDividido,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, destinoPorCrear, entra, guardarDividido, MEDIO_HABITUAL,
   nombraComercio, parecePropia, parecidos, parejaPropia, type CuentaPropuesta, type Parte,
 } from '../dominio/bandeja';
 import {
@@ -11,10 +11,10 @@ import { etiquetasPara } from '../dominio/etiquetas';
 import { enBogota, fechaCorta, hoy, SIN_HORA, sumarDias } from '../dominio/fechas';
 import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
-import { calcularGmf, formatearPesos } from '../dominio/montos';
+import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
-  admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
+  admiteCargos, cargosDe, dependientes, eliminarMovimiento, gmfAutomatico, guardarMovimiento, porOrden, saleDinero, type Borrador, type Errores,
 } from '../dominio/operaciones';
 import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Detectado, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
 import { aplicar, useDatos } from '../datos/tienda';
@@ -29,10 +29,6 @@ import { Pregunta, PreguntaPareja, PreguntaParecido, PreguntaPropia } from './Pr
 
 /** Última opción de las listas de cuentas. */
 const CUENTA_NUEVA = 'nueva';
-
-const MEDIO_HABITUAL: Record<Cuenta['tipo'], Medio> = {
-  efectivo: 'efectivo', banco: 'transferencia', billetera: 'nequi', tarjeta: 'tarjeta',
-};
 
 function medioPara(cuenta: Cuenta | undefined, movimientos: Movimiento[]): Medio | null {
   if (!cuenta) return null;
@@ -121,10 +117,17 @@ function Editor({ original, datos, consulta, detectado }: {
   /** El aviso del otro banco, si esto fue una transferencia entre cuentas propias. */
   const [pareja, setPareja] = useState<Detectado | null>(null);
   const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
+  /** Lo digitado en el teclado, con su coma. Si el monto cambia por otro lado, manda el monto. */
+  const [digitado, setDigitado] = useState('');
+  const escrito = escritoAMonto(digitado) === b.monto ? digitado : montoAEscrito(b.monto);
+  /** El 4x1000 sigue al monto y a la cuenta hasta que lo quites o lo escribas tú. */
+  const [gmfPropio, setGmfPropio] = useState(() => !!original && b.gmf !== gmfAutomatico(b, datos.cuentas));
+  const gmfCuenta = gmfAutomatico(b, datos.cuentas);
+  const gmf = gmfPropio ? b.gmf : gmfCuenta;
   const [hoja, setHoja] = useState<'categoria' | 'gasto' | 'eliminar' | null>(null);
   /** Para cuál campo se está creando una cuenta. */
   const [creando, setCreando] = useState<{ campo: 'cuentaId' | 'cuentaDestinoId'; propuesta?: CuentaPropuesta } | null>(null);
-  const [verMas, setVerMas] = useState(!!(b.nota || b.comision || b.gmf || b.fijo));
+  const [verMas, setVerMas] = useState(!!(b.nota || b.comision || (gmfPropio && b.gmf) || b.fijo));
   const recurrente = datos.recurrentes.find((r) => r.id === (original ? original.recurrenteId : b.recurrenteId));
   /** Hasta que las cambies, siguen al comercio que escribas. */
   const [misEtiquetas, setMisEtiquetas] = useState<string[] | null>(original || (!detectado && b.etiquetas.length) ? b.etiquetas : null);
@@ -178,7 +181,8 @@ function Editor({ original, datos, consulta, detectado }: {
     [misEtiquetas, b.tipo, b.contraparte, datos],
   );
   const gastoOriginal = datos.movimientos.find((m) => m.id === b.vinculoId);
-  const sale = b.tipo === 'gasto' || b.tipo === 'transferencia' || (b.tipo === 'prestamo' && (b.clasePrestamo === 'preste' || b.clasePrestamo === 'pague'));
+  const sale = saleDinero(b);
+  const cambiarGmf = (valor: number) => { setGmfPropio(true); cambiar({ gmf: valor }); };
   const reembolsos = original ? datos.movimientos.filter((m) => m.tipo === 'devolucion' && m.vinculoId === original.id) : [];
 
   const elegirTipo = (tipo: TipoMovimiento) => {
@@ -221,7 +225,7 @@ function Editor({ original, datos, consulta, detectado }: {
 
   const guardar = async () => {
     if (guardando.current) return;
-    const listo = { ...b, etiquetas };
+    const listo = { ...b, etiquetas, gmf: sale ? gmf : 0 };
     const guardado = completas ? guardarDividido(listo, completas, datos) : guardarMovimiento(listo, datos, original);
     const resultado = detectado ? clasificar(detectado, guardado, pareja) : guardado;
     if (!resultado.ok) {
@@ -311,8 +315,8 @@ function Editor({ original, datos, consulta, detectado }: {
         {b.tipo === 'ajuste' ? (
           <CampoSaldo etiqueta="Ajuste" valor={b.monto} onCambio={(monto) => cambiar({ monto })} esTarjeta={cuenta?.tipo === 'tarjeta'} />
         ) : (
-          <button type="button" class={`monto ${teclado ? 'activo' : ''} ${b.monto ? '' : 'vacio'}`} aria-label={`Monto ${formatearPesos(b.monto)}. Cambiar`} onClick={() => setTeclado(true)}>
-            <span class="cifra">{formatearPesos(b.monto)}</span>
+          <button type="button" class={`monto ${teclado ? 'activo' : ''} ${escrito ? '' : 'vacio'}`} aria-label={`Monto ${mostrarEscrito(escrito)}. Cambiar`} onClick={() => setTeclado(true)}>
+            <span class="cifra">{teclado ? mostrarEscrito(escrito) : formatearPesos(b.monto)}</span>
           </button>
         )}
         {errores.monto && <p class="error centrado" role="alert">{errores.monto}</p>}
@@ -424,6 +428,14 @@ function Editor({ original, datos, consulta, detectado }: {
           </div>
         )}
         {b.tipo !== 'transferencia' && botonesCrear}
+        {gmfCuenta > 0 && (
+          <div class="ayuda con-boton">
+            <span>{gmf > 0 ? <>Más el 4x1000: <strong class="cifra">{formatearPesos(gmf)}</strong></> : 'Se guarda sin 4x1000.'}</span>
+            {gmf > 0
+              ? <button type="button" class="boton" aria-label="Quitar 4x1000" onClick={() => cambiarGmf(0)}>Quitar</button>
+              : <button type="button" class="boton" aria-label="Agregar 4x1000" onClick={() => setGmfPropio(false)}>Agregar</button>}
+          </div>
+        )}
         {b.tipo === 'gasto' && (b.cuotas ?? 0) > 1 && <p class="ayuda">La compra cuenta completa hoy; las cuotas quedan como dato.</p>}
 
         <div class="grupo">
@@ -459,9 +471,9 @@ function Editor({ original, datos, consulta, detectado }: {
             {admiteCargos(b.tipo) && <CampoMonto etiqueta="Comisión" valor={b.comision} onCambio={(comision) => cambiar({ comision })} />}
             {admiteCargos(b.tipo) && sale && (
               <>
-                <CampoMonto etiqueta="4x1000" valor={b.gmf} onCambio={(gmf) => cambiar({ gmf })} error={errores.cargos} />
-                {b.monto > 0 && b.gmf !== calcularGmf(b.monto) && (
-                  <button type="button" class="enlace" onClick={() => cambiar({ gmf: calcularGmf(b.monto) })}>
+                <CampoMonto etiqueta="4x1000" valor={gmf} onCambio={cambiarGmf} error={errores.cargos} />
+                {b.monto > 0 && gmf !== calcularGmf(b.monto) && (
+                  <button type="button" class="enlace" onClick={() => cambiarGmf(calcularGmf(b.monto))}>
                     Calcular 4x1000: {formatearPesos(calcularGmf(b.monto))}
                   </button>
                 )}
@@ -496,7 +508,7 @@ function Editor({ original, datos, consulta, detectado }: {
       </div>
 
       <footer class="formulario-pie">
-        {teclado && b.tipo !== 'ajuste' && <Teclado valor={b.monto} onCambio={(monto) => cambiar({ monto })} onListo={() => setTeclado(false)} />}
+        {teclado && b.tipo !== 'ajuste' && <Teclado escrito={escrito} onCambio={(t) => { setDigitado(t); cambiar({ monto: escritoAMonto(t) }); }} onListo={() => setTeclado(false)} />}
         <button type="button" class="boton principal ancho" onClick={guardar}>{original ? 'Guardar cambios' : VERBO[b.tipo]}</button>
       </footer>
 
@@ -552,7 +564,7 @@ function ElegirGasto({ datos, onElegir, onCerrar }: { datos: Datos; onElegir: (m
     .filter((m) => m.tipo === 'gasto' && (devuelto.get(m.id) ?? 0) < m.monto)
     .filter((m) => {
       const d = describir(m, datos);
-      return normalizar(`${d.titulo} ${d.categoria} ${m.nota} ${m.monto}`).includes(normalizar(texto));
+      return normalizar(`${d.titulo} ${d.categoria} ${m.nota} ${montoAEscrito(m.monto)} ${formatearPesos(m.monto)}`).includes(normalizar(texto));
     })
     .sort(compararRecientes)
     .slice(0, 40);

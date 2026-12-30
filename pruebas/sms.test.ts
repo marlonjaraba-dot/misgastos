@@ -9,19 +9,24 @@ const leer = (t: string, reglas: ReglaBanco[] = []) => leerSms(t, reglas, RECIBI
 describe('lectura de SMS', () => {
   it('lee los ejemplos ficticios', () => {
     const [compra, envio, recibo, retiro, rechazo, codigo] = EJEMPLOS_FICTICIOS.map((t) => leer(t));
-    expect(compra).toMatchObject({ operacion: 'compra', monto: 45900, contraparte: 'TIENDA EJEMPLO', fecha: '2026-01-05', hora: '14:32', dudas: [] });
-    expect(envio).toMatchObject({ operacion: 'envio', monto: 50000, contraparte: 'PERSONA PRUEBA', hora: '09:15', dudas: [], fuente: '*0000' });
-    expect(recibo).toMatchObject({ operacion: 'recibo', monto: 200000, contraparte: 'PERSONA PRUEBA', dudas: [] });
-    expect(retiro).toMatchObject({ operacion: 'retiro', monto: 100000, dudas: [] });
+    expect(compra).toMatchObject({ operacion: 'compra', monto: 45900_00, contraparte: 'TIENDA EJEMPLO', fecha: '2026-01-05', hora: '14:32', dudas: [] });
+    expect(envio).toMatchObject({ operacion: 'envio', monto: 50000_00, contraparte: 'PERSONA PRUEBA', hora: '09:15', dudas: [], fuente: '*0000' });
+    expect(recibo).toMatchObject({ operacion: 'recibo', monto: 200000_00, contraparte: 'PERSONA PRUEBA', dudas: [] });
+    expect(retiro).toMatchObject({ operacion: 'retiro', monto: 100000_00, dudas: [] });
     expect(rechazo!.ignorar).toBe('rechazada');
     expect(codigo!.ignorar).toBe('clave');
   });
 
   it.each([
-    ['$50.000', 50000], ['$50,000.00', 50000], ['COP 50.000,00', 50000], ['50000', 50000], ['COP1500000', 1500000],
-    ["$1'500.000", 1500000], ['$1,500,000.00', 1500000],
+    ['$50.000', 50000_00], ['$50,000.00', 50000_00], ['COP 50.000,00', 50000_00], ['50000', 50000_00], ['COP1500000', 1500000_00],
+    ["$1'500.000", 1500000_00], ['$1,500,000.00', 1500000_00],
   ])('entiende el monto %s', (monto, esperado) => {
     expect(leer(`Recibiste ${monto} de ANA PRUEBA.`)).toMatchObject({ operacion: 'recibo', monto: esperado, contraparte: 'ANA PRUEBA', dudas: [] });
+  });
+
+  it('conserva los centavos', () => {
+    expect(leer('Compraste $41.565,60 en TIENDA EJEMPLO')).toMatchObject({ monto: 41_565_60, dudas: [] });
+    expect(leer('Compraste $41,565.60 en TIENDA EJEMPLO')).toMatchObject({ monto: 41_565_60, dudas: [] });
   });
 
   it('marca las dudas en vez de adivinar', () => {
@@ -31,7 +36,7 @@ describe('lectura de SMS', () => {
     expect(leer('Compraste $20 USD en TIENDA')).toMatchObject({ monto: null, dudas: ['interpretacion', 'moneda'] });
     // Dos montos y ninguna frase conocida: puede ser el movimiento o el saldo.
     expect(leer('Tu envio de $30.000 fue recibido. Saldo $500.000')).toMatchObject({ operacion: 'envio', monto: null, dudas: ['interpretacion', 'monto'] });
-    expect(leer('Movimiento registrado $30.000')).toMatchObject({ operacion: null, monto: 30000, dudas: ['interpretacion'] });
+    expect(leer('Movimiento registrado $30.000')).toMatchObject({ operacion: null, monto: 30000_00, dudas: ['interpretacion'] });
     expect(leer('Hola, ¿almorzamos?')).toMatchObject({ operacion: null, monto: null });
   });
 
@@ -91,42 +96,42 @@ describe('formatos de bancos colombianos', () => {
     return [l.operacion, l.monto, l.contraparte, l.fuente, l.dudas.join()];
   };
   it.each<[string, unknown[]]>([
-    ['Bancolombia: Compraste $26.390,00 en TIENDA FALSA con tu T.Deb *0000, el 05/01/2026 a las 14:39. Si tienes dudas, encuentranos aqui: 6040000000. Estamos cerca.', ['compra', 26_390, 'TIENDA FALSA', 'Bancolombia *0000', '']],
-    ['Bancolombia: Compraste COP19.917,00 en VIAJES*FALSOS con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 19_917, 'VIAJES*FALSOS', 'Bancolombia *0000', '']],
-    ['Bancolombia: Compraste $9.900,00 en APPLE.COM/BILL con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 9_900, 'APPLE.COM/BILL', 'Bancolombia *0000', '']],
-    ['Bancolombia: PEPITO, transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 a PERSONA PRUEBA el 05/01/26 a las 13:53. Con Bre-b es de una y gratis.', ['envio', 8_000, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
-    ['Bancolombia: Transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 el 05/01/26 a las 13:53.', ['envio', 8_000, '', 'Bancolombia *0000', '']],
-    ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 a la cuenta *1111 el 05/01/26 a las 14:41. ¿Dudas? Llamanos.', ['envio', 20_000, 'Cuenta *1111', 'Bancolombia *0000', '']],
-    ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 el 05/01/26 a las 14:41.', ['envio', 20_000, '', 'Bancolombia *0000', '']],
-    ['Bancolombia: Recibiste una transferencia por $26,000 de PERSONA PRUEBA en tu cuenta **0000, el 05/01/2026 a las 13:00.', ['recibo', 26_000, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
-    ['Bancolombia: PEPITO, recibiste una transferencia de PERSONA PRUEBA por $26,000.00 en tu cuenta *0000 conectada a la llave 3000000000 el 05/01/26 a las 13:00.', ['recibo', 26_000, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
-    ['Bancolombia: Recibiste un pago de Nomina de EMPRESA FALSA SAS por $2,500,000.00 en tu cuenta de Ahorros el 05/01/2026 a las 05:10.', ['recibo', 2_500_000, 'EMPRESA FALSA SAS', 'Bancolombia', '']],
-    ['Bancolombia: Pagaste $80,000.00 a AGUA FALSA desde tu producto *0000 el 05/01/2026 10:22:33.', ['pago', 80_000, 'AGUA FALSA', 'Bancolombia *0000', '']],
-    ['Bancolombia: Pagaste $500,000.00 en la tarjeta de credito *2222 desde la cuenta *0000, el 05/01/2026 a las 10:22.', ['pago_tarjeta', 500_000, '', 'Bancolombia *0000', '']],
-    ['Bancolombia: Retiraste $200.000,00 en CAJ_FALSO1 de tu T.Deb *0000 el 05/01/2026 a las 10:22.', ['retiro', 200_000, '', 'Bancolombia *0000', '']],
-    ['Bancolombia le informa Compra por $45.000,00 en TIENDA FALSA 12:30. 05/01/2026 T.Cred *0000.', ['compra', 45_000, 'TIENDA FALSA', 'Bancolombia *0000', '']],
-    ['Bancolombia le informa Pago por $80.000 a EMPRESA FALSA desde cta *0000', ['pago', 80_000, 'EMPRESA FALSA', 'Bancolombia *0000', '']],
-    ['NEQUI: Pagaste 36.620,00 en TIENDA FALSA con tu Tarjeta', ['pago', 36_620, 'TIENDA FALSA', 'Nequi', '']],
-    ['NEQUI: Reversamos 3.000,00 de tu compra en TIENDA FALSA a tu Tarjeta', ['devolucion', 3_000, 'TIENDA FALSA', 'Nequi', '']],
-    ['Nequi: Envío. PERSONA PRUEBA te envió 120000, ¡lo mejor!', ['recibo', 120_000, 'PERSONA PRUEBA', 'Nequi', '']],
-    ['Nequi: Te enviaron plata por Bre-B. Te enviaron $5.000. Entra a tu app y revisa tu saldo.', ['recibo', 5_000, '', 'Nequi', '']],
-    ['Nequi: Te contamos que el envío de plata por $4.000 fue exitoso.', ['envio', 4_000, '', 'Nequi', '']],
-    ['Nu: Recibiste 2.500,00 en tu cuenta. Te llegó dinero de PERSONA PRUEBA con tu llave.', ['recibo', 2_500, 'PERSONA PRUEBA', 'Nu', '']],
-    ['Nu: Pago aprobado por $41.565,60. Pagaste en TIENDA FALSA con tu cuenta de ahorros.', ['pago', 41_566, 'TIENDA FALSA', 'Nu', '']],
-    ['Recibiste  1,087,000. Para saber mas, consulta tus movimientos.', ['recibo', 1_087_000, '', '', '']],
-    ['DaviPlata: acabas de Sacar $300,000 de tu DaviPlata. Para saber mas, consulta tus movimientos en la app.', ['retiro', 300_000, '', 'Daviplata', '']],
-    ['DaviPlata: Pago exitoso por 64,300. Para saber mas consulta tus movimientos.', ['pago', 64_300, '', 'Daviplata', '']],
-    ['DaviPlata: pagaste 5,000. usando un QR. Consulta tus movimientos para saber mas.', ['pago', 5_000, '', 'Daviplata', '']],
-    ['DaviPlata: Transaccion exitosa: Pasaste $87.000 a PERSONA PRUEBA usando Llaves.', ['envio', 87_000, 'PERSONA PRUEBA', 'Daviplata', '']],
-    ['Pagaste $80.000 por PSE a EMPRESA FALSA', ['pago', 80_000, 'EMPRESA FALSA', '', '']],
-    ['Pagaste tu factura de TELEFONO FALSO por $89.900', ['pago', 89_900, 'TELEFONO FALSO', '', '']],
-    ['Recibiste $80.000 por Bre-B de PERSONA PRUEBA', ['recibo', 80_000, 'PERSONA PRUEBA', '', '']],
+    ['Bancolombia: Compraste $26.390,00 en TIENDA FALSA con tu T.Deb *0000, el 05/01/2026 a las 14:39. Si tienes dudas, encuentranos aqui: 6040000000. Estamos cerca.', ['compra', 26_390_00, 'TIENDA FALSA', 'Bancolombia *0000', '']],
+    ['Bancolombia: Compraste COP19.917,00 en VIAJES*FALSOS con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 19_917_00, 'VIAJES*FALSOS', 'Bancolombia *0000', '']],
+    ['Bancolombia: Compraste $9.900,00 en APPLE.COM/BILL con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 9_900_00, 'APPLE.COM/BILL', 'Bancolombia *0000', '']],
+    ['Bancolombia: PEPITO, transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 a PERSONA PRUEBA el 05/01/26 a las 13:53. Con Bre-b es de una y gratis.', ['envio', 8_000_00, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
+    ['Bancolombia: Transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 el 05/01/26 a las 13:53.', ['envio', 8_000_00, '', 'Bancolombia *0000', '']],
+    ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 a la cuenta *1111 el 05/01/26 a las 14:41. ¿Dudas? Llamanos.', ['envio', 20_000_00, 'Cuenta *1111', 'Bancolombia *0000', '']],
+    ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 el 05/01/26 a las 14:41.', ['envio', 20_000_00, '', 'Bancolombia *0000', '']],
+    ['Bancolombia: Recibiste una transferencia por $26,000 de PERSONA PRUEBA en tu cuenta **0000, el 05/01/2026 a las 13:00.', ['recibo', 26_000_00, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
+    ['Bancolombia: PEPITO, recibiste una transferencia de PERSONA PRUEBA por $26,000.00 en tu cuenta *0000 conectada a la llave 3000000000 el 05/01/26 a las 13:00.', ['recibo', 26_000_00, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
+    ['Bancolombia: Recibiste un pago de Nomina de EMPRESA FALSA SAS por $2,500,000.00 en tu cuenta de Ahorros el 05/01/2026 a las 05:10.', ['recibo', 2_500_000_00, 'EMPRESA FALSA SAS', 'Bancolombia', '']],
+    ['Bancolombia: Pagaste $80,000.00 a AGUA FALSA desde tu producto *0000 el 05/01/2026 10:22:33.', ['pago', 80_000_00, 'AGUA FALSA', 'Bancolombia *0000', '']],
+    ['Bancolombia: Pagaste $500,000.00 en la tarjeta de credito *2222 desde la cuenta *0000, el 05/01/2026 a las 10:22.', ['pago_tarjeta', 500_000_00, '', 'Bancolombia *0000', '']],
+    ['Bancolombia: Retiraste $200.000,00 en CAJ_FALSO1 de tu T.Deb *0000 el 05/01/2026 a las 10:22.', ['retiro', 200_000_00, '', 'Bancolombia *0000', '']],
+    ['Bancolombia le informa Compra por $45.000,00 en TIENDA FALSA 12:30. 05/01/2026 T.Cred *0000.', ['compra', 45_000_00, 'TIENDA FALSA', 'Bancolombia *0000', '']],
+    ['Bancolombia le informa Pago por $80.000 a EMPRESA FALSA desde cta *0000', ['pago', 80_000_00, 'EMPRESA FALSA', 'Bancolombia *0000', '']],
+    ['NEQUI: Pagaste 36.620,00 en TIENDA FALSA con tu Tarjeta', ['pago', 36_620_00, 'TIENDA FALSA', 'Nequi', '']],
+    ['NEQUI: Reversamos 3.000,00 de tu compra en TIENDA FALSA a tu Tarjeta', ['devolucion', 3_000_00, 'TIENDA FALSA', 'Nequi', '']],
+    ['Nequi: Envío. PERSONA PRUEBA te envió 120000, ¡lo mejor!', ['recibo', 120_000_00, 'PERSONA PRUEBA', 'Nequi', '']],
+    ['Nequi: Te enviaron plata por Bre-B. Te enviaron $5.000. Entra a tu app y revisa tu saldo.', ['recibo', 5_000_00, '', 'Nequi', '']],
+    ['Nequi: Te contamos que el envío de plata por $4.000 fue exitoso.', ['envio', 4_000_00, '', 'Nequi', '']],
+    ['Nu: Recibiste 2.500,00 en tu cuenta. Te llegó dinero de PERSONA PRUEBA con tu llave.', ['recibo', 2_500_00, 'PERSONA PRUEBA', 'Nu', '']],
+    ['Nu: Pago aprobado por $41.565,60. Pagaste en TIENDA FALSA con tu cuenta de ahorros.', ['pago', 41_565_60, 'TIENDA FALSA', 'Nu', '']],
+    ['Recibiste  1,087,000. Para saber mas, consulta tus movimientos.', ['recibo', 1_087_000_00, '', '', '']],
+    ['DaviPlata: acabas de Sacar $300,000 de tu DaviPlata. Para saber mas, consulta tus movimientos en la app.', ['retiro', 300_000_00, '', 'Daviplata', '']],
+    ['DaviPlata: Pago exitoso por 64,300. Para saber mas consulta tus movimientos.', ['pago', 64_300_00, '', 'Daviplata', '']],
+    ['DaviPlata: pagaste 5,000. usando un QR. Consulta tus movimientos para saber mas.', ['pago', 5_000_00, '', 'Daviplata', '']],
+    ['DaviPlata: Transaccion exitosa: Pasaste $87.000 a PERSONA PRUEBA usando Llaves.', ['envio', 87_000_00, 'PERSONA PRUEBA', 'Daviplata', '']],
+    ['Pagaste $80.000 por PSE a EMPRESA FALSA', ['pago', 80_000_00, 'EMPRESA FALSA', '', '']],
+    ['Pagaste tu factura de TELEFONO FALSO por $89.900', ['pago', 89_900_00, 'TELEFONO FALSO', '', '']],
+    ['Recibiste $80.000 por Bre-B de PERSONA PRUEBA', ['recibo', 80_000_00, 'PERSONA PRUEBA', '', '']],
   ])('%s', (texto, esperado) => expect(caso(texto)).toEqual(esperado));
 
   it('el movimiento es lo que el mensaje dice primero', () => {
-    expect(caso('Pagaste $20.000 en TIENDA FALSA. Recibiste 50 puntos')).toEqual(['pago', 20_000, 'TIENDA FALSA', '', '']);
-    expect(caso('Compraste $20.000 en TIENDA FALSA. Recibiste $500 de regalo')).toEqual(['compra', 20_000, 'TIENDA FALSA', '', '']);
-    expect(leer('Tu compra por $30.000 en TIENDA FALSA fue reversada')).toMatchObject({ operacion: 'devolucion', monto: 30_000 });
+    expect(caso('Pagaste $20.000 en TIENDA FALSA. Recibiste 50 puntos')).toEqual(['pago', 20_000_00, 'TIENDA FALSA', '', '']);
+    expect(caso('Compraste $20.000 en TIENDA FALSA. Recibiste $500 de regalo')).toEqual(['compra', 20_000_00, 'TIENDA FALSA', '', '']);
+    expect(leer('Tu compra por $30.000 en TIENDA FALSA fue reversada')).toMatchObject({ operacion: 'devolucion', monto: 30_000_00 });
   });
 
   it('un código o una solicitud no es un movimiento, aunque diga "recibiste" y traiga un monto', () => {
@@ -151,15 +156,15 @@ describe('reglas por banco', () => {
   const SMS = 'MiBanco informa: mov. debito VR 32.500 comercio PANADERIA SOL ref 88';
 
   it('la frase propia gana a las generales', () => {
-    expect(leer(SMS)).toMatchObject({ operacion: null, monto: 32500, dudas: ['interpretacion'] });
+    expect(leer(SMS)).toMatchObject({ operacion: null, monto: 32500_00, dudas: ['interpretacion'] });
     const reglas = [regla([{ operacion: 'compra', plantilla: 'debito VR {monto} comercio {comercio} ref' }])];
-    expect(leer(SMS, reglas)).toMatchObject({ operacion: 'compra', monto: 32500, contraparte: 'PANADERIA SOL', banco: 'Mi Banco', dudas: [] });
+    expect(leer(SMS, reglas)).toMatchObject({ operacion: 'compra', monto: 32500_00, contraparte: 'PANADERIA SOL', banco: 'Mi Banco', dudas: [] });
     expect(leer(SMS.replace('MiBanco', 'Otro'), reglas).operacion).toBeNull();
   });
 
   it('no distingue tildes, mayúsculas ni espacios', () => {
     const reglas = [regla([{ operacion: 'envio', plantilla: 'Débito  vr {monto} … ref' }])];
-    expect(leer(SMS, reglas)).toMatchObject({ operacion: 'envio', monto: 32500 });
+    expect(leer(SMS, reglas)).toMatchObject({ operacion: 'envio', monto: 32500_00 });
   });
 
   it('explica qué le falta a una frase', () => {

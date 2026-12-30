@@ -1,4 +1,4 @@
-import type { Duda, Frase, Operacion, Pesos, ReglaBanco } from './tipos';
+import type { Duda, Frase, Operacion, Centavos, ReglaBanco } from './tipos';
 import { diasEntre, enBogota, esFechaValida, esHoraValida, type FechaHora } from './fechas';
 import { interpretarMonto } from './montos';
 
@@ -302,7 +302,7 @@ export interface Lectura {
   texto: string;
   ignorar: Motivo | null;
   operacion: Operacion | null;
-  monto: Pesos | null;
+  monto: Centavos | null;
   contraparte: string;
   banco: string;
   fuente: string;

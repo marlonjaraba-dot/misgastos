@@ -26,7 +26,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 ## Primeros pasos
 
 1. En **Cuentas**, abre Efectivo y toca **Editar** para poner lo que tienes hoy.
-2. Agrega tus bancos, billeteras y tarjetas de crédito con su saldo o deuda actual.
+2. Agrega tus bancos, billeteras y tarjetas de crédito con su saldo o deuda actual. Si el nombre incluye Nequi, Bancolombia, BBVA, DaviPlata o Davivienda, la cuenta muestra su ícono. Los íconos son marcas de cada entidad; esta app no tiene relación con ellas.
 3. Registra con el botón amarillo.
 
 Cómo cuenta cada cosa:
@@ -37,7 +37,8 @@ Cómo cuenta cada cosa:
 | Compra a cuotas | Cuenta completa en la fecha de compra. Las cuotas son un dato |
 | Devolución, o alguien me pagó su parte | Reduce el gasto original, en el mes de ese gasto |
 | Préstamo | Cambia saldos y muestra quién debe a quién |
-| Comisión y 4x1000 | Se guardan como gastos ligados al movimiento |
+| 4x1000 | Se suma solo a lo que sale de un banco o una billetera, al centavo. Se puede quitar en un movimiento, o marcar la cuenta como exenta |
+| Comisión | Se guarda como un gasto ligado al movimiento |
 | Ajuste de saldo | Iguala la cuenta con la realidad. No es gasto ni ingreso |
 
 ## Presupuesto, recurrentes, etiquetas y estadísticas
@@ -72,7 +73,7 @@ Cómo cuenta cada cosa:
 
 ## Automatizaciones de Atajos
 
-La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, lista de categorías y cómo vaciar el archivo.
+La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, correos, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 

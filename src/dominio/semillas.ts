@@ -30,7 +30,7 @@ export function datosIniciales(momento: string = new Date().toISOString()): Dato
     id: `cat-${id}`, tipo, nombre, icono, color, orden, archivada: false, creado: momento,
   });
   const efectivo: Cuenta = {
-    id: 'cta-efectivo', nombre: 'Efectivo', tipo: 'efectivo', saldoInicial: 0,
+    id: 'cta-efectivo', nombre: 'Efectivo', tipo: 'efectivo', saldoInicial: 0, exentaGmf: false,
     color: 'verde', orden: 0, archivada: false, creado: momento,
   };
   return {

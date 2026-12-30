@@ -1,33 +1,69 @@
-import type { Pesos } from './tipos';
+import type { Centavos } from './tipos';
 
 /** Tope de seguridad: 999.999.999.999 pesos, muy por debajo del límite de enteros exactos. */
-export const MONTO_MAXIMO = 999_999_999_999;
+export const MONTO_MAXIMO = 999_999_999_999_00;
+const CIFRAS_MAXIMAS = 12;
 
 const miles = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0, useGrouping: true });
+const dosCifras = (centavos: number): string => String(centavos).padStart(2, '0');
 
-/** "$50.000", y "−$50.000" si es negativo. */
-export function formatearPesos(monto: Pesos): string {
-  const texto = `$${miles.format(Math.abs(monto))}`;
+/** "$50.000", "$183,60" si tiene centavos, y "−$50.000" si es negativo. */
+export function formatearPesos(monto: Centavos): string {
+  const valor = Math.abs(monto);
+  const texto = `$${miles.format(Math.floor(valor / 100))}${valor % 100 ? `,${dosCifras(valor % 100)}` : ''}`;
   return monto < 0 ? `−${texto}` : texto;
 }
 
-export function formatearConSigno(monto: Pesos): string {
+export function formatearConSigno(monto: Centavos): string {
   return monto > 0 ? `+${formatearPesos(monto)}` : formatearPesos(monto);
 }
 
-export function esMontoValido(monto: unknown): monto is Pesos {
+export function esMontoValido(monto: unknown): monto is Centavos {
   return typeof monto === 'number' && Number.isSafeInteger(monto) && Math.abs(monto) <= MONTO_MAXIMO;
 }
 
-/** Para campos donde se escriben dígitos uno a uno: ignora todo lo demás. */
-export function digitosAMonto(texto: string): Pesos {
-  const digitos = texto.replace(/\D/g, '').slice(0, 12);
-  return digitos ? Number(digitos) : 0;
+/** Sin centavos: para promedios y cálculos por día, donde estorban. */
+export const alPeso = (monto: number): Centavos => Math.round(monto / 100) * 100;
+
+/*
+ * Lo que se va escribiendo se guarda como texto ("1234,5"): así se puede dejar la coma
+ * recién puesta o un cero al final sin que el campo los borre.
+ */
+
+/** Deja las cifras y, si acaso, una coma con dos decimales. Los puntos son de miles. */
+export function limpiarEscrito(texto: string): string {
+  // Un punto al final es una coma: así la escriben los teclados en inglés.
+  const [entero = '', ...resto] = texto.replace(/\.$/, ',').split(',');
+  const cifras = entero.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, CIFRAS_MAXIMAS);
+  return resto.length ? `${cifras || '0'},${resto.join('').replace(/\D/g, '').slice(0, 2)}` : cifras;
+}
+
+/** Agrega una tecla. Si ya no cabe, no cambia nada. */
+export function agregarTecla(escrito: string, tecla: string): string {
+  const cabe = `${escrito}${tecla}`.split(',')[0]!.replace(/^0+/, '').length <= CIFRAS_MAXIMAS;
+  return cabe ? limpiarEscrito(`${escrito}${tecla}`) : escrito;
+}
+
+export function escritoAMonto(escrito: string): Centavos {
+  const [entero = '', decimales = ''] = limpiarEscrito(escrito).split(',');
+  return Number(entero) * 100 + Number(decimales.padEnd(2, '0'));
+}
+
+/** Sin signo ni puntos: "45900" o "183,60". Vacío si es cero. */
+export function montoAEscrito(monto: Centavos): string {
+  const valor = Math.abs(monto);
+  return valor ? `${Math.floor(valor / 100)}${valor % 100 ? `,${dosCifras(valor % 100)}` : ''}` : '';
+}
+
+/** "$1.234,5" mientras se escribe. */
+export function mostrarEscrito(escrito: string): string {
+  const [entero = '', decimales] = escrito.split(',');
+  return `$${miles.format(Number(entero))}${decimales === undefined ? '' : `,${decimales}`}`;
 }
 
 export interface MontoInterpretado {
   estado: 'seguro' | 'dudoso' | 'invalido';
-  valor: Pesos | null;
+  valor: Centavos | null;
 }
 
 const INVALIDO: MontoInterpretado = { estado: 'invalido', valor: null };
@@ -49,11 +85,11 @@ export function interpretarMonto(texto: string): MontoInterpretado {
   const crear = (entero: string, decimales = ''): MontoInterpretado => {
     const base = Number(entero.replace(/\D/g, ''));
     const hayCentavos = /[1-9]/.test(decimales);
-    const valor = hayCentavos ? Math.round(Number(`${base}.${decimales}`)) : base;
+    const valor = base * 100 + Number(decimales.padEnd(2, '0'));
     if (!esMontoValido(valor) || valor === 0) return INVALIDO;
     // "50.00" puede ser 50 pesos o un "50.000" incompleto.
     const muyPequeno = decimales !== '' && base < 1000;
-    // "$41.565,60" es claro: se redondea al peso.
+    // "$41.565,60" es claro; "$50.000,5" puede estar cortado.
     const incompleto = hayCentavos && decimales.length !== 2;
     return { estado: incompleto || muyPequeno ? 'dudoso' : 'seguro', valor };
   };
@@ -91,7 +127,7 @@ export function interpretarMonto(texto: string): MontoInterpretado {
   return INVALIDO;
 }
 
-/** Gravamen a los movimientos financieros: 4 pesos por cada 1.000. */
-export function calcularGmf(monto: Pesos): Pesos {
+/** Gravamen a los movimientos financieros: 4 pesos por cada 1.000, al centavo. */
+export function calcularGmf(monto: Centavos): Centavos {
   return Math.round((monto * 4) / 1000);
 }

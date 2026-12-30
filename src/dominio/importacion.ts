@@ -1,20 +1,23 @@
 import type { Cambio, Datos, Detectado, Duda } from './tipos';
 import { normalizar } from './calculos';
 import { enBogota } from './fechas';
-import { interpretarMonto } from './montos';
-import { guardarMovimiento, porOrden } from './operaciones';
+import { escritoAMonto, interpretarMonto } from './montos';
+import { conGmf, guardarMovimiento, porOrden } from './operaciones';
 import { limpiarSms, type Motivo } from './sms';
 import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensaje, estaCompleto } from './bandeja';
 
 /** Respuesta de Atajos que significa "todavía no". */
 export const DESPUES = 'Después';
 
-/** Contenido del archivo que usa Atajos para preguntar la categoría. */
+/** Contenido del archivo que usa Atajos para preguntar la categoría y la cuenta. */
 export function categoriasParaAtajos(datos: Datos): string {
   const nombres = (tipo: 'gasto' | 'ingreso') => [
     DESPUES, ...datos.categorias.filter((c) => c.tipo === tipo && !c.archivada).sort(porOrden).map((c) => c.nombre),
   ];
-  return JSON.stringify({ gasto: nombres('gasto'), ingreso: nombres('ingreso') });
+  // El efectivo va primero: es lo que más se registra a mano.
+  const cuentas = datos.cuentas.filter((c) => !c.archivada)
+    .sort((a, b) => Number(b.tipo === 'efectivo') - Number(a.tipo === 'efectivo') || porOrden(a, b)).map((c) => c.nombre);
+  return JSON.stringify({ gasto: nombres('gasto'), ingreso: nombres('ingreso'), cuentas });
 }
 
 type Objeto = Record<string, unknown>;
@@ -30,7 +33,7 @@ function comoObjeto(texto: string): Objeto | null {
   }
 }
 
-const CLAVE = /(?:^|,)\s*["“”](v|tipo|id|fecha|texto|monto|comercio|tarjeta|categoria)["“”]\s*:\s*/g;
+const CLAVE = /(?:^|,)\s*["“”](v|tipo|id|fecha|texto|monto|comercio|tarjeta|categoria|cuenta)["“”]\s*:\s*/g;
 
 /** El valor tal como venía escrito, sin sus comillas de los extremos. */
 function valorEscrito(t: string): string {
@@ -136,7 +139,7 @@ const dato = (x: unknown): string => (typeof x === 'object' && x !== null
 function crearDetectado(linea: Linea, ahora: Date): Detectado {
   const o = linea.ok ? linea.objeto : {};
   const tipo = texto(o.tipo).toLowerCase();
-  const conocido = linea.ok && (tipo === 'sms' || tipo === 'correo' || tipo === 'applepay');
+  const conocido = linea.ok && (tipo === 'sms' || tipo === 'correo' || tipo === 'applepay' || tipo === 'manual');
   const id = texto(o.id).slice(0, 80);
   const cuando = momento(o.fecha, id, ahora);
   const dudas = new Set<Duda>();
@@ -150,6 +153,17 @@ function crearDetectado(linea: Linea, ahora: Date): Detectado {
   };
   if (conocido && (tipo === 'sms' || tipo === 'correo')) {
     base.origen = tipo;
+  } else if (conocido && tipo === 'manual') {
+    // Lo escribiste tú en el atajo «Nuevo gasto»: un solo decimal no es una duda.
+    const monto = dato(o.monto);
+    const leido = interpretarMonto(monto);
+    const escrito = /^\d+[.,]\d{1,2}$/.test(monto) ? escritoAMonto(monto.replace('.', ',')) : leido.estado === 'seguro' ? leido.valor : null;
+    if (!escrito) dudas.add('monto');
+    base = {
+      ...base, origen: 'manual', operacion: 'compra', monto: escrito || leido.valor, contraparte: dato(o.comercio), fuente: dato(o.cuenta),
+      respuesta: dato(o.categoria) || null, texto: escrito ? '' : `Monto recibido: ${monto || 'vacío'}`,
+    };
+    if (normalizar(base.respuesta ?? '') === normalizar(DESPUES)) base.respuesta = null;
   } else if (conocido) {
     // Un número sin comillas perdería los ceros: 100.000 se leería como 100. Se usa como venía escrito.
     const escrito = typeof o.monto === 'number' ? /"monto"\s*:\s*([\d.]+)/.exec(linea.original)?.[1] : undefined;
@@ -260,7 +274,7 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
     }
     const categoria = categoriaRespondida(detectado, datos);
     if (categoria && estaCompleto(detectado, conNuevos)) {
-      const borrador = borradorDetectado(detectado, datos);
+      const borrador = conGmf(borradorDetectado(detectado, datos), datos);
       const r = borrador.tipo === categoria.tipo ? clasificar(detectado, guardarMovimiento(borrador, datos)) : null;
       if (r?.ok) {
         // El detectado aún no existe en la base: se crea ya clasificado.
@@ -276,7 +290,7 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 
 /** Si hay algo escrito por los atajos. Evita importar cualquier otra cosa que estuviera copiada. */
 export const traeMovimientos = (contenido: string): boolean =>
-  leerLineas(contenido).some((l) => l.ok && /^(sms|correo|applepay|respuesta)$/i.test(texto(l.objeto.tipo)));
+  leerLineas(contenido).some((l) => l.ok && /^(sms|correo|applepay|manual|respuesta)$/i.test(texto(l.objeto.tipo)));
 
 export function resumenImportacion({ listos, nuevos, respondidos }: Previa): string {
   const total = listos.length + nuevos.length;

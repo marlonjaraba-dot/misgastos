@@ -7,7 +7,7 @@ import type { Datos, Detectado } from '../dominio/tipos';
 import { aplicar } from '../datos/tienda';
 import { describir } from '../ui/fila';
 
-const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms: 'SMS', correo: 'Correo', otro: 'Línea del archivo' };
+const ORIGEN: Record<Detectado['origen'], string> = { applepay: 'Apple Pay', sms: 'SMS', correo: 'Correo', manual: 'Nuevo gasto', otro: 'Línea del archivo' };
 
 export function detalleDetectado(d: Detectado): string {
   const dia = etiquetaDia(d.fecha);

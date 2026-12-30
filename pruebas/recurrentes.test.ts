@@ -11,6 +11,8 @@ import type { Datos, Frecuencia, Recurrente } from '../src/dominio/tipos';
 import { aplicar, cuenta, datosPrueba, presupuesto, recurrente, registrar } from './ayudas';
 
 const con = (...recurrentes: Recurrente[]): Datos => ({ ...datosPrueba(), recurrentes });
+/** Sin los cargos de 4x1000, que van pegados a cada uno. */
+const propios = (datos: Datos) => datos.movimientos.filter((m) => !m.cargo);
 const abrir = (datos: Datos, hoy: string): Datos => aplicar(datos, registrarVencidos(datos, hoy));
 const serie = (inicio: string, frecuencia: Frecuencia, dia: number, n: number) => {
   const lista = [inicio];
@@ -43,28 +45,32 @@ describe('registro sin duplicados', () => {
   it('abrir la app muchas veces lo registra una sola vez', () => {
     let datos = con(recurrente());
     for (const dia of ['2026-03-04', '2026-03-05', '2026-03-05', '2026-03-06', '2026-03-31']) datos = abrir(datos, dia);
-    expect(datos.movimientos).toHaveLength(1);
-    expect(datos.movimientos[0]).toMatchObject({ fecha: '2026-03-05', monto: 1_100_000, fijo: true, recurrenteId: 'r1', contraparte: 'Arriendo Ficticio' });
+    expect(propios(datos)).toHaveLength(1);
+    expect(propios(datos)[0]).toMatchObject({ fecha: '2026-03-05', monto: 1_100_000_00, fijo: true, recurrenteId: 'r1', contraparte: 'Arriendo Ficticio' });
     expect(datos.recurrentes[0]!.proxima).toBe('2026-04-05');
-    expect(calcularSaldos(datos.cuentas, datos.movimientos).get('banco')).toBe(-100_000);
+    expect(calcularSaldos(datos.cuentas, datos.movimientos).get('banco')).toBe(-104_400_00);
   });
 
   it('si no abriste en meses registra cada fecha, una vez', () => {
     let datos = abrir(con(recurrente()), '2026-06-20');
-    expect(datos.movimientos.map((m) => m.fecha)).toEqual(['2026-03-05', '2026-04-05', '2026-05-05', '2026-06-05']);
+    expect(propios(datos).map((m) => m.fecha)).toEqual(['2026-03-05', '2026-04-05', '2026-05-05', '2026-06-05']);
     datos = abrir(datos, '2026-06-20');
-    expect(datos.movimientos).toHaveLength(4);
+    expect(propios(datos)).toHaveLength(4);
+    expect(datos.movimientos).toHaveLength(8);
   });
 
   it('dos ventanas que registran a la vez dejan un solo movimiento', () => {
     const datos = con(recurrente());
     const [una, otra] = [registrarVencidos(datos, '2026-03-05'), registrarVencidos(datos, '2026-03-05')];
-    expect(aplicar(aplicar(datos, una), otra).movimientos).toHaveLength(1);
+    const listo = aplicar(aplicar(datos, una), otra);
+    expect(propios(listo)).toHaveLength(1);
+    // El 4x1000 tampoco se repite.
+    expect(listo.movimientos).toHaveLength(2);
   });
 
   it('si eliminas el movimiento no vuelve a aparecer', () => {
     let datos = abrir(con(recurrente()), '2026-03-05');
-    datos = aplicar(datos, eliminarMovimiento(datos.movimientos[0]!, datos.movimientos));
+    datos = aplicar(datos, eliminarMovimiento(propios(datos)[0]!, datos.movimientos));
     expect(abrir(datos, '2026-03-20').movimientos).toHaveLength(0);
   });
 
@@ -92,7 +98,7 @@ describe('confirmar cuando la app pregunta', () => {
     expect(porConfirmar(datos, '2026-03-06')).toEqual([{ recurrente: manual, parecido: null }]);
     const cambios = registrarUno(manual, datos);
     const listo = aplicar(datos, cambios);
-    expect(listo.movimientos).toHaveLength(1);
+    expect(propios(listo)).toHaveLength(1);
     expect(porConfirmar(listo, '2026-03-06')).toHaveLength(0);
     expect(aplicar(listo, invertir(cambios))).toMatchObject({ movimientos: [], recurrentes: [manual] });
     expect(aplicar(datos, omitir(manual))).toMatchObject({ movimientos: [], recurrentes: [{ proxima: '2026-04-05' }] });
@@ -100,34 +106,35 @@ describe('confirmar cuando la app pregunta', () => {
 
   it('si ya registraste uno parecido, pregunta en vez de duplicarlo', () => {
     const r = recurrente();
-    const { datos, movimiento } = registrar(con(r), { monto: 1_100_000, fecha: '2026-03-03', contraparte: 'Pago PSE', categoriaId: 'cat-vivienda', gmf: 4_400 });
+    const { datos, movimiento } = registrar(con(r), { monto: 1_100_000_00, fecha: '2026-03-03', contraparte: 'Pago PSE', categoriaId: 'cat-vivienda', gmf: 4_400_00 });
     expect(abrir(datos, '2026-03-05').movimientos.filter((m) => !m.cargo)).toHaveLength(1);
     expect(porConfirmar(datos, '2026-03-05')[0]!.parecido?.id).toBe(movimiento.id);
     const listo = aplicar(datos, vincular(r, movimiento, datos.movimientos));
     expect(listo.movimientos.every((m) => m.fijo)).toBe(true);
     expect(listo.recurrentes[0]!.proxima).toBe('2026-04-05');
-    expect(resumir(listo.movimientos, { desde: '2026-03-01', hasta: '2026-03-31' }).gastos).toBe(1_104_400);
+    expect(resumir(listo.movimientos, { desde: '2026-03-01', hasta: '2026-03-31' }).gastos).toBe(1_104_400_00);
   });
 
   it('reconoce el mismo comercio con otro monto, pero no uno lejano ni de otro tipo', () => {
-    const r = recurrente({ contraparte: 'Energía Ficticia', monto: 90_000 });
+    const r = recurrente({ contraparte: 'Energía Ficticia', monto: 90_000_00 });
     const probar = (b: object) => yaRegistrado(r, registrar(con(r), b).datos.movimientos);
-    expect(probar({ monto: 87_300, fecha: '2026-03-08', contraparte: 'energia ficticia' })).not.toBeNull();
-    expect(probar({ monto: 87_300, fecha: '2026-03-08', contraparte: 'Otra' })).toBeNull();
-    expect(probar({ monto: 90_000, fecha: '2026-03-15' })).toBeNull();
-    expect(probar({ tipo: 'ingreso', categoriaId: 'cat-ventas', monto: 90_000, fecha: '2026-03-05' })).toBeNull();
+    expect(probar({ monto: 87_300_00, fecha: '2026-03-08', contraparte: 'energia ficticia' })).not.toBeNull();
+    expect(probar({ monto: 87_300_00, fecha: '2026-03-08', contraparte: 'Otra' })).toBeNull();
+    expect(probar({ monto: 90_000_00, fecha: '2026-03-15' })).toBeNull();
+    expect(probar({ tipo: 'ingreso', categoriaId: 'cat-ventas', monto: 90_000_00, fecha: '2026-03-05' })).toBeNull();
   });
 
   it('el aviso del banco no duplica lo que ya se registró, y corrige el monto', () => {
-    const datos = abrir(con(recurrente({ contraparte: 'ENERGIA FICT', monto: 90_000 })), '2026-03-05');
+    const datos = abrir(con(recurrente({ contraparte: 'ENERGIA FICT', monto: 90_000_00 })), '2026-03-05');
     const linea = JSON.stringify({ v: '1', tipo: 'sms', id: 's1', fecha: '2026-03-07T09:00:00-05:00', texto: 'Banco Ficticio: Pagaste $87.300 a ENERGIA FICT desde tu cuenta *0000' });
     const importado = aplicar(datos, cambiosImportacion(prepararImportacion(linea, datos, new Date('2026-03-07T20:00:00-05:00'))));
     const d = pendientes(importado)[0]!;
     const [p] = parecidos(d, importado);
     expect(p?.tipo).toBe('movimiento');
     const listo = aplicar(importado, sonElMismo(d, p!, importado).cambios);
-    expect(listo.movimientos).toHaveLength(1);
-    expect(listo.movimientos[0]).toMatchObject({ monto: 87_300, fecha: '2026-03-07', fijo: true, recurrenteId: 'r1' });
+    expect(propios(listo)).toHaveLength(1);
+    expect(listo.movimientos.find((m) => m.cargo)).toMatchObject({ monto: 349_20, fecha: '2026-03-07' });
+    expect(propios(listo)[0]).toMatchObject({ monto: 87_300_00, fecha: '2026-03-07', fijo: true, recurrenteId: 'r1' });
     expect(pendientes(listo)).toHaveLength(0);
   });
 });
@@ -137,7 +144,7 @@ describe('guardar, validar y resumir', () => {
     const datos = datosPrueba();
     const cambios = guardarRecurrente(recurrente({ contraparte: '  Arriendo   Ficticio ' }), null, datos, '2026-03-05');
     const listo = aplicar(datos, cambios);
-    expect(listo).toMatchObject({ movimientos: [{ fecha: '2026-03-05', contraparte: 'Arriendo Ficticio' }], recurrentes: [{ proxima: '2026-04-05' }] });
+    expect(listo).toMatchObject({ movimientos: [{ fecha: '2026-03-05', contraparte: 'Arriendo Ficticio' }, { cargo: 'gmf', monto: 4_400_00 }], recurrentes: [{ proxima: '2026-04-05' }] });
     expect(aplicar(listo, invertir(cambios))).toMatchObject({ movimientos: [], recurrentes: [] });
   });
   it('un ingreso recurrente no puede quedar como gasto fijo', () => {
@@ -154,15 +161,15 @@ describe('guardar, validar y resumir', () => {
   });
   it('suma lo que falta en el mes y el promedio mensual', () => {
     const lista = [
-      recurrente({ proxima: '2026-03-28' }), recurrente({ id: 'r2', monto: 50_000, frecuencia: 'semanal', proxima: '2026-03-16' }),
-      recurrente({ id: 'r3', tipo: 'ingreso', categoriaId: 'cat-salario', monto: 1_500_000, frecuencia: 'quincenal', dia: 15, proxima: '2026-03-15' }),
-      recurrente({ id: 'r4', monto: 1_200_000, frecuencia: 'anual', proxima: '2026-09-01' }), recurrente({ id: 'r5', pausado: true }),
+      recurrente({ proxima: '2026-03-28' }), recurrente({ id: 'r2', monto: 50_000_00, frecuencia: 'semanal', proxima: '2026-03-16' }),
+      recurrente({ id: 'r3', tipo: 'ingreso', categoriaId: 'cat-salario', monto: 1_500_000_00, frecuencia: 'quincenal', dia: 15, proxima: '2026-03-15' }),
+      recurrente({ id: 'r4', monto: 1_200_000_00, frecuencia: 'anual', proxima: '2026-09-01' }), recurrente({ id: 'r5', pausado: true }),
     ];
-    expect(resumirRecurrentes(lista, '2026-03-14')).toEqual({ porPagar: 1_250_000, porRecibir: 3_000_000, alMes: 1_100_000 + 216_667 + 100_000 });
+    expect(resumirRecurrentes(lista, '2026-03-14')).toEqual({ porPagar: 1_250_000_00, porRecibir: 3_000_000_00, alMes: 1_100_000_00 + 216_667_00 + 100_000_00 });
     expect(proximas(lista, '2026-03-24').map((o) => o.fecha)).toEqual(['2026-03-15', '2026-03-16', '2026-03-23']);
   });
   it('al eliminar una categoría, el recurrente pasa a la otra y su presupuesto se va', () => {
-    const datos = { ...con(recurrente()), presupuestos: [presupuesto(100_000, 'cat-vivienda'), presupuesto(900_000)] };
+    const datos = { ...con(recurrente()), presupuestos: [presupuesto(100_000_00, 'cat-vivienda'), presupuesto(900_000_00)] };
     const [vivienda, hogar] = ['cat-vivienda', 'cat-hogar'].map((id) => datos.categorias.find((c) => c.id === id)!);
     expect(usoCategoria('cat-vivienda', datos).recurrentes).toHaveLength(1);
     expect(() => eliminarCategoria(vivienda!, null, datos)).toThrow();

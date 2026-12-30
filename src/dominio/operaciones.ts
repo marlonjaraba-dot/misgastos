@@ -1,11 +1,11 @@
 import type {
   Ajustes, Cambio, Categoria, ClasePrestamo, Cuenta, Datos, Id, Medio, MotivoDevolucion,
-  Movimiento, Pesos, Recurrente, TipoMovimiento,
+  Movimiento, Centavos, Recurrente, TipoMovimiento,
 } from './tipos';
 import { devueltoPorGasto, normalizar } from './calculos';
 import { limpiarEtiquetas } from './etiquetas';
 import { esFechaValida, hoy } from './fechas';
-import { esMontoValido, formatearPesos } from './montos';
+import { calcularGmf, esMontoValido, formatearPesos } from './montos';
 
 export const nuevoId = (): Id => crypto.randomUUID();
 const ahora = () => new Date().toISOString();
@@ -13,7 +13,7 @@ const ahora = () => new Date().toISOString();
 /** Lo que se edita en pantalla. Se convierte en cambios con `guardarMovimiento`. */
 export interface Borrador {
   tipo: TipoMovimiento;
-  monto: Pesos;
+  monto: Centavos;
   fecha: string;
   hora: string;
   categoriaId: Id | null;
@@ -26,8 +26,8 @@ export interface Borrador {
   vinculoId: Id | null;
   motivoDevolucion: MotivoDevolucion;
   clasePrestamo: ClasePrestamo;
-  comision: Pesos;
-  gmf: Pesos;
+  comision: Centavos;
+  gmf: Centavos;
   fijo: boolean;
   etiquetas: string[];
   recurrenteId: Id | null;
@@ -40,6 +40,21 @@ export type Resultado = { ok: true; cambios: Cambio[]; id: Id } | { ok: false; e
 
 /** Las comisiones y el 4x1000 no aplican a devoluciones ni ajustes. */
 export const admiteCargos = (tipo: TipoMovimiento): boolean => tipo !== 'devolucion' && tipo !== 'ajuste';
+
+/** La operación saca dinero de `cuentaId`. */
+export const saleDinero = (b: Pick<Borrador, 'tipo' | 'clasePrestamo'>): boolean =>
+  b.tipo === 'gasto' || b.tipo === 'transferencia' || (b.tipo === 'prestamo' && (b.clasePrestamo === 'preste' || b.clasePrestamo === 'pague'));
+
+/** Solo los bancos y las billeteras cobran el 4x1000, y no lo hacen en una cuenta que marcaste exenta. */
+export const cobraGmf = (cuenta: Cuenta | undefined): boolean =>
+  !!cuenta && (cuenta.tipo === 'banco' || cuenta.tipo === 'billetera') && !cuenta.exentaGmf;
+
+/** El 4x1000 que corresponde a lo que sale de una cuenta. Cero si no aplica. */
+export const gmfAutomatico = (b: Pick<Borrador, 'tipo' | 'clasePrestamo' | 'monto' | 'cuentaId'>, cuentas: Cuenta[]): Centavos =>
+  (saleDinero(b) && b.monto > 0 && cobraGmf(cuentas.find((c) => c.id === b.cuentaId)) ? calcularGmf(b.monto) : 0);
+
+/** Para lo que se guarda sin pasar por el formulario. */
+export const conGmf = (b: Borrador, datos: Datos): Borrador => ({ ...b, gmf: gmfAutomatico(b, datos.cuentas) });
 
 export function cargosDe(movimientos: Movimiento[], id: Id) {
   const propios = movimientos.filter((m) => m.vinculoId === id && m.cargo);
@@ -91,7 +106,8 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
         antes: previo,
         despues: {
           ...movimiento,
-          id: previo?.id ?? nuevoId(),
+          // El ID sale del movimiento: dos ventanas que registran lo mismo no crean dos cargos.
+          id: previo?.id ?? `${movimiento.id}-${cargo}`,
           tipo: 'gasto',
           monto,
           categoriaId:
@@ -194,7 +210,7 @@ export const invertir = (cambios: Cambio[]): Cambio[] =>
   cambios.map((c) => ({ ...c, antes: c.despues, despues: c.antes }) as Cambio).reverse();
 
 /** Lleva la cuenta al saldo real sin crear un gasto ni un ingreso. */
-export function ajustarSaldo(cuenta: Cuenta, actual: Pesos, real: Pesos, cuando: { fecha: string; hora: string }): Cambio | null {
+export function ajustarSaldo(cuenta: Cuenta, actual: Centavos, real: Centavos, cuando: { fecha: string; hora: string }): Cambio | null {
   if (real === actual) return null;
   const momento = ahora();
   return {

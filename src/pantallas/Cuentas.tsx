@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
-import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, saldosPrestamos } from '../dominio/calculos';
+import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, saldosPrestamos } from '../dominio/calculos';
 import { enBogota } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CUENTA } from '../dominio/nombres';
@@ -9,7 +9,7 @@ import { COLORES, TIPOS_CUENTA, type Cambio, type Color, type Cuenta, type TipoC
 import { aplicar, useDatos } from '../datos/tienda';
 import { CampoSaldo, CampoTexto, Confirmar, Encabezado, Hoja, Segmentado, Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
-import { Ficha, ICONO_CUENTA } from '../ui/iconos';
+import { Ficha, IconoCuenta } from '../ui/iconos';
 import { volver } from '../ui/ruta';
 
 export function Cuentas({ crear }: { crear?: boolean }) {
@@ -23,7 +23,7 @@ export function Cuentas({ crear }: { crear?: boolean }) {
   const prestamos = saldosPrestamos(datos.movimientos);
   const fila = (c: Cuenta) => (
     <a class="fila" href={`#/cuenta/${c.id}`}>
-      <Ficha icono={ICONO_CUENTA[c.tipo]} color={c.color} />
+      <IconoCuenta cuenta={c} ficha />
       <span class="fila-texto"><strong>{c.nombre}</strong><small>{NOMBRE_CUENTA[c.tipo]}</small></span>
       <span class="fila-monto cifra">{formatearPesos(saldos.get(c.id) ?? 0)}</span>
     </a>
@@ -45,7 +45,7 @@ export function Cuentas({ crear }: { crear?: boolean }) {
       <div class="grupo">
         {activas.map((c, i) => ordenando ? (
           <div key={c.id} class="fila-orden">
-            <div class="fila"><Ficha icono={ICONO_CUENTA[c.tipo]} color={c.color} /><span class="fila-texto"><strong>{c.nombre}</strong></span></div>
+            <div class="fila"><IconoCuenta cuenta={c} ficha /><span class="fila-texto"><strong>{c.nombre}</strong></span></div>
             {([-1, 1] as const).map((paso) => (
               <button key={paso} type="button" class="icono" aria-label={`${paso < 0 ? 'Subir' : 'Bajar'} ${c.nombre}`}
                 disabled={paso < 0 ? i === 0 : i === activas.length - 1}
@@ -93,7 +93,9 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
   const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? propuesta?.tipo ?? 'banco');
   const [saldoInicial, setSaldoInicial] = useState(cuenta?.saldoInicial ?? 0);
   const [color, setColor] = useState<Color>(cuenta?.color ?? COLORES[datos.cuentas.length % COLORES.length]!);
+  const [exentaGmf, setExentaGmf] = useState(cuenta?.exentaGmf ?? false);
   const [error, setError] = useState('');
+  const conGmf = tipo === 'banco' || tipo === 'billetera';
 
   const guardar = async () => {
     const limpio = nombre.trim();
@@ -102,7 +104,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
     const despues: Cuenta = {
       id: nuevoId(), archivada: false, creado: new Date().toISOString(),
       orden: Math.max(-1, ...datos.cuentas.map((c) => c.orden)) + 1,
-      ...cuenta, nombre: limpio, tipo, saldoInicial, color,
+      ...cuenta, nombre: limpio, tipo, saldoInicial, color, exentaGmf: conGmf && exentaGmf,
     };
     if (!await aplicar([{ almacen: 'cuentas', antes: cuenta, despues }], cuenta ? 'Cuenta actualizada.' : 'Cuenta creada.')) return;
     onCreada?.(despues);
@@ -119,6 +121,14 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       </div>
       <CampoSaldo key={tipo} etiqueta={tipo === 'tarjeta' ? 'Deuda al empezar' : 'Saldo al empezar'} valor={saldoInicial} onCambio={setSaldoInicial} esTarjeta={tipo === 'tarjeta'} />
       <p class="ayuda">Es lo que {tipo === 'tarjeta' ? 'debías' : 'había'} antes {onCreada ? 'de este movimiento. Si no lo sabes, déjalo así y ajústalo después en Cuentas.' : 'del primer movimiento que registres en la app.'}</p>
+      {conGmf && (
+        <div class="grupo">
+          <label class="interruptor">
+            <span><strong>Exenta de 4x1000</strong><small>{exentaGmf ? 'La app no lo cobra en lo que salga de aquí' : 'La app lo suma a todo lo que salga de aquí'}</small></span>
+            <input type="checkbox" role="switch" checked={exentaGmf} onChange={(e) => setExentaGmf(e.currentTarget.checked)} />
+          </label>
+        </div>
+      )}
       <h3>Color</h3>
       <div class="paleta" role="group" aria-label="Color">
         {COLORES.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={c === color} style={{ '--c': `var(--c-${c})` }} onClick={() => setColor(c)} />)}
@@ -133,7 +143,7 @@ export function DetalleCuenta({ id }: { id: string }) {
   const [hoja, setHoja] = useState<'editar' | 'ajustar' | 'eliminar' | null>(null);
   const cuenta = datos.cuentas.find((c) => c.id === id);
   const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
-  const lista = useMemo(() => datos.movimientos.filter((m) => m.cuentaId === id || m.cuentaDestinoId === id).sort(compararRecientes), [datos, id]);
+  const lista = useMemo(() => plegarCargos(datos.movimientos.filter((m) => m.cuentaId === id || m.cuentaDestinoId === id)).sort(compararRecientes), [datos, id]);
   const [limite, setLimite] = useState(40);
   if (!cuenta) return <main class="pantalla"><Encabezado titulo="Cuenta" atras="cuentas" /><Vacio><p>Esta cuenta ya no existe.</p></Vacio></main>;
 
@@ -154,7 +164,7 @@ export function DetalleCuenta({ id }: { id: string }) {
       <div class="saldo">
         <small>{cuenta.tipo === 'tarjeta' ? (saldo < 0 ? 'Debes' : 'A tu favor') : 'Saldo'}</small>
         <span class="cifra">{formatearPesos(cuenta.tipo === 'tarjeta' ? Math.abs(saldo) : saldo)}</span>
-        <small>{NOMBRE_CUENTA[cuenta.tipo]}{cuenta.archivada ? ' · Archivada' : ''}</small>
+        <small>{NOMBRE_CUENTA[cuenta.tipo]}{cuenta.exentaGmf ? ' · Exenta de 4x1000' : ''}{cuenta.archivada ? ' · Archivada' : ''}</small>
       </div>
       <div class="botonera">
         <button type="button" class="boton" onClick={() => setHoja('ajustar')}>Ajustar saldo</button>

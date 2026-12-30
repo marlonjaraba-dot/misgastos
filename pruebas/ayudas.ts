@@ -5,19 +5,19 @@ import { guardarMovimiento, type Borrador } from '../src/dominio/operaciones';
 const MOMENTO = '2026-01-01T12:00:00.000Z';
 
 export function cuenta(id: string, tipo: Cuenta['tipo'], saldoInicial = 0): Cuenta {
-  return { id, nombre: id, tipo, saldoInicial, color: 'azul', orden: 1, archivada: false, creado: MOMENTO };
+  return { id, nombre: id, tipo, saldoInicial, color: 'azul', exentaGmf: false, orden: 1, archivada: false, creado: MOMENTO };
 }
 
 /** Efectivo, banco, billetera y tarjeta de crédito, todo ficticio. */
 export function datosPrueba(): Datos {
   const datos = datosIniciales(MOMENTO);
-  datos.cuentas.push(cuenta('banco', 'banco', 1_000_000), cuenta('nequi', 'billetera'), cuenta('visa', 'tarjeta', -200_000));
+  datos.cuentas.push(cuenta('banco', 'banco', 1_000_000_00), cuenta('nequi', 'billetera'), cuenta('visa', 'tarjeta', -200_000_00));
   return datos;
 }
 
 export function borrador(cambios: Partial<Borrador> = {}): Borrador {
   return {
-    tipo: 'gasto', monto: 50_000, fecha: '2026-03-10', hora: '10:00', categoriaId: 'cat-mercado',
+    tipo: 'gasto', monto: 50_000_00, fecha: '2026-03-10', hora: '10:00', categoriaId: 'cat-mercado',
     contraparte: 'Tienda Ficticia', medio: 'tarjeta', cuentaId: 'banco', cuentaDestinoId: null, nota: '',
     cuotas: null, vinculoId: null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null,
     ...cambios,
@@ -25,7 +25,7 @@ export function borrador(cambios: Partial<Borrador> = {}): Borrador {
 }
 
 export const recurrente = (cambios: Partial<Recurrente> = {}): Recurrente => ({
-  id: 'r1', tipo: 'gasto', monto: 1_100_000, categoriaId: 'cat-vivienda', contraparte: 'Arriendo Ficticio', medio: 'pse', cuentaId: 'banco',
+  id: 'r1', tipo: 'gasto', monto: 1_100_000_00, categoriaId: 'cat-vivienda', contraparte: 'Arriendo Ficticio', medio: 'pse', cuentaId: 'banco',
   frecuencia: 'mensual', proxima: '2026-03-05', dia: 5, automatico: true, fijo: true, pausado: false, creado: MOMENTO, ...cambios,
 });
 

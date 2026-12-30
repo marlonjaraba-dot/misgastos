@@ -1,4 +1,4 @@
-import { devueltoPorGasto, efectos } from '../dominio/calculos';
+import { cargosPorMovimiento, devueltoPorGasto, efectos } from '../dominio/calculos';
 import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
 import { etiquetaDia, fechaCorta, horaCorta, SIN_HORA } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
@@ -59,6 +59,7 @@ export function FilaMovimiento({ m, datos, devuelto, conFecha, verDesde }: {
   const neutro = m.tipo === 'transferencia' && efecto === undefined;
   const valor = efecto ?? efectos(m)[0]![1];
   const reembolso = devuelto.get(m.id) ?? 0;
+  const cargos = (cargosPorMovimiento(datos.movimientos).get(m.id) ?? []).filter((c) => !verDesde || c.cuentaId === verDesde);
   return (
     <a class="fila" href={`#/movimiento/${m.cargo ? m.vinculoId : m.id}`}>
       <Ficha icono={d.icono} color={d.color} />
@@ -69,6 +70,7 @@ export function FilaMovimiento({ m, datos, devuelto, conFecha, verDesde }: {
       <span class={`fila-monto cifra ${!neutro && valor > 0 ? 'entra' : ''}`}>
         {neutro ? formatearPesos(m.monto) : formatearConSigno(valor)}
         {reembolso > 0 && <small>Neto {formatearPesos(m.monto - reembolso)}</small>}
+        {cargos.map((c) => <small key={c.id}>{c.cargo === 'gmf' ? '4x1000' : 'Comisión'} {formatearPesos(c.monto)}</small>)}
         {!conFecha && m.hora !== SIN_HORA && <small>{horaCorta(m.hora)}</small>}
       </span>
     </a>

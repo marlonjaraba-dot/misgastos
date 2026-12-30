@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownToLine, ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, Mail, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
+import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, Mail, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia, horaCorta } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
@@ -42,7 +42,7 @@ export function Atajos() {
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="mas" />
-      <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los avisos del banco en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
+      <p class="ayuda">Atajos guarda tus pagos de Apple Pay, los avisos del banco y lo que anotes desde el Centro de control en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
         <button type="button" class="fila menu" onClick={() => setCreando(true)}>
           <WandSparkles size={22} aria-hidden="true" />
@@ -57,10 +57,10 @@ export function Atajos() {
       </div>
 
       <section>
-        <div class="seccion"><h2>Categorías para Atajos</h2></div>
+        <div class="seccion"><h2>Categorías y cuentas para Atajos</h2></div>
         <p class={`estado ${cambio ? 'alerta' : ''}`}>
-          <strong>{categoriasEnAtajos === null ? 'Todavía no has guardado el archivo' : cambio ? 'Cambiaste tus categorías' : 'La lista está al día'}</strong>
-          <span>{categoriasEnAtajos === null ? 'Atajos lo necesita para preguntarte la categoría.' : cambio ? 'Vuelve a guardar el archivo para que Atajos use las nuevas.' : 'Atajos pregunta con las mismas categorías de la app.'}</span>
+          <strong>{categoriasEnAtajos === null ? 'Todavía no has guardado el archivo' : cambio ? 'La lista cambió' : 'La lista está al día'}</strong>
+          <span>{categoriasEnAtajos === null ? 'Atajos lo necesita para preguntarte la categoría y la cuenta.' : cambio ? 'Vuelve a guardar el archivo para que Atajos use tus categorías y cuentas actuales.' : 'Atajos pregunta con las mismas categorías y cuentas de la app.'}</span>
         </p>
         <button type="button" class="boton ancho" onClick={preparar}><Tags size={18} /> Preparar archivo de categorías</button>
       </section>
@@ -116,6 +116,7 @@ export function Atajos() {
 }
 
 const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono: typeof Nfc }> = [
+  { clase: 'gasto', nombre: 'Nuevo gasto', detalle: 'Para el Centro de control', Icono: CirclePlus },
   { clase: 'sms', nombre: 'SMS del banco', detalle: 'Recibiste, transferiste, pagaste…', Icono: MessageSquareText },
   { clase: 'applepay', nombre: 'Apple Pay', detalle: 'Monto, comercio y tarjeta', Icono: Nfc },
   { clase: 'copiar', nombre: 'Copiar movimientos', detalle: 'Para importar sin elegir el archivo', Icono: ArrowDownToLine },
@@ -139,7 +140,7 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
       <p class="ayuda">El iPhone no deja que una app instale automatizaciones. Al tocar uno se copia su descripción y se abre Atajos para que la pegues. Necesita iOS 27 con Apple Intelligence.</p>
       <div class="grupo">
         {ATAJOS.map(({ clase, nombre, detalle, Icono }) => (
-          <a key={clase} class="fila menu" href={CREAR_ATAJO} onClick={(e) => { e.preventDefault(); void abrir(clase); }}>
+          <a key={clase} class="fila menu" href={CREAR_ATAJO} onClick={(e) => { e.preventDefault(); if (clase === 'gasto' && sinCategorias) avisar('Primero toca «Preparar archivo de categorías».', { tono: 'error' }); else void abrir(clase); }}>
             <Icono size={22} aria-hidden="true" />
             <span class="fila-texto"><strong>{nombre}</strong><small>{detalle}</small></span>
             <ExternalLink size={20} aria-hidden="true" />
@@ -154,6 +155,7 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
       <ol class="pasos">
         <li><span>Pega el texto donde te pide describir el atajo. Si no ves dónde, toca <strong>+</strong>.</span></li>
         <li><span>Revisa que cada automatización quede <strong>activada</strong> y que no pida confirmación.</span></li>
+        <li><span>Para <strong>Nuevo gasto</strong>, abre el Centro de control y toca <strong>+ → Agregar control → Atajo</strong>.</span></li>
         <li><span>En <strong>ⓘ → Privacidad</strong>, permite ejecutarlo con el dispositivo bloqueado.</span></li>
         <li><span>Si ya tenías uno igual, prueba el nuevo y borra el anterior. Con los dos, cada aviso llega dos veces.</span></li>
       </ol>

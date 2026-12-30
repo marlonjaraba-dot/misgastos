@@ -5,7 +5,15 @@ import {
   Shirt, ShoppingCart, Smartphone, Sofa, Sprout, Store, Ticket, TrendingUp, Tv, Umbrella, Users, Utensils, Wallet,
   Wifi, Wrench, Zap, type LucideIcon,
 } from 'lucide-preact';
-import type { Color, TipoCuenta } from '../dominio/tipos';
+import bancolombia from '../bancos/bancolombia.webp';
+import bbva from '../bancos/bbva.webp';
+import daviplata from '../bancos/daviplata.webp';
+import davivienda from '../bancos/davivienda.webp';
+import nequi from '../bancos/nequi.webp';
+import { bancoDeCuenta, type Banco } from '../dominio/bancos';
+import type { Color, Cuenta, TipoCuenta } from '../dominio/tipos';
+
+const LOGOS: Record<Banco, string> = { bancolombia, bbva, daviplata, davivienda, nequi };
 
 /** La clave se guarda en los datos: se pueden agregar iconos, pero no renombrar claves. */
 export const ICONOS: Record<string, LucideIcon> = {
@@ -21,7 +29,7 @@ export const ICONOS: Record<string, LucideIcon> = {
   alcancia: PiggyBank, inversion: TrendingUp, maletin: Briefcase, tienda: Store, puntos: Ellipsis,
 };
 
-export const ICONO_CUENTA: Record<TipoCuenta, string> = {
+const ICONO_CUENTA: Record<TipoCuenta, string> = {
   efectivo: 'billete', banco: 'banco', billetera: 'celular', tarjeta: 'tarjeta',
 };
 
@@ -36,4 +44,12 @@ export function Ficha({ icono, color, tam = 40 }: { icono: string; color: Color;
       <Icono nombre={icono} tam={Math.round(tam * 0.5)} />
     </span>
   );
+}
+
+/** El ícono del banco si se reconoce por el nombre de la cuenta; si no, el genérico de su tipo. */
+export function IconoCuenta({ cuenta, ficha }: { cuenta: Pick<Cuenta, 'nombre' | 'tipo' | 'color'>; ficha?: boolean }) {
+  const banco = cuenta.tipo === 'efectivo' ? null : bancoDeCuenta(cuenta.nombre);
+  const tam = ficha ? 40 : 24;
+  if (banco) return <img class="logo" src={LOGOS[banco]} width={tam} height={tam} alt="" />;
+  return ficha ? <Ficha icono={ICONO_CUENTA[cuenta.tipo]} color={cuenta.color} /> : <Icono nombre={ICONO_CUENTA[cuenta.tipo]} tam={18} />;
 }

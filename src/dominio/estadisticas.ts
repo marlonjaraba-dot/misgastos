@@ -1,7 +1,7 @@
 import { devueltoPorGasto, normalizar, resumir, type Resumen } from './calculos';
 import { etiquetasDe } from './etiquetas';
 import { conDia, mesDe, sumarMeses, type Rango } from './fechas';
-import type { Movimiento, Pesos, TipoCategoria } from './tipos';
+import type { Movimiento, Centavos, TipoCategoria } from './tipos';
 
 export interface Comparacion {
   actual: Rango;
@@ -21,8 +21,8 @@ export interface Grupo {
   clave: string;
   /** Como lo escribiste la última vez. Vacío si no tiene comercio. */
   nombre: string;
-  total: Pesos;
-  anterior: Pesos;
+  total: Centavos;
+  anterior: Centavos;
   cantidad: number;
 }
 

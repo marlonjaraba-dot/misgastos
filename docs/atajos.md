@@ -9,15 +9,15 @@ Vas a crear dos atajos, uno para SMS y otro para Apple Pay. Si ya hiciste [la pr
 - 🍏 Lo dice la guía de Apple. La consulté en extractos, porque desde la sesión de desarrollo no se podía abrir support.apple.com.
 - ⚠️ No lo pude confirmar con Apple. Si en tu iPhone se ve distinto, busca la palabra entre comillas o dímelo.
 
-## 1. Guardar tus categorías
+## 1. Guardar tus categorías y cuentas
 
-Atajos pregunta con la misma lista de la app.
+Atajos pregunta con las mismas listas de la app.
 
 1. En MisGastos, abre **Más → Atajos y SMS → Preparar archivo de categorías**.
 2. Toca **Guardar archivo → Guardar en Archivos**.
 3. Elige **iCloud Drive → Atajos** (o **Shortcuts**) y guarda. No cambies el nombre: `misgastos-categorias.json`.
 
-**Cuando cambies tus categorías**, repite estos pasos y elige **Reemplazar**. La app te avisa si la lista quedó desactualizada. No hay que tocar los atajos.
+**Cuando cambies tus categorías o cuentas**, repite estos pasos y elige **Reemplazar**. La app te avisa si la lista quedó desactualizada. No hay que tocar los atajos.
 
 ## 2. Atajo para SMS
 
@@ -274,6 +274,23 @@ Una app no puede instalar automatizaciones por su cuenta, y ningún enlace acept
 
 Estos son los textos, con la pregunta incluida:
 
+**Nuevo gasto, para el Centro de control** (los pasos están en la sección 8)
+
+```text
+Crea un atajo llamado "Nuevo gasto", sin automatización, para el Centro de control:
+1. Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto gastaste?".
+2. Lee misgastos-categorias.json de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.
+3. Pídeme elegir un elemento de la lista de la clave gasto con la pregunta "¿A qué categoría corresponde?".
+4. Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿De dónde salió la plata?".
+5. Pídeme un texto con la pregunta "¿Dónde o a quién? Puedes dejarlo vacío".
+6. Genera un número aleatorio entre 100000 y 999999.
+7. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+8. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = manual; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = el número que escribí; categoria = la categoría que elegí; cuenta = la cuenta que elegí; comercio = el texto que escribí.
+9. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+10. Muestra la notificación "Gasto guardado".
+No abras ninguna app.
+```
+
 **SMS**
 
 ```text
@@ -352,6 +369,21 @@ No cambies ni borres el archivo, y no muestres nada.
 
 Desde iOS 27, un atajo compartido lleva sus automatizaciones, y llegan **desactivadas** ⚠️. Cuando los tuyos funcionen, abre cada uno, toca **Compartir → Copiar enlace de iCloud** 🍏 y guarda los enlaces en un lugar privado: quien tenga uno puede ver el contenido del atajo. En el otro iPhone, abre el enlace, agrégalo y activa sus automatizaciones.
 
+## 8. Anotar un gasto desde el Centro de control
+
+El atajo **Nuevo gasto** te pregunta, uno por uno, cuánto gastaste, la categoría, de dónde salió la plata y dónde fue. No abre MisGastos: guarda la respuesta en el mismo archivo, con la fecha y la hora de ese momento.
+
+1. Guarda el archivo de la sección 1. Desde la versión 1.9 también lleva tus cuentas; si lo guardaste antes, repítelo y elige **Reemplazar**.
+2. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Nuevo gasto** y pega el texto en Atajos.
+3. Ejecútalo una vez desde Atajos y acepta los permisos que pida.
+4. Abre el Centro de control: desliza desde la esquina superior derecha. Toca **+** arriba a la izquierda y después **Agregar un control** 🍏.
+5. Elige **Atajo**, toca **Elegir** y selecciona **Nuevo gasto** 🍏.
+
+La próxima vez que importes, el gasto entra completo: con su categoría, su cuenta y el 4x1000 si esa cuenta lo cobra. Si falta un dato, queda en **Por clasificar**. Si además llega el SMS de esa compra, la app te pregunta si son el mismo.
+
+- Con el iPhone bloqueado puede pedirte Face ID antes de preguntar ⚠️.
+- El mismo atajo sirve en el **botón de acción**, en la pantalla de inicio o con «Oye Siri, Nuevo gasto» ⚠️.
+
 ## Si algo falla
 
 | Qué ves | Qué revisar |
@@ -372,9 +404,10 @@ Una línea JSON por evento. Estos ejemplos son inventados:
 {"v":"1","tipo":"applepay","id":"20260115183012345-482913","fecha":"2026-01-15T18:30:12-05:00","monto":"$ 45.900,00","comercio":"Tienda Ejemplo","tarjeta":"Tarjeta Ejemplo"}
 {"v":"1","tipo":"sms","id":"20260115190500120-771204","fecha":"2026-01-15T19:05:00-05:00","texto":"Recibiste $50.000 de PERSONA PRUEBA"}
 {"v":"1","tipo":"respuesta","id":"20260115190500120-771204","categoria":"Ventas"}
+{"v":"1","tipo":"manual","id":"20260115201000450-118306","fecha":"2026-01-15T20:10:00-05:00","monto":"12500","categoria":"Mercado","cuenta":"Efectivo","comercio":"Tienda Ejemplo"}
 ```
 
 ## Fuentes
 
-- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Disparadores de ajustes, con App](https://support.apple.com/en-euro/guide/shortcuts/apde31e9638b/9.0/ios/26), [Atajo en la pantalla de inicio](https://support.apple.com/guide/shortcuts/add-a-shortcut-to-the-home-screen-apd735880972/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios)
+- Apple: [Agregar automatizaciones](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios), [Disparadores de comunicación](https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios), [Disparadores de transacción](https://support.apple.com/en-gb/guide/shortcuts/apd65c67538a/ios), [Disparadores de evento, con Notificación](https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios), [Diccionarios](https://support.apple.com/es-lamr/guide/shortcuts/apd43b69f337/9.0/ios/26), [Listas](https://support.apple.com/es-lamr/guide/shortcuts/apd4dcacc115/9.0/ios/26), [Acción Si](https://support.apple.com/guide/shortcuts/use-if-actions-apd83dcd1b51/ios), [Disparadores de ajustes, con App](https://support.apple.com/en-euro/guide/shortcuts/apde31e9638b/9.0/ios/26), [Atajo en la pantalla de inicio](https://support.apple.com/guide/shortcuts/add-a-shortcut-to-the-home-screen-apd735880972/ios), [Apple Intelligence en Atajos](https://support.apple.com/guide/shortcuts/use-apple-intelligence-in-shortcuts-tpg3vrvwmclv/ios), [Atajos en el Centro de control](https://support.apple.com/guide/shortcuts/run-shortcuts-from-control-center-apd06a9201d4/ios)
 - Terceros: [avisos que no llegan a Atajos](https://notikeep.app/en/ios-27-notification-automation-not-working/), [varias automatizaciones en un atajo](https://www.macstories.net/stories/ios-and-ipados-27-review/13/), [Obtener archivo de la carpeta](https://matthewcassinelli.com/actions/get-file-from-folder/), [Agregar a archivo de texto](https://matthewcassinelli.com/actions/append-to-text-file/), [avisos y alertas de BBVA Colombia](https://www.bbva.com.co/personas/blog/educacion-financiera/seguridad/consejos-seguridad-financiera-vacaciones.html), [fallos del disparador de transacciones](https://developer.apple.com/forums/thread/765516)

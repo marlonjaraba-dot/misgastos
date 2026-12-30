@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bancoDeCuenta } from '../src/dominio/bancos';
 import { cambiosImportacion, prepararImportacion } from '../src/dominio/importacion';
 import { borradorDetectado, clasificar, guardarDividido, pendientes } from '../src/dominio/bandeja';
 import { agrupar, compararMes } from '../src/dominio/estadisticas';
@@ -50,13 +51,14 @@ describe('etiquetas automáticas', () => {
       datos = aplicar(datos, r.cambios);
     }
     expect(resumirEtiquetas(datos.movimientos)).toEqual([
-      { nombre: 'Amazon', gastos: 125_900, ingresos: 0, cantidad: 2 }, { nombre: 'Cafe Ficticio', gastos: 9_000, ingresos: 0, cantidad: 1 },
+      { nombre: 'Amazon', gastos: 125_900_00, ingresos: 0, cantidad: 2 }, { nombre: 'Cafe Ficticio', gastos: 9_000_00, ingresos: 0, cantidad: 1 },
     ]);
     // Una transferencia a una persona no crea etiqueta.
     expect(datos.movimientos.find((m) => m.contraparte === 'PERSONA PRUEBA')!.etiquetas).toEqual([]);
-    expect(filtrar(datos, { ...SIN, etiqueta: 'amazon' }).map((m) => m.monto).sort()).toEqual([45_900, 80_000]);
+    expect(filtrar(datos, { ...SIN, etiqueta: 'amazon' }).map((m) => m.monto).sort()).toEqual([45_900_00, 80_000_00]);
     expect(filtrar(datos, { ...SIN, texto: 'amazon' })).toHaveLength(2);
-    expect(filtrar(datos, { ...SIN, minimo: '46000', maximo: '80000' }).map((m) => m.monto).sort()).toEqual([50_000, 80_000]);
+    expect(filtrar(datos, { ...SIN, texto: '$45.900' }).map((m) => m.monto)).toEqual([45_900_00]);
+    expect(filtrar(datos, { ...SIN, minimo: '4600000', maximo: '8000000' }).map((m) => m.monto).sort()).toEqual([50_000_00, 80_000_00]);
   });
 
   it('a mano solo pone las conocidas o las que ya usas', () => {
@@ -79,27 +81,27 @@ describe('etiquetas automáticas', () => {
     const datos = { ...datosPrueba(), recurrentes: [recurrente({ contraparte: 'Netflix' })] };
     expect(aplicar(datos, registrarRecurrente(datos.recurrentes[0]!, datos)).movimientos[0]!.etiquetas).toEqual(['Netflix']);
     const listo = importar(datosPrueba(), apple('a1', 'AMAZON.COM'));
-    const r = guardarDividido({ ...borradorDetectado(pendientes(listo)[0]!, listo), cuentaId: 'banco' }, [{ categoriaId: 'cat-hogar', monto: 40_000 }, { categoriaId: 'cat-ropa', monto: 5_900 }], listo);
+    const r = guardarDividido({ ...borradorDetectado(pendientes(listo)[0]!, listo), cuentaId: 'banco' }, [{ categoriaId: 'cat-hogar', monto: 40_000_00 }, { categoriaId: 'cat-ropa', monto: 5_900_00 }], listo);
     if (!r.ok) throw new Error();
-    expect(resumirEtiquetas(aplicar(listo, r.cambios).movimientos)).toMatchObject([{ nombre: 'Amazon', gastos: 45_900, cantidad: 2 }]);
+    expect(resumirEtiquetas(aplicar(listo, r.cambios).movimientos)).toMatchObject([{ nombre: 'Amazon', gastos: 45_900_00, cantidad: 2 }]);
   });
 });
 
 describe('totales y cambios', () => {
   const conTodo = () => {
-    const uno = registrar(datosPrueba(), { monto: 100_000, fecha: '2026-03-05', etiquetas: ['Amazon', 'Regalos'], comision: 2_000 });
-    const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 30_000, vinculoId: uno.movimiento.id, fecha: '2026-03-08' });
-    return registrar(dos.datos, { monto: 10_000, fecha: '2026-03-06', etiquetas: ['Regalos'] }).datos;
+    const uno = registrar(datosPrueba(), { monto: 100_000_00, fecha: '2026-03-05', etiquetas: ['Amazon', 'Regalos'], comision: 2_000_00 });
+    const dos = registrar(uno.datos, { tipo: 'devolucion', monto: 30_000_00, vinculoId: uno.movimiento.id, fecha: '2026-03-08' });
+    return registrar(dos.datos, { monto: 10_000_00, fecha: '2026-03-06', etiquetas: ['Regalos'] }).datos;
   };
 
   it('la devolución y la comisión siguen a su gasto', () => {
     const datos = conTodo();
     expect(resumirEtiquetas(datos.movimientos)).toEqual([
-      { nombre: 'Regalos', gastos: 82_000, ingresos: 0, cantidad: 2 }, { nombre: 'Amazon', gastos: 72_000, ingresos: 0, cantidad: 1 },
+      { nombre: 'Regalos', gastos: 82_000_00, ingresos: 0, cantidad: 2 }, { nombre: 'Amazon', gastos: 72_000_00, ingresos: 0, cantidad: 1 },
     ]);
     expect(filtrar(datos, { ...SIN, etiqueta: 'Amazon' }).map((m) => m.tipo).sort()).toEqual(['devolucion', 'gasto', 'gasto']);
     expect(datos.movimientos.every((m) => etiquetasDe(m, datos.movimientos).includes('Regalos'))).toBe(true);
-    expect(agrupar(datos.movimientos, 'gasto', 'etiqueta', compararMes('2026-03-01', '2026-03-31')).map((g) => [g.nombre, g.total])).toEqual([['Regalos', 82_000], ['Amazon', 72_000]]);
+    expect(agrupar(datos.movimientos, 'gasto', 'etiqueta', compararMes('2026-03-01', '2026-03-31')).map((g) => [g.nombre, g.total])).toEqual([['Regalos', 82_000_00], ['Amazon', 72_000_00]]);
   });
 
   it('renombrar, unir, eliminar y deshacer', () => {
@@ -112,5 +114,13 @@ describe('totales y cambios', () => {
     expect(nombres(aplicar(unidas, invertir(cambios)))).toEqual(['Amazon', 'Regalos']);
     expect(nombres(aplicar(datos, renombrarEtiqueta(datos.movimientos, 'Regalos', null)))).toEqual(['Amazon']);
     expect(renombrarEtiqueta(datos.movimientos, 'Amazon', 'Amazon')).toEqual([]);
+  });
+});
+
+describe('ícono del banco', () => {
+  it('lo reconoce por el nombre de la cuenta, sin confundir los parecidos', () => {
+    expect(['Nequi', 'Mi Bancolombia', 'BBVA ahorros', 'DaviPlata', 'Davi Plata', 'Davivienda', 'Visa BANCOLOMBIA'].map(bancoDeCuenta))
+      .toEqual(['nequi', 'bancolombia', 'bbva', 'daviplata', 'daviplata', 'davivienda', 'bancolombia']);
+    expect(['Ahorros', 'Banco Ficticio', 'Efectivo', ''].map(bancoDeCuenta)).toEqual([null, null, null, null]);
   });
 });
