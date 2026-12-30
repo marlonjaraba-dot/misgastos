@@ -11,6 +11,7 @@ import type { TipoCategoria } from '../dominio/tipos';
 import { useDatos } from '../datos/tienda';
 import { Encabezado, Segmentado, Vacio } from '../ui/basicos';
 import { Ficha } from '../ui/iconos';
+import { AvisoHallazgos } from './Hallazgos';
 
 type Vista = Agrupacion | 'mes';
 /** Se conservan al abrir un detalle y volver. El mes solo durante la sesión. */
@@ -93,6 +94,8 @@ export function Estadisticas() {
         </div>
         {tipo === 'gasto' && fijos > 0 && <p class="ayuda centrado">Fijos {formatearPesos(fijos)} · Lo demás {formatearPesos(total - fijos)}</p>}
       </section>
+
+      <AvisoHallazgos />
 
       <Segmentado etiqueta="Agrupar por" valor={vista} onCambio={(v) => cambiar({ vista: v })}
         opciones={[{ valor: 'categoria', texto: 'Categoría' }, { valor: 'comercio', texto: tipo === 'gasto' ? 'Comercio' : 'Persona' }, { valor: 'etiqueta', texto: 'Etiqueta' }, { valor: 'mes', texto: 'Meses' }]} />

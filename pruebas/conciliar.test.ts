@@ -4,9 +4,9 @@ import { claseDe, clasificarGrupo, contraparteDe, cuentaDelExtracto, gruposSinCl
 import { voltear, type Extracto, type FilaExtracto } from '../src/dominio/extractos';
 import type { Datos, Movimiento } from '../src/dominio/tipos';
 import { crearRespaldo, leerRespaldo } from '../src/datos/respaldo';
+import type { Borrador } from '../src/dominio/operaciones';
 import { aplicar, datosPrueba, registrar } from './ayudas';
 
-const HOY = '2026-03-20';
 const AHORA = '2026-03-20T15:00:00.000Z';
 const f = (fecha: string, descripcion: string, monto: number): FilaExtracto => ({ fecha, hora: '00:00', descripcion, monto, duda: false });
 function extracto(filas: FilaExtracto[], inicial: number | null, desde = '2026-02-01', hasta = '2026-02-28'): Extracto {
@@ -14,11 +14,9 @@ function extracto(filas: FilaExtracto[], inicial: number | null, desde = '2026-0
   return { banco: null, desde, hasta, inicial, final: inicial === null ? null : inicial + suma, filas, diferencia: inicial === null ? null : 0, sinAnio: false };
 }
 const saldos = (d: Datos) => Object.fromEntries(calcularSaldos(d.cuentas, d.movimientos));
-/** Saldo de una cuenta al terminar un día. */
-const saldoAl = (d: Datos, id: string, fecha: string) => calcularSaldos(d.cuentas, d.movimientos.filter((m) => m.fecha <= fecha)).get(id);
 function importar(d: Datos, e: Extracto, cuentaId = 'banco', sinPareja = new Set<Movimiento>()) {
   const plan = planear(e, d.cuentas.find((c) => c.id === cuentaId)!, d);
-  return { plan, datos: aplicar(d, guardarExtracto(plan, sinPareja, d, HOY, AHORA)) };
+  return { plan, datos: aplicar(d, guardarExtracto(plan, sinPareja, d, AHORA)) };
 }
 
 const FEBRERO = [
@@ -27,12 +25,12 @@ const FEBRERO = [
 ];
 
 describe('importar un extracto', () => {
-  it('el saldo de hoy no cambia y el histórico empieza con el del banco', () => {
+  it('no cambia ningún saldo, ni crea ajustes', () => {
     const d = datosPrueba();
     const { datos } = importar(d, extracto(FEBRERO, 80_000_00));
     expect(saldos(datos)).toEqual(saldos(d));
-    expect(datos.cuentas.find((c) => c.id === 'banco')!.saldoInicial).toBe(80_000_00);
-    expect(saldoAl(datos, 'banco', '2026-02-28')).toBe(80_000_00 + 2_000_000_00 - 150_000_50 - 600_00 - 300_000_00 - 12_900_00);
+    expect(datos.cuentas).toEqual(d.cuentas);
+    expect(datos.movimientos.filter((m) => m.tipo === 'ajuste')).toEqual([]);
     const de = (texto: string) => datos.movimientos.find((m) => m.nota.includes(texto))!;
     expect(de('4X1000')).toMatchObject({ tipo: 'gasto', categoriaId: 'cat-gmf' });
     expect(de('CUOTA')).toMatchObject({ categoriaId: 'cat-comisiones' });
@@ -48,21 +46,52 @@ describe('importar un extracto', () => {
   it('importarlo otra vez no duplica nada', () => {
     const una = importar(datosPrueba(), extracto(FEBRERO, 80_000_00)).datos;
     const otra = importar(una, extracto(FEBRERO, 80_000_00));
-    expect(otra.plan).toMatchObject({ nuevas: [], parejas: [], soloEnApp: [], reemplazados: [] });
+    expect(otra.plan).toMatchObject({ nuevas: [], parejas: [], soloEnApp: [] });
     expect(otra.datos.movimientos.map((m) => m.id).sort()).toEqual(una.movimientos.map((m) => m.id).sort());
     expect(saldos(otra.datos)).toEqual(saldos(una));
     expect(otra.datos.extractos).toHaveLength(1);
   });
 
-  it('reconoce lo que ya habías registrado, aunque el banco lo ponga días después o tuviera el monto sin centavos', () => {
-    let d = datosPrueba();
-    d = registrar(d, { fecha: '2026-02-04', monto: 150_000_00, contraparte: 'Éxito' }).datos;
+  it('corrige los centavos solo si el día y los pesos coinciden, sin mover el saldo', () => {
+    let d = registrar(datosPrueba(), { fecha: '2026-02-05', monto: 150_000_00, contraparte: 'Éxito' }).datos;
     d = registrar(d, { fecha: '2026-02-20', monto: 9_999_00, contraparte: 'Algo que el banco no tiene' }).datos;
     const { plan, datos } = importar(d, extracto(FEBRERO, 80_000_00));
     expect(plan.repetidas.map((r) => r.movimiento.contraparte)).toEqual(['Éxito']);
     expect(plan.soloEnApp.map((m) => m.contraparte)).toEqual(['Algo que el banco no tiene']);
-    expect(datos.movimientos.filter((m) => m.contraparte === 'Éxito')).toMatchObject([{ monto: 150_000_50, categoriaId: 'cat-mercado' }]);
+    expect(datos.movimientos.filter((m) => m.contraparte === 'Éxito')).toMatchObject([{ monto: 150_000_50, categoriaId: 'cat-mercado', enSaldo: 150_000_00 }]);
     expect(saldos(datos)).toEqual(saldos(d));
+    // Si después cambias el monto a mano, vuelve a contar completo. Lo que trajo el extracto sigue sin contar.
+    const editar = (id: string, monto: number) => { const m = datos.movimientos.find((x) => x.id === id)!; return registrar(datos, { ...(m as unknown as Borrador), monto, categoriaId: 'cat-mercado' }, m).datos; };
+    const exito = datos.movimientos.find((m) => m.contraparte === 'Éxito')!;
+    expect(saldos(editar(exito.id, 160_000_00)).banco).toBe(saldos(d).banco! - 10_000_00);
+    expect(saldos(editar(exito.id, 150_000_50))).toEqual(saldos(d));
+    const cuota = importar(d, extracto([f('2026-02-09', 'COMPRA X', -7_000_00)], 0)).datos;
+    const x = cuota.movimientos.find((m) => m.nota === 'COMPRA X')!;
+    expect(saldos(registrar(cuota, { ...(x as unknown as Borrador), monto: 8_000_00, categoriaId: 'cat-mercado', gmf: 32_00 }, x).datos)).toEqual(saldos(d));
+  });
+
+  it('no toca nada de las fechas que no cubre ni cambia fechas', () => {
+    let d = datosPrueba();
+    // El banco los registró días después, o ya en el período del extracto.
+    d = registrar(d, { fecha: '2026-02-04', monto: 150_000_00, contraparte: 'Un día antes' }).datos;
+    d = registrar(d, { fecha: '2026-01-31', monto: 25_000_00, contraparte: 'Mes anterior' }).datos;
+    d = registrar(d, { fecha: '2026-03-01', monto: 12_900_00, contraparte: 'Mes siguiente' }).datos;
+    d = registrar(d, { tipo: 'ajuste', fecha: '2026-02-12', monto: 40_000_00, categoriaId: null }).datos;
+    d = registrar(d, { fecha: '2026-03-10', monto: 600_00, categoriaId: 'cat-gmf', contraparte: '4x1000' }).datos;
+    const { plan, datos } = importar(d, extracto([...FEBRERO, f('2026-02-02', 'COMPRA EN TIENDA FALSA', -25_000_30)], 80_000_00));
+    // Los reconoce para no repetirlos, pero quedan idénticos.
+    expect(plan.repetidas.map((r) => r.movimiento.contraparte).sort()).toEqual(['Mes anterior', 'Mes siguiente', 'Un día antes']);
+    for (const m of d.movimientos) expect(datos.movimientos).toContainEqual(m);
+    expect(datos.movimientos).toHaveLength(d.movimientos.length + 3);
+    expect(saldos(datos)).toEqual(saldos(d));
+  });
+
+  it('no baja un gasto por debajo de lo que ya te devolvieron', () => {
+    const { datos: con, movimiento } = registrar(datosPrueba(), { fecha: '2026-02-05', monto: 150_001_00 });
+    const d = registrar(con, { tipo: 'devolucion', monto: 150_001_00, fecha: '2026-02-06', categoriaId: null, vinculoId: movimiento.id }).datos;
+    const { datos } = importar(d, extracto(FEBRERO, 0));
+    expect(datos.movimientos.find((m) => m.id === movimiento.id)).toEqual(movimiento);
+    expect(() => leerRespaldo(JSON.stringify(crearRespaldo(datos)))).not.toThrow();
   });
 
   it('dos compras iguales al final de un mes y al empezar el otro son distintas', () => {
@@ -75,30 +104,20 @@ describe('importar un extracto', () => {
     expect(importar(datos, extracto([f('2026-02-01', 'COMPRA CAFE UNO', -8_000_00)], 92_000_00)).plan.nuevas).toHaveLength(1);
   });
 
-  it('el 4x1000 real reemplaza al calculado y los ajustes de esos días sobran', () => {
-    let d = registrar(datosPrueba(), { fecha: '2026-02-05', monto: 150_000_50, gmf: 600_01 }).datos;
-    d = registrar(d, { tipo: 'ajuste', fecha: '2026-02-12', monto: 40_000_00, categoriaId: null } as never).datos;
-    const { plan, datos } = importar(d, extracto(FEBRERO, 80_000_00));
-    expect(plan.reemplazados).toHaveLength(2);
-    expect(datos.movimientos.filter((m) => m.categoriaId === 'cat-gmf').map((m) => m.monto)).toEqual([600_00]);
-    expect(saldos(datos)).toEqual(saldos(d));
-  });
-
-  it('en cualquier orden, cada mes empieza y termina con el saldo del banco', () => {
-    const enero = extracto([f('2026-01-10', 'COMPRA A', -20_000_00)], 100_000_00, '2026-01-01', '2026-01-31');
-    const febrero = extracto([f('2026-02-10', 'COMPRA B', -30_000_00)], 80_000_00);
-    const diciembre = extracto([f('2025-12-10', 'ABONO C', 60_000_00)], 40_000_00, '2025-12-01', '2025-12-31');
-    const base = datosPrueba();
-    for (const orden of [[diciembre, enero, febrero], [febrero, enero, diciembre], [febrero, diciembre, enero]]) {
-      const d = orden.reduce((x, e) => importar(x, e).datos, base);
-      expect([saldoAl(d, 'banco', '2025-12-31'), saldoAl(d, 'banco', '2026-01-31'), saldoAl(d, 'banco', '2026-02-28'), saldoAl(d, 'banco', HOY)])
-        .toEqual([100_000_00, 80_000_00, 50_000_00, 1_000_000_00]);
-      expect(d.movimientos.filter((m) => m.tipo === 'ajuste')).toHaveLength(1);
-    }
-    // Con un mes sin importar en la mitad, un ajuste tapa el hueco.
-    const hueco = [diciembre, febrero].reduce((x, e) => importar(x, e).datos, base);
-    expect(saldoAl(hueco, 'banco', '2026-02-28')).toBe(50_000_00);
-    expect(hueco.movimientos.filter((m) => m.tipo === 'ajuste')).toHaveLength(2);
+  it('del 4x1000 del banco solo agrega lo que la app no había calculado', () => {
+    const cobros = (d: Datos) => d.movimientos.filter((m) => m.categoriaId === 'cat-gmf').map((m) => m.monto).sort((a, b) => a - b);
+    let d = registrar(datosPrueba(), { fecha: '2026-02-05', monto: 100_000_00, gmf: 400_00 }).datos;
+    const uno = importar(d, extracto(FEBRERO, 0));
+    expect(cobros(uno.datos)).toEqual([200_00, 400_00]);
+    expect(saldos(uno.datos)).toEqual(saldos(d));
+    expect(importar(uno.datos, extracto(FEBRERO, 0)).plan.nuevas).toEqual([]);
+    // Un solo cobro al final del mes por varios movimientos.
+    d = registrar(d, { fecha: '2026-02-08', monto: 200_000_00, gmf: 800_00 }).datos;
+    const junto = extracto([f('2026-02-28', 'COBRO 4X1000', -1_200_30)], 0);
+    const dos = importar(d, junto);
+    expect(dos.plan).toMatchObject({ nuevas: [], repetidas: [{ fila: { monto: -1_200_30 } }] });
+    expect(cobros(dos.datos)).toEqual([400_00, 800_00]);
+    expect(importar(dos.datos, junto).plan.nuevas).toEqual([]);
   });
 
   it('une los dos lados de una transferencia entre tus cuentas', () => {
@@ -169,28 +188,25 @@ describe('varios extractos a la vez', () => {
 
   it('se ordenan solos, cada uno cuenta con el anterior y el saldo de hoy no cambia', () => {
     const d = datosPrueba();
-    const { planes, cambios } = planearVarios(lista(), d, HOY);
+    const { planes, cambios } = planearVarios(lista(), d);
     // Los intereses del 31 de enero son del primer extracto: no "faltan" en el segundo.
     expect(planes[1]!.soloEnApp).toEqual([]);
     expect(planes.map((p) => [p!.nuevas.length, p!.parejas.length])).toEqual([[0, 1], [1, 0], [2, 0]]);
     const listo = aplicar(d, cambios);
     expect(saldos(listo)).toEqual(saldos(d));
-    expect(saldoAl(listo, 'banco', '2026-01-31')).toBe(90_005_00);
-    expect(saldoAl(listo, 'banco', '2026-02-28')).toBe(50_005_00);
-    expect(saldoAl(listo, 'nequi', '2026-02-28')).toBe(40_000_00);
     expect(listo.movimientos.filter((m) => m.tipo === 'transferencia')).toHaveLength(1);
   });
 
   it('lo que separas se importa como dos movimientos', () => {
     const d = datosPrueba();
-    const listo = aplicar(d, planearVarios(lista([0]), d, HOY).cambios);
+    const listo = aplicar(d, planearVarios(lista([0]), d).cambios);
     expect(listo.movimientos.filter((m) => m.tipo === 'transferencia')).toHaveLength(0);
     expect(listo.movimientos.filter((m) => m.monto === 40_000_00).map((m) => m.tipo).sort()).toEqual(['gasto', 'ingreso']);
     expect(saldos(listo)).toEqual(saldos(d));
   });
 
   it('sin cuenta elegida no se planea nada', () => {
-    expect(planearVarios([{ extracto: enero, cuentaId: null, separadas: [] }], datosPrueba(), HOY)).toEqual({ planes: [null], cambios: [] });
+    expect(planearVarios([{ extracto: enero, cuentaId: null, separadas: [] }], datosPrueba())).toEqual({ planes: [null], cambios: [] });
   });
 
   it('corregir si un renglón entró o salió recalcula la diferencia', () => {

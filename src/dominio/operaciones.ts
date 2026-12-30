@@ -75,6 +75,8 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
     id: original?.id ?? idNuevo,
     tipo: b.tipo,
     monto: b.monto,
+    // Lo que vino de un extracto sigue sin mover el saldo aunque lo edites.
+    enSaldo: original && (original.enSaldo === 0 || original.monto === b.monto) ? original.enSaldo : null,
     fecha: b.fecha,
     hora: b.hora,
     categoriaId: conCategoria ? b.categoriaId : null,
@@ -110,6 +112,7 @@ export function guardarMovimiento(b: Borrador, datos: Datos, original: Movimient
           id: previo?.id ?? `${movimiento.id}-${cargo}`,
           tipo: 'gasto',
           monto,
+          enSaldo: movimiento.enSaldo === 0 ? 0 : previo?.monto === monto ? previo.enSaldo : null,
           categoriaId:
             previo?.categoriaId ??
             (cargo === 'gmf' ? datos.ajustes.categoriaGmfId : datos.ajustes.categoriaComisionId),
@@ -234,7 +237,7 @@ export function ajustarSaldo(cuenta: Cuenta, actual: Centavos, real: Centavos, c
     almacen: 'movimientos',
     antes: null,
     despues: {
-      id: nuevoId(), tipo: 'ajuste', monto: real - actual, ...cuando,
+      id: nuevoId(), tipo: 'ajuste', monto: real - actual, enSaldo: null, ...cuando,
       categoriaId: null, contraparte: '', medio: null, cuentaId: cuenta.id, cuentaDestinoId: null,
       nota: '', cuotas: null, vinculoId: null, cargo: null, motivoDevolucion: null, clasePrestamo: null,
       fijo: false, etiquetas: [], recurrenteId: null, creado: momento, actualizado: momento,

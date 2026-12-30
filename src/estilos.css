@@ -486,3 +486,10 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .renglon .fila-texto small { white-space: normal; }
 .boton.chico { flex: none; min-height: 44px; padding: 6px 14px; font-size: .875rem; }
 .icono.aceptar { color: var(--entra); }
+
+/* Hallazgos */
+.pantalla > .hallazgo { display: flex; align-items: flex-start; gap: 14px; padding: 16px 16px 8px; border-radius: var(--borde); background: var(--papel); border: 1px solid var(--hilo); box-shadow: inset 0 1px 0 var(--brillo), var(--halo, 0 0 #0000); }
+.hallazgo > div { flex: 1; min-width: 0; padding-bottom: 8px; }
+.hallazgo h2 { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.hallazgo p { margin-top: 4px; font-size: .9375rem; line-height: 1.4; color: var(--tinta-2); }
+.hallazgo .enlace { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; min-width: 44px; margin-bottom: -8px; padding: 0; font-weight: 600; text-decoration: none; }

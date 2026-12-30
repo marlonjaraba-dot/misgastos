@@ -488,6 +488,7 @@ function Editor({ original, datos, consulta, detectado }: {
               : `Al guardar, el próximo queda para el ${fechaCorta(siguienteFecha(recurrente.proxima, recurrente.frecuencia, recurrente.dia))}.`}
           </p>
         )}
+        {original?.enSaldo === 0 && <p class="ayuda">Viene de un extracto: está en tu historial y en tus estadísticas, pero no cambia el saldo de la cuenta.</p>}
         {original && (original.tipo === 'gasto' || original.tipo === 'ingreso') && !original.cargo && !recurrente && (
           <button type="button" class="boton ancho" onClick={() => ir(`recurrentes?desde=${original.id}`)}><CalendarClock size={18} /> Volverlo recurrente</button>
         )}

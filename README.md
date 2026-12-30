@@ -71,12 +71,21 @@ Más → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios b
 4. Toca **Importar**. Lo que ya habías registrado no se repite, y lo que pasó entre dos cuentas tuyas queda como una sola transferencia.
 5. Clasifica por comercio: al elegir una categoría se aplica a todos sus movimientos.
 
-**El saldo de hoy no cambia.** Si entre el último extracto y hoy faltan movimientos, la app anota la diferencia como un ajuste y la recalcula al importar los meses que faltan.
+**Un extracto solo cuadra montos.** No llega en tiempo real, así que:
+
+- **No cambia tus saldos.** Lo que agrega queda en el historial y en las estadísticas. Para corregir un saldo usa **Ajustar saldo** en la cuenta.
+- **No cambia nada de otras fechas.** De lo que ya habías anotado, solo corrige los centavos cuando el día y el valor en pesos son los mismos.
+- Si anotaste algo hasta 3 días antes o después que el banco, lo reconoce para no repetirlo, y lo deja como estaba.
+- El 4x1000 que la app ya calculó se compara con el del banco, y solo se agrega lo que falte.
 
 - Todo se lee en el iPhone. El PDF no se sube a ningún lado ni se guarda en la app.
 - Los formatos de Bancolombia, Nequi y BBVA se probaron con extractos **inventados**. Si uno real no se entiende, toca **Copiar muestra sin datos**: reemplaza las letras por x y los números por 0.
 - Los extractos de tarjeta de crédito todavía no se leen.
-- Los retiros quedan como transferencia a Efectivo, con un ajuste que evita que cambie el efectivo que tienes hoy.
+- Los retiros quedan como transferencia a Efectivo, sin cambiar el efectivo que tienes.
+
+## Hallazgos
+
+En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tus gastos: cuánto te queda, qué categoría y qué tienda pesan más, qué subió o bajó, cobros que se repiten cada mes, compras pequeñas, y lo que pagas en comisiones y 4x1000. Usa promedios de los últimos meses completos, por eso sirve más después de importar extractos. Es una guía, no asesoría financiera.
 
 ## Copias de seguridad
 

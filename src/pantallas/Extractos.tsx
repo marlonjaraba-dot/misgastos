@@ -4,8 +4,8 @@ import { ArrowLeftRight, Check, ChevronRight, CircleCheck, ClipboardCopy, FileUp
 import { esBilletera, nombreBanco } from '../dominio/bancos';
 import { devueltoPorGasto } from '../dominio/calculos';
 import {
-  clasificarGrupo, contraparteDe, cuentaDelExtracto, gruposSinClasificar, pasarAPropias, planearVarios,
-  type GrupoSinClasificar, type Plan, type PorImportar,
+  clasificarGrupo, contraparteDe, cuentaDelExtracto, gruposSinClasificar, montoCorregido, pasarAPropias, planearVarios,
+  type GrupoSinClasificar, type Plan, type PorImportar, type Repetida,
 } from '../dominio/conciliar';
 import { leerExtracto, muestraSinDatos, voltear, type FilaExtracto } from '../dominio/extractos';
 import { fechaCorta, hoy, mesCorto, mesDe, nombreMes, sumarDias } from '../dominio/fechas';
@@ -46,7 +46,7 @@ export function Extractos() {
   const [detalle, setDetalle] = useState<number | null>(null);
   const [crear, setCrear] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const { planes, cambios } = useMemo(() => planearVarios(leidos, datos, hoy()), [leidos, datos]);
+  const { planes, cambios } = useMemo(() => planearVarios(leidos, datos), [leidos, datos]);
   const nuevos = planes.reduce((n, p) => n + (p ? p.nuevas.length + p.parejas.length : 0), 0);
   const sinCuenta = leidos.filter((l) => !l.cuentaId).length;
   const porClasificar = useMemo(() => gruposSinClasificar(datos).reduce((n, g) => n + g.movimientos.length, 0), [datos]);
@@ -162,7 +162,7 @@ export function Extractos() {
           <button type="button" class="boton principal ancho" disabled={ocupado || !!leyendo || sinCuenta > 0} onClick={importar}>
             {ocupado ? 'Importando…' : nuevos ? `Importar ${cuantos(nuevos, 'movimiento', 'movimientos')}` : 'Guardar'}
           </button>
-          <p class="ayuda">{sinCuenta ? 'Elige la cuenta de cada extracto para continuar.' : 'El saldo que tienes hoy no cambia. Si entre el extracto y hoy faltan movimientos, la app anota la diferencia como un ajuste.'}</p>
+          <p class="ayuda">{sinCuenta ? 'Elige la cuenta de cada extracto para continuar.' : 'Tus saldos no cambian, y tampoco lo que registraste en otras fechas.'}</p>
         </>
       )}
 
@@ -277,6 +277,12 @@ function Renglon({ f, nota, children }: { f: FilaExtracto; nota?: string; childr
   );
 }
 
+/** Qué pasa con algo que ya habías anotado. */
+function notaRepetida(r: Repetida, devuelto: Map<string, number>): string | undefined {
+  if (montoCorregido(r, devuelto) !== null) return `se corrigen los centavos: tenías ${formatearPesos(r.movimiento.monto)}`;
+  return r.movimiento.fecha === r.fila.fecha ? undefined : `lo anotaste el ${fechaCorta(r.movimiento.fecha)}`;
+}
+
 function Detalle({ l, plan, datos, onVoltear, onSeparar, onCerrar }: {
   l: Leido; plan: Plan; datos: Datos; onVoltear: (fila: number) => void; onSeparar: (fila: number) => void; onCerrar: () => void;
 }) {
@@ -312,7 +318,7 @@ function Detalle({ l, plan, datos, onVoltear, onSeparar, onCerrar }: {
         </section>
       )}
       {nuevas.length > 0 && <section><h3>Nuevos</h3><div class="grupo">{nuevas.map((f, i) => <Renglon key={i} f={f} />)}</div></section>}
-      {plan.repetidas.length > 0 && <section><h3>Ya estaban en la app</h3><div class="grupo">{plan.repetidas.map(({ fila }, i) => <Renglon key={i} f={fila} />)}</div></section>}
+      {plan.repetidas.length > 0 && <section><h3>Ya estaban en la app</h3><div class="grupo">{plan.repetidas.map((r, i) => <Renglon key={i} f={r.fila} nota={notaRepetida(r, devuelto)} />)}</div></section>}
       {plan.soloEnApp.length > 0 && (
         <section>
           <h3>Están en la app, pero no en el extracto</h3>
@@ -320,7 +326,6 @@ function Detalle({ l, plan, datos, onVoltear, onSeparar, onCerrar }: {
           <div class="grupo">{plan.soloEnApp.map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={devuelto} conFecha />)}</div>
         </section>
       )}
-      {plan.reemplazados.length > 0 && <p class="ayuda">{cuantos(plan.reemplazados.length, 'ajuste o 4x1000 calculado se reemplaza', 'ajustes y 4x1000 calculados se reemplazan')} por lo que dice el banco.</p>}
       {plan.sinGmf && <p class="ayuda">En este extracto el banco no cobró 4x1000. Si la cuenta está exenta, márcala en Cuentas.</p>}
     </Hoja>
   );
@@ -395,7 +400,7 @@ function ElegirPara({ g, datos, onCerrar }: { g: GrupoSinClasificar; datos: Dato
       <p class="ayuda">{cuantos(g.movimientos.length, 'movimiento', 'movimientos')} · {formatearPesos(g.total)} · {mesCorto(fechas[0]!)} {fechas[0]!.slice(0, 4)}{fechas[0]!.slice(0, 7) !== fechas.at(-1)!.slice(0, 7) && ` a ${mesCorto(fechas.at(-1)!)} ${fechas.at(-1)!.slice(0, 4)}`}</p>
       {propias ? (
         <>
-          <p class="ayuda">{g.tipo === 'gasto' ? '¿A qué cuenta tuya llegó?' : '¿De qué cuenta tuya salió?'} El saldo de hoy de esa cuenta no cambia.</p>
+          <p class="ayuda">{g.tipo === 'gasto' ? '¿A qué cuenta tuya llegó?' : '¿De qué cuenta tuya salió?'}</p>
           <div class="grupo">{otras.map((c) => <button key={c.id} type="button" class="fila" onClick={() => pasar(c)}><IconoCuenta cuenta={c} ficha /><span class="fila-texto"><strong>{c.nombre}</strong></span></button>)}</div>
           <button type="button" class="boton ancho" onClick={() => setPropias(false)}>Volver a las categorías</button>
         </>

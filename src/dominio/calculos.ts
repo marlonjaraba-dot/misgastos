@@ -25,7 +25,7 @@ export const entraDinero = (m: Pick<Movimiento, 'clasePrestamo'>): boolean =>
 export function calcularSaldos(cuentas: Cuenta[], movimientos: Movimiento[]): Map<Id, Centavos> {
   const saldos = new Map(cuentas.map((c) => [c.id, c.saldoInicial]));
   for (const m of movimientos) {
-    for (const [id, efecto] of efectos(m)) saldos.set(id, (saldos.get(id) ?? 0) + efecto);
+    for (const [id, efecto] of efectos(m.enSaldo === null ? m : { ...m, monto: m.enSaldo })) saldos.set(id, (saldos.get(id) ?? 0) + efecto);
   }
   return saldos;
 }

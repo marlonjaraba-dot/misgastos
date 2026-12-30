@@ -56,6 +56,11 @@ export interface Movimiento {
   tipo: TipoMovimiento;
   /** Entero positivo. Solo el ajuste de saldo puede ser negativo. */
   monto: Centavos;
+  /**
+   * Lo que cuenta en el saldo de la cuenta, si no es el monto. Un extracto trae el pasado: lo que
+   * agrega vale 0 aquí, y al corregir centavos se conserva lo que ya contaba.
+   */
+  enSaldo: Centavos | null;
   /** Fecha en Bogotá, AAAA-MM-DD. */
   fecha: string;
   /** Hora en Bogotá, HH:MM. */
@@ -185,7 +190,7 @@ export interface Presupuesto {
   creado: string;
 }
 
-/** Extracto importado: con sus saldos se reconstruye cuánto había en la cuenta. */
+/** Extracto importado. Sus saldos solo sirven para comprobar que se leyó completo. */
 export interface ExtractoGuardado {
   id: Id;
   cuentaId: Id;

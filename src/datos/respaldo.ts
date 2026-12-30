@@ -116,7 +116,7 @@ function validar(crudos: Crudos): Datos {
     revisar(
       en(TIPOS_MOVIMIENTO, m.tipo) &&
         esMontoValido(m.monto) && m.monto !== 0 && (m.monto > 0 || m.tipo === 'ajuste') &&
-        esFechaValida(m.fecha) && esHoraValida(m.hora) &&
+        nuloO(m.enSaldo, esMontoValido) && esFechaValida(m.fecha) && esHoraValida(m.hora) &&
         (conCategoria ? tipoCategoria.get(m.categoriaId) === m.tipo : m.categoriaId === null) &&
         texto(m.contraparte) && texto(m.nota) && nuloO(m.medio, (x) => en(MEDIOS, x)) &&
         idsCuenta.has(String(m.cuentaId)) &&

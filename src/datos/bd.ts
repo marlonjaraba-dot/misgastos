@@ -1,5 +1,6 @@
 import { etiquetasPara } from '../dominio/etiquetas';
-import type { Almacen, Cambio, Datos } from '../dominio/tipos';
+import { efectos } from '../dominio/calculos';
+import type { Almacen, Cambio, Datos, Movimiento } from '../dominio/tipos';
 import { datosIniciales } from '../dominio/semillas';
 
 export const ALMACENES: Almacen[] = ['cuentas', 'categorias', 'movimientos', 'detectados', 'reglas', 'recurrentes', 'presupuestos', 'extractos', 'ajustes'];
@@ -72,6 +73,27 @@ export const MIGRACIONES: Migracion[] = [
   {
     esquema(bd) { bd.createObjectStore('extractos', { keyPath: 'id' }); },
     datos: (crudos) => ({ ...crudos, extractos: [] }),
+  },
+  // 6: lo que viene de un extracto deja de contar en los saldos, y sobran los ajustes que lo compensaban.
+  {
+    esquema: () => {},
+    datos: (crudos) => {
+      const deExtracto = (m: Record<string, unknown>) => String(m.id).startsWith('ext-');
+      const sumar = (lista: Array<Record<string, unknown>>) => {
+        const total = new Map<unknown, number>();
+        for (const m of lista) for (const [id, v] of efectos(m as unknown as Movimiento) ?? []) total.set(id, (total.get(id) ?? 0) + v);
+        return total;
+      };
+      const antes = crudos.movimientos ?? [];
+      const movimientos = antes.filter((m) => !/^ext-(puente|efectivo)-/.test(String(m.id))).map((m) => ({ ...m, enSaldo: deExtracto(m) ? 0 : null }));
+      // El saldo de cada cuenta queda igual que antes.
+      const fuera = sumar(antes.filter(deExtracto));
+      return {
+        ...crudos,
+        movimientos,
+        cuentas: (crudos.cuentas ?? []).map((c) => (fuera.get(c.id) ? { ...c, saldoInicial: (c.saldoInicial as number) + fuera.get(c.id)! } : c)),
+      };
+    },
   },
 ];
 

@@ -19,7 +19,7 @@ const importarTodo = async (page: Page) => {
   await expect(page.locator('.extracto')).toHaveCount(3);
 };
 
-test('importa extractos en PDF, los cuadra y no cambia el saldo de hoy', async ({ page }) => {
+test('importa extractos en PDF, los cuadra y no cambia los saldos', async ({ page }) => {
   await cargar(page);
   await page.goto('/misgastos/#/cuentas');
   const nequi = page.getByRole('link', { name: /^Nequi/ });
@@ -62,13 +62,14 @@ test('importa extractos en PDF, los cuadra y no cambia el saldo de hoy', async (
   await page.getByRole('dialog').getByRole('button', { name: 'Hogar' }).click();
   await expect(page.getByRole('button', { name: /^Amazon/ })).toBeHidden();
 
-  // Hoy todo sigue igual y el pasado tiene los saldos del banco.
+  // Los saldos siguen igual y no aparece ningún ajuste.
   await page.goto('/misgastos/#/cuentas');
   await expect(nequi.locator('.fila-monto')).toHaveText(saldoNequi);
   await expect(page.getByRole('link', { name: /^Bancolombia/ }).locator('.fila-monto')).toHaveText('$0');
   await page.goto('/misgastos/#/extractos');
   await page.getByRole('link', { name: /Octubre de 2025.*Bancolombia/ }).click();
   await expect(page.locator('main')).toContainText('Amazon');
+  await expect(page.locator('main')).not.toContainText('Ajuste');
   await page.reload();
   await expect(page.locator('main')).toContainText('$129.990,99');
 });

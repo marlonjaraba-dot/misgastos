@@ -1,5 +1,5 @@
 import { bancoDeCuenta } from './bancos';
-import { calcularSaldos, efectos, normalizar, palabrasComercio, recordar, sugerir } from './calculos';
+import { devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerir } from './calculos';
 import { etiquetaComercio, etiquetasPara } from './etiquetas';
 import type { Extracto, FilaExtracto } from './extractos';
 import { diasEntre, SIN_HORA, sumarDias } from './fechas';
@@ -53,52 +53,82 @@ export interface Pareja {
   otro: Movimiento;
 }
 
+export interface Repetida { fila: FilaExtracto; movimiento: Movimiento }
+
 export interface Plan {
   extracto: Extracto;
   cuenta: Cuenta;
   nuevas: FilaExtracto[];
   /** Ya los habías registrado. */
-  repetidas: Array<{ fila: FilaExtracto; movimiento: Movimiento }>;
+  repetidas: Repetida[];
   /** Plata que pasó entre dos cuentas tuyas. */
   parejas: Pareja[];
   /** Están en la app con esa cuenta y esas fechas, pero no en el extracto. */
   soloEnApp: Movimiento[];
-  /** Ajustes de saldo y 4x1000 calculado que el extracto reemplaza por lo real. */
-  reemplazados: Movimiento[];
-  /** Lo que la app dice que hay hoy. No cambia. */
-  saldoHoy: Centavos;
   /** El banco no cobró 4x1000 aunque salió dinero. */
   sinGmf: boolean;
 }
 
 const efectoEn = (m: Movimiento, cuentaId: Id): Centavos => efectos(m).reduce((s, [id, v]) => (id === cuentaId ? s + v : s), 0);
-const PUENTE = 'ext-puente-';
-const esPuente = (m: Movimiento): boolean => m.id.startsWith(PUENTE);
 /** Días que puede tardar el banco en registrar algo que ya anotaste. */
 const HOLGURA = 3;
+const PESO = 100;
+const idExtracto = (e: Extracto, cuenta: Cuenta): Id => `ext-${cuenta.id}-${e.desde}-${e.hasta}`;
+
+/**
+ * El monto del banco, si es el mismo día y solo cambian los centavos. Es lo único que un extracto
+ * corrige: no toca fechas, ni movimientos de días que no cubre.
+ */
+export function montoCorregido({ fila, movimiento: m }: Repetida, devuelto: Map<Id, Centavos>): Centavos | null {
+  const monto = Math.abs(fila.monto);
+  // Una transferencia o una devolución también dependen de otro movimiento.
+  if (m.monto === monto || m.fecha !== fila.fecha || m.tipo === 'transferencia' || m.tipo === 'devolucion' || (devuelto.get(m.id) ?? 0) > monto) return null;
+  return monto;
+}
 
 export function planear(extracto: Extracto, cuenta: Cuenta, datos: Datos): Plan {
   const { desde, hasta, filas } = extracto;
-  const propios = datos.movimientos.filter((m) => !esPuente(m) && efectoEn(m, cuenta.id) !== 0);
+  const propios = datos.movimientos.filter((m) => m.tipo !== 'ajuste' && efectoEn(m, cuenta.id) !== 0);
   const dentro = (m: Movimiento, dias = 0) => m.fecha >= sumarDias(desde, -dias) && m.fecha <= sumarDias(hasta, dias);
-  const calculado = (m: Movimiento) => m.tipo === 'ajuste' || m.cargo === 'gmf';
-  const reemplazados = propios.filter((m) => calculado(m) && dentro(m));
-
-  const libres = new Set(propios.filter((m) => !calculado(m) && dentro(m, HOLGURA)));
-  const repetidas: Plan['repetidas'] = [];
+  const esGmf = (m: Movimiento) => m.tipo === 'gasto' && (m.cargo === 'gmf' || m.categoriaId === datos.ajustes.categoriaGmfId);
   // Lo que ya salió en otro extracto solo es el mismo si el banco le puso la misma fecha.
-  const vistos = new Map(datos.extractos.filter((e) => e.cuentaId === cuenta.id).flatMap((e) => Object.entries(e.vistos)));
+  const suyos = datos.extractos.filter((e) => e.cuentaId === cuenta.id);
+  const vistos = new Map(suyos.flatMap((e) => Object.entries(e.vistos)));
+  const deOtro = new Set(suyos.filter((e) => e.id !== idExtracto(extracto, cuenta)).flatMap((e) => Object.keys(e.vistos)));
+  const repetidas: Repetida[] = [];
+  const nuevas: FilaExtracto[] = [];
+
+  // El banco suele juntar el 4x1000 de varios movimientos: se compara la suma y solo se agrega lo que falte.
+  const gmf = new Map(propios.filter((m) => esGmf(m) && dentro(m)).map((m) => [m, m.monto]));
+  const cobros = filas.filter((f) => claseDe(f) === 'gmf').map((fila) => ({ fila, falta: -fila.monto, movimiento: null as Movimiento | null }));
+  for (const mismoDia of [true, false]) {
+    for (const c of cobros) {
+      for (const [m, queda] of gmf) {
+        if (!c.falta || !queda || (mismoDia ? (vistos.get(m.id) ?? m.fecha) !== c.fila.fecha : deOtro.has(m.id))) continue;
+        const usa = Math.min(queda, c.falta);
+        gmf.set(m, queda - usa);
+        c.falta -= usa;
+        c.movimiento ??= m;
+      }
+    }
+  }
+  for (const { fila, falta, movimiento } of cobros) {
+    if (movimiento && falta < PESO) repetidas.push({ fila, movimiento });
+    else nuevas.push(movimiento ? { ...fila, monto: -falta, descripcion: `${fila.descripcion} (lo que faltaba)` } : fila);
+  }
+
+  const libres = new Set(propios.filter((m) => !esGmf(m) && dentro(m, HOLGURA)));
   const cerca = (m: Movimiento, fila: FilaExtracto, dias: number) =>
     vistos.has(m.id) ? dias === 0 && vistos.get(m.id) === fila.fecha : Math.abs(diasEntre(m.fecha, fila.fecha)) === dias;
   // Primero los de la misma fecha: así un pago igual al día siguiente no le quita su pareja.
-  let faltan = filas;
+  let faltan = filas.filter((f) => claseDe(f) !== 'gmf');
   for (let dias = 0; dias <= HOLGURA; dias++) {
     const siguen: FilaExtracto[] = [];
     for (const fila of faltan) {
       const movimiento = [...libres].find((m) => {
         const valor = efectoEn(m, cuenta.id);
-        // Antes de guardar centavos la app redondeaba al peso.
-        const igual = valor === fila.monto || (valor % 100 === 0 && Math.sign(valor) === Math.sign(fila.monto) && Math.abs(valor - fila.monto) < 100);
+        // Quizá lo anotaste sin centavos.
+        const igual = valor === fila.monto || (valor % PESO === 0 && Math.sign(valor) === Math.sign(fila.monto) && Math.abs(valor - fila.monto) < PESO);
         return igual && cerca(m, fila, dias);
       });
       if (movimiento) { libres.delete(movimiento); repetidas.push({ fila, movimiento }); } else siguen.push(fila);
@@ -108,9 +138,8 @@ export function planear(extracto: Extracto, cuenta: Cuenta, datos: Datos): Plan 
 
   // El otro lado de una transferencia propia: mismo valor al revés, en otra cuenta tuya y casi el mismo día.
   const otras = new Set(datos.cuentas.filter((c) => c.id !== cuenta.id && c.tipo !== 'efectivo').map((c) => c.id));
-  const candidatos = new Set(datos.movimientos.filter((m) => otras.has(m.cuentaId) && (m.tipo === 'gasto' || m.tipo === 'ingreso') && esSinClasificar(m.categoriaId) && dentro(m, HOLGURA)));
+  const candidatos = new Set(datos.movimientos.filter((m) => otras.has(m.cuentaId) && (m.tipo === 'gasto' || m.tipo === 'ingreso') && esSinClasificar(m.categoriaId) && dentro(m)));
   const parejas: Pareja[] = [];
-  const nuevas: FilaExtracto[] = [];
   for (const fila of faltan) {
     const clase = claseDe(fila);
     const otro = clase === 'traslado' || clase === 'otro'
@@ -119,13 +148,14 @@ export function planear(extracto: Extracto, cuenta: Cuenta, datos: Datos): Plan 
       : undefined;
     if (otro) { candidatos.delete(otro); parejas.push({ fila, otro }); } else nuevas.push(fila);
   }
-  const salidas = filas.filter((f) => f.monto < 0);
+  const enOrden = (a: FilaExtracto, b: FilaExtracto) => a.fecha.localeCompare(b.fecha);
   return {
-    extracto, cuenta, nuevas, repetidas, parejas, reemplazados,
+    extracto, cuenta, parejas,
+    nuevas: nuevas.sort(enOrden),
+    repetidas: repetidas.sort((a, b) => enOrden(a.fila, b.fila)),
     // El último día de un extracto suele repetirse como el primero del siguiente.
     soloEnApp: [...libres].filter((m) => dentro(m) && !vistos.has(m.id)),
-    saldoHoy: calcularSaldos(datos.cuentas, datos.movimientos).get(cuenta.id) ?? 0,
-    sinGmf: salidas.length >= 3 && !cuenta.exentaGmf && cuenta.tipo !== 'tarjeta' && !filas.some((f) => claseDe(f) === 'gmf'),
+    sinGmf: filas.filter((f) => f.monto < 0).length >= 3 && !cuenta.exentaGmf && cuenta.tipo !== 'tarjeta' && !cobros.length,
   };
 }
 
@@ -137,18 +167,18 @@ function categoriaNueva(tipo: TipoCategoria, creado: string): Categoria {
 }
 
 const vacio = (id: Id, creado: string) => ({
-  id, hora: SIN_HORA, categoriaId: null, contraparte: '', medio: null, cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null, cargo: null,
+  id, enSaldo: 0, hora: SIN_HORA, categoriaId: null, contraparte: '', medio: null, cuentaDestinoId: null, nota: '', cuotas: null, vinculoId: null, cargo: null,
   motivoDevolucion: null, clasePrestamo: null, fijo: false, etiquetas: [] as string[], recurrenteId: null, creado, actualizado: creado,
 });
 
 /**
- * Guarda el extracto sin mover el saldo de hoy: lo que había al empezar sale del extracto, y lo
- * que quede sin explicar entre los extractos y hoy se anota como un solo ajuste.
+ * Guarda el extracto sin mover los saldos: lo que agrega es historia, y en lo que ya estaba solo
+ * corrige centavos. No cambia nada de los días que no cubre.
  */
-export function guardarExtracto(plan: Plan, sinPareja: Set<Movimiento>, datos: Datos, hoy: string, creado = new Date().toISOString()): Cambio[] {
+export function guardarExtracto(plan: Plan, sinPareja: Set<Movimiento>, datos: Datos, creado = new Date().toISOString()): Cambio[] {
   const { extracto, cuenta } = plan;
   const cambios: Cambio[] = [];
-  const id = `ext-${cuenta.id}-${extracto.desde}-${extracto.hasta}`;
+  const id = idExtracto(extracto, cuenta);
   const activa = (c: Id) => datos.categorias.some((x) => x.id === c);
   const usadas = new Set<TipoCategoria>();
   const sinClasificar = (tipo: TipoCategoria): Id => { usadas.add(tipo); return SIN_CLASIFICAR[tipo]; };
@@ -169,26 +199,18 @@ export function guardarExtracto(plan: Plan, sinPareja: Set<Movimiento>, datos: D
     };
   };
 
-  const movimientos = new Map(datos.movimientos.map((m) => [m.id, m]));
-  const poner = (antes: Movimiento | null, despues: Movimiento | null) => {
-    cambios.push({ almacen: 'movimientos', antes, despues });
-    if (despues) movimientos.set(despues.id, despues); else if (antes) movimientos.delete(antes.id);
-  };
+  const poner = (antes: Movimiento | null, despues: Movimiento) => { cambios.push({ almacen: 'movimientos', antes, despues }); };
   const vistos: Record<Id, string> = {};
-  for (const m of plan.reemplazados) poner(m, null);
-  for (const { fila, movimiento: m } of plan.repetidas) {
-    // El banco sabe los centavos exactos y, en los bordes del período, la fecha que cuenta.
-    const fecha = m.fecha < extracto.desde || m.fecha > extracto.hasta ? fila.fecha : m.fecha;
-    vistos[m.id] = fila.fecha;
-    // Una transferencia también mueve la otra cuenta: su monto se deja como está.
-    const monto = m.tipo === 'transferencia' ? m.monto : Math.abs(fila.monto);
-    if (m.monto !== monto || fecha !== m.fecha) poner(m, { ...m, monto, fecha, actualizado: creado });
+  const devuelto = devueltoPorGasto(datos.movimientos);
+  for (const r of plan.repetidas) {
+    const m = r.movimiento;
+    vistos[m.id] ??= r.fila.fecha;
+    const monto = montoCorregido(r, devuelto);
+    if (monto !== null) poner(m, { ...m, monto, enSaldo: m.enSaldo ?? m.monto, actualizado: creado });
   }
-  let aEfectivo = 0;
   for (const fila of [...plan.nuevas, ...plan.parejas.filter((p) => sinPareja.has(p.otro)).map((p) => p.fila)]) {
     const m = crear(fila);
     vistos[m.id] = fila.fecha;
-    if (m.tipo === 'transferencia') aEfectivo += m.monto;
     poner(null, m);
   }
   for (const { fila, otro } of plan.parejas) {
@@ -200,17 +222,11 @@ export function guardarExtracto(plan: Plan, sinPareja: Set<Movimiento>, datos: D
       cuentaId: sale ? cuenta.id : otro.cuentaId, cuentaDestinoId: sale ? otro.cuentaId : cuenta.id,
     });
   }
-  // Lo que retiraste en esos meses ya se gastó: el efectivo de hoy no cambia.
-  if (aEfectivo && efectivo) {
-    poner(null, { ...vacio(`ext-efectivo-${nuevoId()}`, creado), tipo: 'ajuste', monto: -aEfectivo, fecha: extracto.hasta > hoy ? hoy : extracto.hasta, cuentaId: efectivo.id, nota: `Efectivo que retiraste de ${cuenta.nombre} en este extracto. No hay detalle de en qué se fue.` });
-  }
   for (const tipo of usadas) if (!activa(SIN_CLASIFICAR[tipo])) cambios.push({ almacen: 'categorias', antes: null, despues: categoriaNueva(tipo, creado) });
 
   const previo = datos.extractos.find((e) => e.id === id) ?? null;
   const guardado: ExtractoGuardado = { id, cuentaId: cuenta.id, desde: extracto.desde, hasta: extracto.hasta, inicial: extracto.inicial, final: extracto.final, vistos, creado };
   cambios.push({ almacen: 'extractos', antes: previo, despues: guardado });
-  const extractos = [...datos.extractos.filter((e) => e.cuentaId === cuenta.id && e.id !== id), guardado];
-  cambios.push(...tenderPuentes(cuenta, extractos, [...movimientos.values()], plan.saldoHoy, hoy, creado));
   return cambios;
 }
 
@@ -222,7 +238,7 @@ export interface PorImportar {
 }
 
 /** Planea varios extractos en orden: cada uno ya cuenta con lo que trajo el anterior. */
-export function planearVarios(lista: PorImportar[], datos: Datos, hoy: string): { planes: Array<Plan | null>; cambios: Cambio[] } {
+export function planearVarios(lista: PorImportar[], datos: Datos): { planes: Array<Plan | null>; cambios: Cambio[] } {
   const planes: Array<Plan | null> = lista.map(() => null);
   const cambios: Cambio[] = [];
   let actuales = datos;
@@ -234,49 +250,11 @@ export function planearVarios(lista: PorImportar[], datos: Datos, hoy: string): 
     const plan = planear(extracto, cuenta, actuales);
     planes[i] = plan;
     const aparte = new Set(plan.parejas.filter((p) => separadas.includes(extracto.filas.indexOf(p.fila))).map((p) => p.otro));
-    const suyos = guardarExtracto(plan, aparte, actuales, hoy);
+    const suyos = guardarExtracto(plan, aparte, actuales);
     cambios.push(...suyos);
     actuales = conCambios(actuales, suyos);
   }
   return { planes, cambios };
-}
-
-/** Hace que cada extracto empiece con su saldo y que hoy siga habiendo `saldoHoy`. */
-function tenderPuentes(cuenta: Cuenta, extractos: ExtractoGuardado[], movimientos: Movimiento[], saldoHoy: Centavos, hoy: string, creado: string): Cambio[] {
-  const cambios: Cambio[] = movimientos.filter((m) => esPuente(m) && m.cuentaId === cuenta.id).map((m) => ({ almacen: 'movimientos', antes: m, despues: null }));
-  const propios = movimientos.filter((m) => !esPuente(m) && efectoEn(m, cuenta.id) !== 0);
-  const hastaAntesDe = (fecha: string) => propios.reduce((s, m) => (m.fecha < fecha ? s + efectoEn(m, cuenta.id) : s), 0);
-  const conSaldo = extractos.filter((e) => e.inicial !== null).sort((a, b) => a.desde.localeCompare(b.desde));
-  let { saldoInicial } = cuenta;
-  let puentes = 0;
-  const puente = (monto: Centavos, fecha: string) => {
-    if (!monto) return;
-    puentes += monto;
-    cambios.push({ almacen: 'movimientos', antes: null, despues: { ...vacio(`${PUENTE}${cuenta.id}-${fecha}`, creado), tipo: 'ajuste', monto, fecha, cuentaId: cuenta.id, nota: 'Diferencia entre tus extractos y el saldo de la app. Al importar los meses que faltan se recalcula.' } });
-  };
-  conSaldo.forEach((e, i) => {
-    const antes = hastaAntesDe(e.desde);
-    if (i === 0 && !propios.some((m) => m.fecha < e.desde)) saldoInicial = e.inicial!;
-    else if (i === 0 || e.desde > conSaldo[i - 1]!.hasta) puente(e.inicial! - (saldoInicial + antes + puentes), sumarDias(e.desde, -1));
-  });
-  const ultimo = extractos.reduce((max, e) => (e.hasta > max ? e.hasta : max), '');
-  const total = saldoInicial + propios.reduce((s, m) => s + efectoEn(m, cuenta.id), 0) + puentes;
-  const siguiente = sumarDias(ultimo, 1);
-  puente(saldoHoy - total, siguiente < hoy ? siguiente : hoy);
-  if (saldoInicial !== cuenta.saldoInicial) cambios.push({ almacen: 'cuentas', antes: cuenta, despues: { ...cuenta, saldoInicial } });
-  // Un puente que queda igual que antes no se toca dos veces.
-  return unirCambios(cambios);
-}
-
-/** Borrar y crear el mismo registro es un solo cambio. */
-function unirCambios(cambios: Cambio[]): Cambio[] {
-  const lista: Cambio[] = [];
-  for (const c of cambios) {
-    const i = c.despues ? lista.findIndex((x) => x.almacen === c.almacen && !x.despues && x.antes?.id === c.despues!.id) : -1;
-    if (i >= 0) lista[i] = { ...c, antes: lista[i]!.antes } as Cambio;
-    else lista.push(c);
-  }
-  return lista;
 }
 
 /** Cuenta que le corresponde a un extracto: la única de ese banco. */
@@ -340,19 +318,12 @@ function sugerencia(g: Omit<GrupoSinClasificar, 'sugerida'>, datos: Datos): Cate
 export const clasificarGrupo = (g: Pick<GrupoSinClasificar, 'movimientos'>, categoria: Categoria, actualizado = new Date().toISOString()): Cambio[] =>
   g.movimientos.map((m) => ({ almacen: 'movimientos', antes: m, despues: { ...m, categoriaId: categoria.id, actualizado } }));
 
-/**
- * Era plata entre dos cuentas tuyas. El saldo de hoy de la otra cuenta no cambia: si no sabías de
- * ese movimiento, es que antes había distinto.
- */
-export function pasarAPropias(movimientos: Movimiento[], otra: Cuenta, actualizado = new Date().toISOString()): Cambio[] {
-  const cambios: Cambio[] = movimientos.map((m) => ({
+/** Era plata entre dos cuentas tuyas. */
+export const pasarAPropias = (movimientos: Movimiento[], otra: Cuenta, actualizado = new Date().toISOString()): Cambio[] =>
+  movimientos.map((m) => ({
     almacen: 'movimientos', antes: m,
     despues: {
       ...m, tipo: 'transferencia', categoriaId: null, etiquetas: [], fijo: false, contraparte: '', medio: 'transferencia', actualizado,
       cuentaId: m.tipo === 'gasto' ? m.cuentaId : otra.id, cuentaDestinoId: m.tipo === 'gasto' ? otra.id : m.cuentaId,
     },
   }));
-  const neto = movimientos.reduce((s, m) => s + (m.tipo === 'gasto' ? m.monto : -m.monto), 0);
-  if (neto) cambios.push({ almacen: 'cuentas', antes: otra, despues: { ...otra, saldoInicial: otra.saldoInicial - neto } });
-  return cambios;
-}

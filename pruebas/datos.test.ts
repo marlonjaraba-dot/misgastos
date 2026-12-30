@@ -225,6 +225,34 @@ describe('paso a montos con centavos', () => {
   });
 });
 
+describe('actualizar desde la 2.0.0, que ajustaba saldos al importar extractos', () => {
+  it('quita esos ajustes y cada saldo queda igual', () => {
+    const base = conMovimientos();
+    const { enSaldo: _, ...uno } = base.movimientos.find((m) => m.tipo === 'gasto' && !m.cargo)!;
+    const viejo = (id: string, cambios: object) => ({ ...uno, id, nota: '', fijo: false, etiquetas: [], cuotas: null, recurrenteId: null, ...cambios });
+    const ajuste = { tipo: 'ajuste', categoriaId: null, contraparte: '', medio: null };
+    const datos = {
+      ...base,
+      movimientos: [
+        ...base.movimientos.map(({ enSaldo: __, ...m }) => m),
+        viejo('ext-a', { cuentaId: 'banco', monto: 70_000_00 }),
+        viejo('ext-b', { tipo: 'transferencia', categoriaId: null, contraparte: '', medio: null, cuentaId: 'banco', cuentaDestinoId: 'cta-efectivo', monto: 30_000_00 }),
+        viejo('ext-efectivo-c', { ...ajuste, cuentaId: 'cta-efectivo', monto: -30_000_00 }),
+        viejo('ext-puente-banco-2026-03-01', { ...ajuste, cuentaId: 'banco', monto: 120_000_00 }),
+      ],
+      extractos: [{ id: 'ext-banco-2026-02-01-2026-02-28', cuentaId: 'banco', desde: '2026-02-01', hasta: '2026-02-28', inicial: 0, final: 0, vistos: { 'ext-a': '2026-02-03', 'ext-b': '2026-02-04' }, creado: '' }],
+    };
+    const nuevos = plano(JSON.stringify({ app: 'MisGastos', esquema: 5, exportado: '', datos })).datos;
+    const saldosViejos = calcularSaldos(base.cuentas, datos.movimientos.map((m) => ({ ...m, enSaldo: null })) as Datos['movimientos']);
+    expect(calcularSaldos(nuevos.cuentas, nuevos.movimientos)).toEqual(saldosViejos);
+    expect(nuevos.movimientos.filter((m) => m.id.startsWith('ext-')).map((m) => [m.id, m.enSaldo])).toEqual([['ext-a', 0], ['ext-b', 0]]);
+    expect(nuevos.movimientos.filter((m) => !m.id.startsWith('ext-'))).toEqual(base.movimientos);
+    // Sin extractos no cambia nada.
+    const sin = plano(JSON.stringify({ app: 'MisGastos', esquema: 5, exportado: '', datos: { ...datos, movimientos: base.movimientos } })).datos;
+    expect(sin.cuentas).toEqual(base.cuentas);
+  });
+});
+
 describe('copias de seguridad', () => {
   it('exportar y restaurar devuelve los mismos datos', async () => {
     const original = conMovimientos();

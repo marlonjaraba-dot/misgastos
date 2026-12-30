@@ -164,3 +164,24 @@ test('estadísticas: cambiar de mes, agrupar y abrir el detalle sin perder dónd
   await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Quitar filtros' })).toBeHidden();
 });
+
+test('hallazgos: dice en qué se va el dinero y cada uno abre sus movimientos', async ({ page }) => {
+  await cargar(page, 'misgastos', copiaConHistoria());
+  await page.goto('/misgastos/#/estadisticas');
+  await page.getByRole('link', { name: /Ver \d+ hallazgos/ }).click();
+  await expect(page.locator('h1')).toHaveText('Hallazgos');
+  await expect(page.getByText(/^Promedios de 5 meses completos/)).toBeVisible();
+  const uno = (texto: string | RegExp) => page.locator('.hallazgo').filter({ hasText: texto });
+  await expect(uno(/Vivienda es el \d+\s%/)).toBeVisible();
+  await expect(uno('Donde más compras es Supermercado Ficticio')).toContainText('5 compras');
+  await expect(uno(/Si bajas Mercado un 10\s%/)).toBeVisible();
+  await uno('Donde más compras').getByRole('link', { name: 'Ver' }).click();
+  await expect(page.locator('main')).toContainText('Supermercado Ficticio');
+  await expect(page.locator('main')).not.toContainText('Arriendo');
+});
+
+test('hallazgos sin datos invita a subir extractos', async ({ page }) => {
+  await page.goto('/misgastos/#/hallazgos');
+  await page.getByRole('link', { name: 'Subir extractos' }).click();
+  await expect(page.locator('h1')).toHaveText('Extractos');
+});
