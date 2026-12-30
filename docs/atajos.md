@@ -130,7 +130,7 @@ Nequi, Nu y otras apps pueden avisar con una notificación en vez de un SMS. Des
 4. Deja `tipo` en `sms`: la app lo lee igual.
 5. Espera un aviso real e importa el archivo.
 
-Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a quién. Para ese caso usa la palabra `envío de plata`. Si pasas dinero de Nequi a un banco que te manda SMS, la app junta los dos avisos y te pregunta si fue entre tus cuentas.
+Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a quién. Para ese caso usa la palabra `envío de plata`. Si la plata va a otro Nequi, el aviso dice «Envío exitoso» y **tampoco trae el valor**: usa `Envío exitoso`, y al importar la app te pregunta cuánto fue. Si pasas dinero de Nequi a un banco que te manda SMS, la app junta los dos avisos y te pregunta si fue entre tus cuentas.
 
 Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
@@ -263,6 +263,7 @@ Una app no puede instalar automatizaciones por su cuenta, y ningún enlace acept
 Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el mismo atajo:
 - Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "Envío exitoso".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
@@ -344,6 +345,7 @@ El atajo hace esto:
 ```text
 Crea un solo atajo llamado "MisGastos Nequi" con estas automatizaciones, todas en el mismo atajo:
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "Envío exitoso".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.

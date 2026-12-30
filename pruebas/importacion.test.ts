@@ -436,6 +436,26 @@ describe('dinero propio y cuentas que faltan', () => {
       .toMatchObject({ operacion: 'envio', monto: 1_000_00, banco: 'Nequi', dudas: [] });
   });
 
+  it('un aviso que no dice cuánto se guarda igual y lo pregunta', () => {
+    const LLEGO = 'Nequi: Tu plata llegó con éxito 💜. Envío exitoso, la plata ya está en el Nequi destino.✈️ Recuerda que no se puede cancelar. Avísale a tu amigo que ya le llegó. ✨';
+    const base = datosPrueba();
+    let datos = con(base, sms('n1', LLEGO));
+    const n1 = () => datos.detectados.find((d) => d.id === 'n1')!;
+    expect(n1()).toMatchObject({ operacion: 'envio', monto: null, fuente: 'Nequi', estado: 'pendiente', dudas: ['monto'] });
+    expect(describirDetectado(n1())).toBe('Transferiste dinero, pero el aviso no dice cuánto.');
+    expect(borradorDetectado(n1(), datos)).toMatchObject({ tipo: 'gasto', monto: 0, cuentaId: 'nequi', medio: 'nequi' });
+    expect(parecidos(n1(), datos)).toEqual([]);
+    // Si Nequi manda además el que sí dice cuánto, pregunta si son el mismo y se queda con ese.
+    datos = con(datos, sms('n2', 'Nequi: Envío de plata exitoso. Te contamos que el envío de plata por $4.000 fue exitoso.'));
+    const [p] = parecidos(n1(), datos);
+    expect(p).toMatchObject({ tipo: 'detectado', otro: { id: 'n2' } });
+    const r = sonElMismo(n1(), p!, datos);
+    expect(r.queda).toBe('n2');
+    expect(pendientes(aplicar(datos, r.cambios)).map((d) => [d.id, d.monto])).toEqual([['n2', 4_000_00]]);
+    // Uno que habla de varios montos no es lo mismo: ahí el valor sí está, pero no es claro.
+    expect(describirDetectado(pendientes(con(base, sms('n3', 'Nequi: Envío exitoso de $1.000 y $2.000')))[0]!)).toBe('Transferiste un monto sin leer.');
+  });
+
   it('propone crear el banco del aviso solo si falta', () => {
     const datos = con(soloEfectivo(), sms('s1', PROPIO), sms('s2', 'Nequi: Recibiste $5.000 de PERSONA INVENTADA'));
     expect(pendientes(datos).map((d) => cuentaPorCrear(d, datos)).sort((a, b) => a!.nombre.localeCompare(b!.nombre)))

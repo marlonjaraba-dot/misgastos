@@ -2,7 +2,7 @@ import type { Cambio, Categoria, Cuenta, Datos, Detectado, Id, Medio, Movimiento
 import { esDeExtracto, compararRecientes, devueltoPorGasto, efectos, normalizar, palabrasComercio, recordar, sugerirCategoria } from './calculos';
 import { calcularGmf, formatearPesos } from './montos';
 import { cargosDe, guardarMovimiento, porOrden, type Borrador, type Errores, type Resultado } from './operaciones';
-import { bancoDeLlave, leerSms, plegar, sinLlaves } from './sms';
+import { bancoDeLlave, buscarMontos, leerSms, plegar, sinLlaves } from './sms';
 import { diasEntre, enBogota } from './fechas';
 import { etiquetasPara } from './etiquetas';
 import { DIAS_CERCA } from './recurrentes';
@@ -26,8 +26,12 @@ export const esMensaje = (d: Detectado): boolean => d.origen === 'sms' || d.orig
 /** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
 export const llegoVacio = (d: Detectado): boolean => d.origen === 'applepay' && d.monto === null && !d.contraparte && !d.fuente;
 
+/** El aviso se entiende, pero no trae el valor, como el de Nequi cuando la plata llega a otro Nequi. */
+export const faltaMonto = (d: Detectado): boolean => d.monto === null && esMensaje(d) && d.operacion !== null && !!d.texto && !buscarMontos(plegar(d.texto)).length;
+
 export function describirDetectado(d: Detectado): string {
   if (llegoVacio(d)) return 'Apple Pay avisó de un pago, pero sin datos.';
+  if (faltaMonto(d)) return `${describirDetectado({ ...d, texto: '' }).replace('un monto sin leer', 'dinero').slice(0, -1)}, pero el aviso no dice cuánto.`;
   const m = d.monto === null ? 'un monto sin leer' : formatearPesos(d.monto);
   const con = (palabra: string) => (d.contraparte ? ` ${palabra} ${d.contraparte}` : '');
   switch (d.operacion) {
@@ -330,9 +334,15 @@ export type Parecido = { tipo: 'detectado'; otro: Detectado } | { tipo: 'movimie
  * sirve para preguntar: nada se borra sin tu respuesta.
  */
 export function parecidos(d: Detectado, datos: Datos): Parecido[] {
-  if (d.monto === null) return [];
   const lado = entra(d);
   const cuando = minutos(d);
+  if (d.monto === null) {
+    // El mismo banco puede mandar otro aviso que sí diga cuánto fue.
+    return !faltaMonto(d) ? [] : datos.detectados
+      .filter((o) => o.monto !== null && (o.estado === 'pendiente' || o.estado === 'clasificado') && normalizar(o.fuente) === normalizar(d.fuente)
+        && entra(o) === lado && Math.abs(minutos(o) - cuando) <= MINUTOS_DETECTADOS && !d.distintoDe.includes(o.id) && !o.distintoDe.includes(d.id))
+      .map((otro) => ({ tipo: 'detectado', otro }));
+  }
   const distintos = (id: Id) => d.distintoDe.includes(id);
   const indice = deteccion(datos.detectados);
   const deDetectados = (indice.porMonto.get(d.monto) ?? []).filter((o) => {
@@ -391,7 +401,7 @@ export const sonDistintos = (d: Detectado, otro: Id): Cambio[] => [
   { almacen: 'detectados', antes: d, despues: { ...d, distintoDe: [...d.distintoDe, otro] } },
 ];
 
-/** Deja uno solo. Entre dos pendientes se queda el de Apple Pay, que trae mejor el comercio. */
+/** Deja uno solo. Entre dos pendientes se queda el de Apple Pay, que trae mejor el comercio, o el que diga cuánto fue. */
 export function sonElMismo(d: Detectado, p: Parecido, datos: Datos): { cambios: Cambio[]; queda: Id } {
   if (p.tipo === 'movimiento' || p.otro.estado !== 'pendiente') {
     const cambios = [resolver(d, { estado: 'descartado', duplicadoDe: p.otro.id })];
@@ -406,7 +416,7 @@ export function sonElMismo(d: Detectado, p: Parecido, datos: Datos): { cambios: 
     }
     return { cambios, queda: p.otro.id };
   }
-  const [queda, sobra] = p.otro.origen === 'applepay' && d.origen !== 'applepay' ? [p.otro, d] : [d, p.otro];
+  const [queda, sobra] = d.monto === null || (p.otro.origen === 'applepay' && d.origen !== 'applepay') ? [p.otro, d] : [d, p.otro];
   const completo: Detectado = {
     ...queda,
     contraparte: queda.contraparte || sobra.contraparte,

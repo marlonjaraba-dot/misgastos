@@ -238,7 +238,7 @@ function limpiarContraparte(texto: string, abierta: boolean): string {
 }
 
 /** Montos con signo o nombre de moneda; si no hay, números agrupados en miles. */
-function buscarMontos(plegado: string): Array<{ texto: string; extranjera: boolean }> {
+export function buscarMontos(plegado: string): Array<{ texto: string; extranjera: boolean }> {
   const sinFechas = plegado.replace(/\d{1,4}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}:\d{2}/g, ' ');
   const hallados: Array<{ texto: string; extranjera: boolean }> = [];
   const patron = new RegExp(String.raw`(${EXTRANJERA}|cop|\$)?\s*(${NUMERO})(?:\s*(${EXTRANJERA}|cop|pesos|${NO_ES_DINERO})(?!\w))?`, 'g');
@@ -372,6 +372,8 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
     dudas.add('interpretacion');
     lectura.operacion = HECHOS.find(([, p]) => p.test(plegado))?.[0] ?? null;
     const montos = buscarMontos(plegado);
+    // "Envío exitoso, la plata ya está en el Nequi destino": se entiende, pero no dice cuánto.
+    if (lectura.operacion && !montos.length) dudas.delete('interpretacion');
     if (montos.length === 1 && !montos[0]!.extranjera) montoTexto = montos[0]!.texto;
     else dudas.add(montos.some((m) => m.extranjera) ? 'moneda' : 'monto');
   }

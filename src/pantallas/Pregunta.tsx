@@ -1,5 +1,5 @@
 import { ArrowDownUp, CopyCheck } from 'lucide-preact';
-import { describirDetectado, esMensaje, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
+import { describirDetectado, esMensaje, faltaMonto, llegoVacio, pregunta, sonDistintos, sonElMismo, type Parecido } from '../dominio/bandeja';
 import { etiquetaDia, fechaCorta, horaCorta } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA } from '../dominio/nombres';
@@ -17,8 +17,8 @@ export function detalleDetectado(d: Detectado): string {
 /** Lo que se detectó, lo que se duda y el mensaje original como texto sin enlaces. */
 export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdida: boolean }) {
   const vacio = llegoVacio(d);
-  // Sin datos, la explicación de abajo ya dice que falta el monto.
-  const dudas = vacio ? d.dudas.filter((x) => x !== 'monto') : d.dudas;
+  // Sin datos, el texto ya dice que falta el monto.
+  const dudas = vacio || faltaMonto(d) ? d.dudas.filter((x) => x !== 'monto') : d.dudas;
   const dudoso = dudas.length > 0;
   return (
     <section class="pregunta" aria-label="Movimiento detectado">

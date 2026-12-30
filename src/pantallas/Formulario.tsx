@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownUp, CalendarClock, Plus, Repeat, Split, Trash2, X } from 'lucide-preact';
 import {
-  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, destinoPorCrear, entra, guardarDividido, MEDIO_HABITUAL,
+  borradorDetectado, borradorPareja, clasificar, categoriaRespondida, cuentaPorCrear, cuentasPropias, descartar, destinoPorCrear, entra, faltaMonto, guardarDividido, MEDIO_HABITUAL,
   nombraComercio, parecePropia, parecidos, parejaPropia, type CuentaPropuesta, type Parte,
 } from '../dominio/bandeja';
 import {
@@ -117,7 +117,7 @@ function Editor({ original, datos, consulta, detectado }: {
   const [errores, setErrores] = useState<Errores>({});
   /** El aviso del otro banco, si esto fue una transferencia entre cuentas propias. */
   const [pareja, setPareja] = useState<Detectado | null>(null);
-  const [teclado, setTeclado] = useState(!original && !detectado && !b.monto);
+  const [teclado, setTeclado] = useState(!original && !b.monto && (!detectado || faltaMonto(detectado)));
   /** Lo digitado en el teclado, con su coma. Si el monto cambia por otro lado, manda el monto. */
   const [digitado, setDigitado] = useState('');
   const escrito = escritoAMonto(digitado) === b.monto ? digitado : montoAEscrito(b.monto);
@@ -136,6 +136,10 @@ function Editor({ original, datos, consulta, detectado }: {
   const abierto = useRef(true);
   useEffect(() => () => { abierto.current = false; }, []);
   const cuerpo = useRef<HTMLDivElement>(null);
+  // Si el aviso no trae el valor, es lo único que falta: queda a la vista, encima del teclado.
+  useLayoutEffect(() => {
+    if (detectado && faltaMonto(detectado)) cuerpo.current?.querySelector('.monto')?.scrollIntoView({ block: 'center' });
+  }, []);
   const cambiar = (parcial: Partial<Borrador>) => {
     setB((previo) => ({ ...previo, ...parcial }));
     setErrores({});

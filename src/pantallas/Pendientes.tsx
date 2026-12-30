@@ -1,7 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, TriangleAlert } from 'lucide-preact';
 import {
-  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
+  borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, faltaMonto, parecePropia, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
 import { conGmf } from '../dominio/gmf';
 import { guardarMovimiento } from '../dominio/operaciones';
@@ -65,7 +65,7 @@ function Tarjeta({ d, datos }: { d: Detectado; datos: Datos }) {
         <span class="tarjeta-texto">
           <span><strong>{describirDetectado(d)}</strong> {pregunta(d)}</span>
           <small>{detalleDetectado(d)}{directa && ` · ${cuentaPara(d, datos)!.cuenta.nombre}`}</small>
-          {d.dudas.length > 0 && <small class="marca"><TriangleAlert size={15} aria-hidden="true" /> {d.dudas.includes('sospechoso') ? 'Puede ser una estafa' : 'Hay datos por revisar'}</small>}
+          {d.dudas.length > 0 && <small class="marca"><TriangleAlert size={15} aria-hidden="true" /> {d.dudas.includes('sospechoso') ? 'Puede ser una estafa' : faltaMonto(d) ? 'Falta el valor' : 'Hay datos por revisar'}</small>}
           {hayParecido && <small class="marca"><CopyCheck size={15} aria-hidden="true" /> Puede estar repetido</small>}
           {hayPareja && <small class="marca"><ArrowDownUp size={15} aria-hidden="true" /> Puede ser entre tus cuentas</small>}
         </span>

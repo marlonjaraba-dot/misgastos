@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { hoy } from '../src/dominio/fechas';
 import { ENTRE_PROPIAS_DESDE } from '../src/dominio/gmf';
-import { elegirArchivo, guardar } from './ayudas';
+import { elegirArchivo, guardar, marcar } from './ayudas';
 import { archivoFicticio, copiaFicticia } from './ficticio';
 
 async function preparar(page: Page, app = 'misgastos') {
@@ -375,6 +375,28 @@ test('pasar dinero a otro banco propio por llave: propone el destino y ofrece cr
   await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText('BBVA ($0)');
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/31-llave.png' });
   await guardar(page, 'Guardar transferencia');
+});
+
+test('un envío de Nequi sin valor pregunta cuánto fue', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, JSON.stringify({
+    v: '1', tipo: 'sms', id: 'nq1', fecha: new Date().toISOString(),
+    texto: 'Nequi: Tu plata llegó con éxito 💜. Envío exitoso, la plata ya está en el Nequi destino.✈️ Recuerda que no se puede cancelar. Avísale a tu amigo que ya le llegó. ✨',
+  }));
+  const aviso = page.getByRole('article').filter({ hasText: 'Transferiste dinero, pero el aviso no dice cuánto.' });
+  await expect(aviso).toContainText('Falta el valor');
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/80-sin-valor.png' });
+  await aviso.getByRole('link').first().click();
+  // El teclado ya está abierto y se ve lo que se escribe: solo falta el valor.
+  await marcar(page, ['3', '0', '000']);
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/81-sin-valor.png' });
+  await expect(page.getByRole('button', { name: 'Monto $30.000. Cambiar' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel('Cuenta', { exact: true }).locator('option:checked')).toHaveText(/^Nequi/);
+  await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Comidas' }).click();
+  await guardar(page, 'Guardar gasto');
+  await page.goto('/misgastos/#/movimientos');
+  await expect(page.getByRole('link', { name: /Comidas.*30\.000/ }).first()).toBeVisible();
 });
 
 test('el pago de la tarjeta de crédito entra como transferencia a la tarjeta', async ({ page }) => {
