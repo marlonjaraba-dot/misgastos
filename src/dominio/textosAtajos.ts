@@ -12,7 +12,7 @@ export const ATAJO_GASTO = 'Nuevo gasto';
 export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 export const EJECUTAR_COPIAR = `shortcuts://run-shortcut?name=${encodeURIComponent(ATAJO_COPIAR)}`;
 
-export type ClaseAtajo = 'gasto' | 'sms' | 'applepay' | 'copiar' | 'nequi' | 'correo';
+export type ClaseAtajo = 'gasto' | 'sms' | 'applepay' | 'copiar' | 'nequi' | 'bbva';
 
 const ID = [
   'Genera un número aleatorio entre 100000 y 999999.',
@@ -31,9 +31,15 @@ const preguntar = (lista: string[]) => [
 ];
 const SEGUN_MENSAJE = preguntar([
   `Lee ${ARCHIVO_CATEGORIAS} de la misma carpeta y conviértelo en diccionario.`,
-  'Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.',
+  'Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.',
 ]);
 const SOLO_GASTO = preguntar([`Lee ${ARCHIVO_CATEGORIAS} de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.`]);
+
+/** Una notificación se guarda como si fuera un SMS que empieza por el nombre del banco. */
+const avisoDe = (app: string) => [
+  `Crea un texto con "${app}: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.`, ocultar('ese texto'), ...ID,
+  diccionario('sms', 'texto = el texto con los números reemplazados'), AGREGAR,
+];
 
 const escribir = (titulo: string, pasos: string[], final?: string) =>
   [titulo, ...pasos.map((p, i) => `${i + 1}. ${p}`), ...(final ? [final] : [])].join('\n');
@@ -59,14 +65,11 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
     case 'applepay': return cerrar(
       [...ID, diccionario('applepay', 'monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo'), AGREGAR], SOLO_GASTO,
       'Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando haga un pago con mis tarjetas de Apple Pay:');
-    case 'nequi': return cerrar(
-      ['Crea un texto con "Nequi: ", el título de la notificación, un punto y el mensaje de la notificación.', ocultar('ese texto'), ...ID,
-        diccionario('sms', 'texto = el texto con los números reemplazados'), AGREGAR], SEGUN_MENSAJE,
+    case 'nequi': return cerrar(avisoDe('Nequi'), SEGUN_MENSAJE,
       'Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste":');
-    case 'correo': return cerrar(
-      ['Obtén como texto el contenido del correo.', 'En ese texto, busca coincidencias con la expresión regular Detalles de la operaci[\\s\\S]{0,400}', ocultar('la primera coincidencia'), ...ID,
-        diccionario('correo', 'texto = "BBVA: ", el asunto del correo, un punto, un espacio y la coincidencia con los números reemplazados'), AGREGAR], SOLO_GASTO,
-      'Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba un correo de BBVA que tenga "Exitos" en el asunto:');
+    // Sus avisos se titulan «Compra Exitosa» o «Tu envío con llave fue exitoso».
+    case 'bbva': return cerrar(avisoDe('BBVA'), SEGUN_MENSAJE,
+      'Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje:');
     case 'copiar': return escribir(`Crea un atajo llamado "${ATAJO_COPIAR}":`, [
       `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.`,
       'Obtén el texto de ese archivo.',

@@ -146,6 +146,9 @@ export const FRASES_GENERALES: Frase[] = [
   { operacion: 'pago_tarjeta', plantilla: 'pago de tarjeta de credito {...} por {monto}' },
   { operacion: 'pago_tarjeta', plantilla: 'pago de tu tarjeta de credito {...} por {monto}' },
   { operacion: 'devolucion', plantilla: 'reversamos {monto} de tu compra en {comercio}' },
+  // BBVA avisa el envío desde el lado de quien lo recibe: "ANA recibió el valor de $1 que enviaste a su llave".
+  { operacion: 'envio', plantilla: '{fecha} {hora} {persona} recibio el valor de {monto} que enviaste' },
+  { operacion: 'envio', plantilla: 'recibio el valor de {monto} que enviaste' },
   { operacion: 'recibo', plantilla: 'recibiste {monto} de {persona}' },
   { operacion: 'recibo', plantilla: 'recibiste {monto} por bre-b de {persona}' },
   { operacion: 'recibo', plantilla: 'recibiste {monto} {...} te llego dinero de {persona}' },
@@ -265,7 +268,11 @@ const primero = <T,>(lista: T[], donde: (x: T) => number): T | null =>
 /** "A la llave @bbva***" nombra el banco de quien recibe, no el que manda el aviso. */
 export const sinLlaves = (texto: string): string => texto.replace(/@\w+/g, (t) => ' '.repeat(t.length));
 export function bancoDeLlave(texto: string): string {
-  const alias = /\bllave @([a-z]{2,})/.exec(plegar(texto))?.[1];
+  const plegado = plegar(texto);
+  // "A su llave ***1234 registrada en Bancolombia" lo dice con todas las letras.
+  const registrada = /\bllave\b[^.\n]{0,40}? registrada en ([^.,;\n]{2,40})/.exec(plegado)?.[1];
+  if (registrada) return primero(BANCOS, (b) => posicion(registrada, b)) ?? '';
+  const alias = /\bllave @([a-z]{2,})/.exec(plegado)?.[1];
   return BANCOS.find((b) => palabras(plegar(b)).replace(/ /g, '') === alias) ?? '';
 }
 
@@ -324,8 +331,10 @@ export function leerSms(original: string, reglas: ReglaBanco[], llegada?: FechaH
     texto, ignorar: motivoIgnorar(texto), operacion: null, monto: null, contraparte: '',
     banco: regla?.nombre ?? primero(BANCOS, (b) => posicion(sinLlaves(plegado), b)) ?? '', fuente: '', ...recibido, dudas: [], frase: null,
   };
-  const propia = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(plegado)
-    ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(plegado) ?? /\*+\s?(\d{4})\b/.exec(plegado);
+  // "A su llave *****1234" es de quien recibe.
+  const sinLlave = plegado.replace(/\bllave \*+\s?\d{4}\b/g, (t) => ' '.repeat(t.length));
+  const propia = /\bdesde (?:la |tu |su )?(?:cuenta|cta|producto) \*{0,2}\s?(\d{4})\b/.exec(sinLlave)
+    ?? /\b(?:tu|su)\b[^.\n]{0,40}?\*+\s?(\d{4})\b/.exec(sinLlave) ?? /\*+\s?(\d{4})\b/.exec(sinLlave);
   lectura.fuente = [lectura.banco, propia && `*${propia[1]}`].filter(Boolean).join(' ');
 
   let montoTexto: string | null = null;

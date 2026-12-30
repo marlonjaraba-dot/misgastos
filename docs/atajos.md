@@ -71,7 +71,7 @@ Aquí el movimiento ya está a salvo. Si no respondes la pregunta, queda pendien
 
 **Acción 7: «Obtener diccionario de la entrada» 🍏.** Entrada: el **Archivo** de la acción 6.
 
-**Acción 8: «Si» 🍏.** Condición: **Texto actualizado** · **contiene** · `ecibi`. Así reconoce «Recibiste» y «recibió», con mayúscula o sin ella.
+**Acción 8: «Si» 🍏.** Condición: **Texto actualizado** · **contiene** · `ecibiste`. Así reconoce «Recibiste» con mayúscula o sin ella.
 
 - Dentro de **Si**, agrega **«Obtener valor del diccionario» 🍏**: valor de la clave `ingreso`, en el diccionario de la acción 7.
 - Dentro de **Si no** ⚠️, agrega otra igual, con la clave `gasto`.
@@ -132,42 +132,24 @@ Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a 
 
 Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
-### 2E. Si tu banco avisa por correo, como BBVA
+### 2E. Los avisos de la app de BBVA (iOS 27)
 
-BBVA manda un correo «Compra Exitosa» con la tarjeta, la fecha, el establecimiento, el valor y la hora. Atajos tiene un disparador de **Correo** 🍏 que lo puede guardar.
+La app de BBVA avisa de las compras y de los envíos con llave, tanto de la tarjeta de crédito como de la cuenta de ahorros. La notificación trae el valor, el comercio o la persona, los últimos números de la tarjeta, la fecha y la hora, así que no hace falta el correo.
 
-**Antes:** el disparador usa las cuentas de la app **Mail** de Apple ⚠️; la app de Gmail no sirve. Si tu correo no está ahí, agrégalo en **Configuración → Apps → Mail → Cuentas de Mail** ⚠️. Puedes seguir usando Gmail como siempre.
+**Antes:** en la app de BBVA, revisa que las notificaciones de tus movimientos estén activadas. En **Configuración → Apps → BBVA → Notificaciones** del iPhone, permítelas.
 
-1. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Correos de BBVA** y pega el texto en Atajos.
-2. En el disparador, revisa estas opciones 🍏:
-   - **Remitente**: la dirección desde la que te escribe BBVA. Cópiala de uno de sus correos.
-   - **El asunto contiene**: `Exitos`. Así sirve para «Exitosa» y «Exitoso».
-3. Actívalo, permite que se ejecute con el iPhone bloqueado y quita la confirmación.
-4. Espera la siguiente compra e importa.
+1. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Avisos de BBVA** y pega el texto en Atajos.
+2. Revisa el disparador **Notificación** 🍏: la app **BBVA** y los textos `exitosa`, `exitoso` y `recibiste`. Atajos puede crear una automatización por cada uno. No lo dejes sin texto: guardaría también los códigos y la publicidad.
+3. Activa las automatizaciones, permite que se ejecuten con el iPhone bloqueado y quita la confirmación.
+4. Espera el siguiente movimiento e importa.
 
-Con Gmail, Mail revisa el correo cada cierto tiempo, así que el movimiento puede tardar en guardarse ⚠️. No cambia la fecha: la app usa la del correo. Para revisarlo más seguido, mira **Obtener datos** en los ajustes de las cuentas de Mail ⚠️.
+- **Varias cuentas:** la primera vez que llegue un aviso de cada tarjeta, elige su cuenta. Después la app la reconoce por sus últimos cuatro números.
+- **Apple Pay:** si pagas con una tarjeta de BBVA desde el iPhone, llegan dos avisos. La app te pregunta si son el mismo.
+- **De BBVA a otra cuenta tuya:** si el otro banco también avisa, la app junta los dos y te pregunta si fue entre tus cuentas.
+- **No molestar:** no encontré si Atajos recibe los avisos silenciados ⚠️. Si falta alguno, regístralo a mano o espera el extracto.
+- **Si creaste antes el atajo del correo de BBVA**, bórralo: con los dos, cada compra llega dos veces. Lo que ya guardó se puede importar.
 
-El atajo guarda solo el asunto y los datos de la operación, no el resto del correo. No lo he probado en un iPhone ⚠️.
-
-No tienes que abrir Mail: basta con que la cuenta esté agregada.
-
-**¿Y con la notificación de Gmail?** Solo sirve a medias. Trae el remitente, el asunto y las primeras palabras del correo, y el de BBVA empieza con un saludo: el valor queda mucho más abajo ⚠️. Si no quieres agregar tu cuenta a Mail, úsala como recordatorio: la app crea un pendiente «Pagaste un monto sin leer» con la hora, y tú escribes el valor y el comercio. Usa uno de los dos, no ambos.
-
-```text
-Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba una notificación de la app Gmail que tenga "BBVA" en el título y "Exitos" en el subtítulo o el mensaje:
-1. Genera un número aleatorio entre 100000 y 999999.
-2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = correo; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = "BBVA: ", el subtítulo de la notificación, un punto, un espacio y el mensaje de la notificación.
-4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
-No muestres nada ni pidas confirmación.
-```
-
-**Otros avisos**
-
-- Un SMS que solo trae un código para confirmar una compra no sirve: la compra todavía no ha ocurrido, y la app lo aparta.
-- Lo que pases **desde otro banco que sí avisa** no necesita nada de BBVA. Por ejemplo, Bancolombia escribe «transferiste … a la llave @bbva…»: la app reconoce el destino y propone la transferencia entre tus cuentas.
-- Si pagas con Apple Pay y también llega el correo, la app te pregunta si son el mismo.
-- Lo que no avise por ningún lado, como un retiro o una transferencia que BBVA no notifique, se registra a mano. Para lo que se repite, usa **Más → Recurrentes**.
+El atajo guarda el título y el mensaje, con los números largos ocultos. La app lee bien estos avisos, pero la automatización no la he probado en un iPhone ⚠️.
 
 ## 3. Atajo para Apple Pay
 
@@ -301,7 +283,7 @@ Crea un atajo llamado "MisGastos SMS" que se ejecute cuando reciba un mensaje qu
 4. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
 5. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 6. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
-7. Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.
+7. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 8. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 9. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
 10. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
@@ -325,31 +307,31 @@ Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando haga un pago c
 
 ```text
 Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste":
-1. Crea un texto con "Nequi: ", el título de la notificación, un punto y el mensaje de la notificación.
+1. Crea un texto con "Nequi: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
 2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
 4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
 6. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 7. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
-8. Si el mensaje contiene "ecibi", toma la lista de la clave ingreso. Si no, la de la clave gasto.
+8. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 9. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 10. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
 11. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
 ```
 
-**Correos de BBVA**
+**Avisos de BBVA**
 
 ```text
-Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba un correo de BBVA que tenga "Exitos" en el asunto:
-1. Obtén como texto el contenido del correo.
-2. En ese texto, busca coincidencias con la expresión regular Detalles de la operaci[\s\S]{0,400}
-3. En la primera coincidencia, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
-4. Genera un número aleatorio entre 100000 y 999999.
-5. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-6. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = correo; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = "BBVA: ", el asunto del correo, un punto, un espacio y la coincidencia con los números reemplazados.
-7. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
-8. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
+Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje:
+1. Crea un texto con "BBVA: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
+2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+3. Genera un número aleatorio entre 100000 y 999999.
+4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
+6. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+7. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+8. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 9. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 10. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
 11. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.

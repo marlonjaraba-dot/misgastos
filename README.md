@@ -102,7 +102,7 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 ## Automatizaciones de Atajos
 
-La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, correos, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
+La guía está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 

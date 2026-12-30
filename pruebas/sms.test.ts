@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReglaBanco } from '../src/dominio/tipos';
-import { compilarFrase, EJEMPLOS_FICTICIOS, FRASES_GENERALES, leerSms, limpiarSms, motivoIgnorar, plegar, proponerFrase } from '../src/dominio/sms';
+import { bancoDeLlave, compilarFrase, EJEMPLOS_FICTICIOS, FRASES_GENERALES, leerSms, limpiarSms, motivoIgnorar, plegar, proponerFrase } from '../src/dominio/sms';
 
 // Todos los mensajes, bancos y nombres de estas pruebas son inventados.
 const RECIBIDO = { fecha: '2026-01-05', hora: '15:00' };
@@ -127,6 +127,18 @@ describe('formatos de bancos colombianos', () => {
     ['Pagaste tu factura de TELEFONO FALSO por $89.900', ['pago', 89_900_00, 'TELEFONO FALSO', '', '']],
     ['Recibiste $80.000 por Bre-B de PERSONA PRUEBA', ['recibo', 80_000_00, 'PERSONA PRUEBA', '', '']],
   ])('%s', (texto, esperado) => expect(caso(texto)).toEqual(esperado));
+
+  it('avisos de la app de BBVA: compra y envío con llave', () => {
+    const cuando = { fecha: '2026-03-10', hora: '15:00' };
+    const compra = 'BBVA: Compra Exitosa. Hola, realizaste una compra por $84,570.00 en tiendafalsa con tu tarjeta BBVA *4321. El 2026-03-10 a las 12:47.';
+    expect(leerSms(compra, [], cuando)).toMatchObject({ operacion: 'compra', monto: 84_570_00, contraparte: 'tiendafalsa', fuente: 'BBVA *4321', fecha: '2026-03-10', hora: '12:47', ignorar: null, dudas: [] });
+    // Dice «recibió», pero es dinero que salió. Y la llave es de la otra persona.
+    const envio = (final: string) => `BBVA: Tu envío con llave fue exitoso. ${final} recibió el valor de $ 120.000,00 que enviaste a su llave *****9876 registrada en Nequi. Si no reconoces la operación, comunícate al 01 8000 000 000.`;
+    expect(leerSms(envio('2026/03/10 14:55 PERSONA INVENTADA DE PRUEBA'), [], cuando))
+      .toMatchObject({ operacion: 'envio', monto: 120_000_00, contraparte: 'PERSONA INVENTADA DE PRUEBA', banco: 'BBVA', fuente: 'BBVA', fecha: '2026-03-10', hora: '14:55', ignorar: null, dudas: [] });
+    expect(leerSms(envio('PERSONA INVENTADA'), [], cuando)).toMatchObject({ operacion: 'envio', monto: 120_000_00, dudas: [] });
+    expect(bancoDeLlave(envio('2026/03/10 14:55 PERSONA'))).toBe('Nequi');
+  });
 
   it('el movimiento es lo que el mensaje dice primero', () => {
     expect(caso('Pagaste $20.000 en TIENDA FALSA. Recibiste 50 puntos')).toEqual(['pago', 20_000_00, 'TIENDA FALSA', '', '']);

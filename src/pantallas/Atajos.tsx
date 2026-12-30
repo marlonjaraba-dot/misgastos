@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, Mail, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
+import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia, horaCorta } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
@@ -120,8 +120,8 @@ const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono:
   { clase: 'sms', nombre: 'SMS del banco', detalle: 'Recibiste, transferiste, pagaste…', Icono: MessageSquareText },
   { clase: 'applepay', nombre: 'Apple Pay', detalle: 'Monto, comercio y tarjeta', Icono: Nfc },
   { clase: 'copiar', nombre: 'Copiar movimientos', detalle: 'Para importar sin elegir el archivo', Icono: ArrowDownToLine },
-  { clase: 'nequi', nombre: 'Avisos de Nequi', detalle: 'Opcional: lee sus notificaciones', Icono: Smartphone },
-  { clase: 'correo', nombre: 'Correos de BBVA', detalle: 'Con tu correo en la app Mail', Icono: Mail },
+  { clase: 'bbva', nombre: 'Avisos de BBVA', detalle: 'Las notificaciones de su app', Icono: Smartphone },
+  { clase: 'nequi', nombre: 'Avisos de Nequi', detalle: 'Las notificaciones de su app', Icono: Smartphone },
 ];
 
 function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCerrar: () => void }) {

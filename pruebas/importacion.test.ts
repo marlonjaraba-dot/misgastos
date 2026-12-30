@@ -7,7 +7,7 @@ import {
 import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
-import { aplicar, datosPrueba, registrar } from './ayudas';
+import { aplicar, cuenta, datosPrueba, registrar } from './ayudas';
 
 // Datos inventados: ningún mensaje, tarjeta ni comercio es real.
 const AHORA = new Date('2026-03-10T20:00:00-05:00');
@@ -491,6 +491,30 @@ describe('dinero propio y cuentas que faltan', () => {
     expect(parecePropia(otra, datos)).toBe('antes');
     expect(cuentasPropias(otra, datos)).toEqual({ cuentaId: 'n', cuentaDestinoId: 'b' });
     expect(parecePropia(otroAjeno, datos)).toBeNull();
+  });
+});
+
+describe('una cuenta y una tarjeta de crédito del mismo banco', () => {
+  const aviso = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: '2026-03-10T12:48:00-05:00', texto: `BBVA: ${texto}` });
+  const compra = (id: string, tarjeta: string, valor = '84,570.00') => aviso(id, `Compra Exitosa. Hola, realizaste una compra por $${valor} en tiendafalsa con tu tarjeta BBVA *${tarjeta}. El 2026-03-10 a las 12:47.`);
+  const envio = aviso('e1', 'Tu envío con llave fue exitoso. 2026/03/10 12:40 PERSONA PRUEBA recibió el valor de $ 120.000,00 que enviaste a su llave *****9876 registrada en Nequi.');
+  const base = datosPrueba();
+  const conBbva: Datos = { ...base, cuentas: [...base.cuentas, { ...cuenta('ahorros', 'banco'), nombre: 'BBVA' }, { ...cuenta('credito', 'tarjeta'), nombre: 'BBVA crédito' }] };
+  const uno = (d: Datos, id: string) => d.detectados.find((x) => x.id === id)!;
+
+  it('una transferencia sale de la cuenta, no de la tarjeta', () => {
+    const { datos: d } = importar(conBbva, envio);
+    expect(cuentaPara(uno(d, 'e1'), d)).toMatchObject({ cuenta: { id: 'ahorros' } });
+    expect(borradorDetectado(uno(d, 'e1'), d)).toMatchObject({ tipo: 'gasto', medio: 'transferencia', cuentaId: 'ahorros', contraparte: 'PERSONA PRUEBA' });
+  });
+
+  it('una compra pregunta la primera vez y después recuerda cada tarjeta', () => {
+    let { datos: d } = importar(conBbva, compra('c1', '4321'), compra('c2', '1111', '20,000.00'));
+    expect(cuentaPara(uno(d, 'c1'), d)).toBeNull();
+    d = guardarComo(d, uno(d, 'c1'), { cuentaId: 'credito', categoriaId: 'cat-ropa' }).datos;
+    expect(cuentaPara(uno(d, 'c2'), d)).toBeNull();
+    d = importar(d, compra('c3', '4321', '30,000.00')).datos;
+    expect(cuentaPara(uno(d, 'c3'), d)).toMatchObject({ cuenta: { id: 'credito' }, segura: true });
   });
 });
 

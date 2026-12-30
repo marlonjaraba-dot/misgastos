@@ -102,7 +102,9 @@ export function cuentaPara(d: Detectado, datos: Datos): CuentaProbable | null {
   if (usada) return { cuenta: usada, segura: true };
   // Cuentas que se llaman como el banco o la tarjeta, o que el mensaje nombra.
   const limpio = (t: string) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
-  const candidatas = activas.filter((c) => c.tipo !== 'efectivo' && limpio(c.nombre).length > 3);
+  // Una transferencia o un retiro no sale de la tarjeta de crédito: es de la cuenta de ese banco.
+  const conCredito = d.operacion === null || nombraComercio(d) || d.operacion === 'devolucion';
+  const candidatas = activas.filter((c) => c.tipo !== 'efectivo' && (conCredito || c.tipo !== 'tarjeta') && limpio(c.nombre).length > 3);
   const banco = limpio(d.banco || d.fuente);
   const porNombre = candidatas.filter((c) => limpio(d.fuente).includes(limpio(c.nombre)) || (banco.trim() && limpio(c.nombre).includes(banco)));
   const iguales = porNombre.length ? porNombre : candidatas.filter((c) => limpio(c.nombre).length > 4 && limpio(sinLlaves(d.texto)).includes(limpio(c.nombre)));

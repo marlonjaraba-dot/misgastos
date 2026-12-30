@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { limpiarSms } from '../src/dominio/sms';
 import { EJECUTAR_COPIAR, textoAtajo, type ClaseAtajo } from '../src/dominio/textosAtajos';
 
-const CLASES: ClaseAtajo[] = ['gasto', 'sms', 'applepay', 'nequi', 'correo', 'copiar'];
+const CLASES: ClaseAtajo[] = ['gasto', 'sms', 'applepay', 'nequi', 'bbva', 'copiar'];
 
 describe('textos para crear los atajos', () => {
   it('la guía trae los mismos textos que copia la app', () => {
