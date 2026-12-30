@@ -1,4 +1,4 @@
-import type { ClasePrestamo, Duda, Frecuencia, Medio, MotivoDevolucion, Operacion, TipoCuenta, TipoMovimiento } from './tipos';
+import type { ClasePrestamo, Cuenta, Duda, Frecuencia, Medio, MotivoDevolucion, Operacion, TipoCuenta, TipoMovimiento } from './tipos';
 
 export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
   gasto: 'Gasto',
@@ -8,6 +8,12 @@ export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
   prestamo: 'Préstamo',
   ajuste: 'Ajuste de saldo',
 };
+
+export function describirTransferencia(origen?: Cuenta, destino?: Cuenta): string {
+  if (destino?.tipo === 'tarjeta') return 'Pago de tarjeta';
+  if (destino?.tipo === 'efectivo' && origen?.tipo !== 'efectivo') return 'Retiro de efectivo';
+  return 'Transferencia propia';
+}
 
 export const NOMBRE_MEDIO: Record<Medio, string> = {
   efectivo: 'Efectivo',

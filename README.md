@@ -122,16 +122,14 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 **CSV:** se abre en Numbers o Excel. No sirve para restaurar.
 
-## Exportar los gastos a Excel
+## Exportar un extracto a Excel
 
-**Más → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas), toca **Crear Excel** y guárdalo o compártelo.
+**Más → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas) y una cuenta o todas. Toca **Crear Excel** y guárdalo o compártelo.
 
-- **Hoja Gastos:** una fila por gasto, con fecha, hora, valor, categoría, comercio o persona, cuenta, tipo de cuenta, medio de pago, 4x1000, comisión, devoluciones, total, etiquetas, cuotas, gasto fijo, nota y cómo se registró. Tiene filtros, y los totales suman solo lo que se vea.
-- **Hoja Resumen:** el total por categoría, por cuenta y por mes.
-- Los ingresos y las transferencias propias no van; el 4x1000 y la comisión de una transferencia sí, porque son gastos.
-- Lo que esté por clasificar no va, y la pantalla te dice cuánto es.
+- **Hoja Extracto:** como la de un banco. Empieza con el saldo anterior y sigue con cada ingreso, gasto, transferencia, devolución, préstamo o ajuste, en orden, con su entrada o salida y el saldo de esa cuenta después. También trae hora, descripción, categoría, tipo, medio de pago, etiquetas, cuotas, gasto fijo, nota y cómo se registró. La comisión y el 4x1000 van en su propia fila. Tiene filtros, y los totales suman solo lo que se vea.
+- **Hoja Resumen:** ingresos, gastos y balance; saldo anterior, entradas, salidas y saldo final de cada cuenta, y totales por categoría y por mes.
 
-El archivo se crea en el iPhone y no se envía a ningún lado. No lleva contraseña: ten cuidado con quién lo compartes.
+Los saldos se calculan hacia atrás desde el de hoy con lo anotado en la app. En meses donde falte algo por anotar pueden no coincidir con los del banco. Lo que está **Por clasificar** no va en el archivo.
 
 ## Automatizaciones de Atajos
 

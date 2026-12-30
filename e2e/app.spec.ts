@@ -6,14 +6,17 @@ import { formatearPesos } from '../src/dominio/montos';
 import { cargar, elegirArchivo, entrar, guardar, marcar, registrarGasto, saltarGuia, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
-test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
+test('exportar un extracto a Excel en las fechas y la cuenta elegidas', async ({ page }) => {
   await cargar(page, copiaFicticia());
   await page.goto('/misgastos/#/mas');
   await page.getByRole('link', { name: /Exportar a Excel/ }).click();
-  await expect(page.getByText(/^\d+ gastos? · Total/)).toBeVisible();
+  await expect(page.getByText(/^\d+ movimientos?$/)).toBeVisible();
+  await expect(page.getByText(/^Ingresos \$/)).toBeVisible();
   await page.getByLabel('Período').selectOption('Todo');
   const crear = page.getByRole('button', { name: 'Crear Excel' });
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/70-exportar.png' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   // Fechas al revés: lo dice y no deja crear el archivo.
   const hasta = await page.getByLabel('Hasta').inputValue();
@@ -23,7 +26,7 @@ test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
   await expect(page.getByText('Debe ser igual o posterior a la primera fecha.')).toBeVisible();
   await expect(crear).toBeDisabled();
   await page.getByLabel('Desde').fill('2020-01-01');
-  await expect(page.getByText('No hay gastos en estas fechas.')).toBeVisible();
+  await expect(page.getByText('No hay movimientos en estas fechas.')).toBeVisible();
   await expect(crear).toBeDisabled();
 
   await page.getByLabel('Hasta').fill(hasta);
@@ -32,10 +35,18 @@ test('exportar los gastos a Excel en las fechas elegidas', async ({ page }) => {
   const descarga = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar archivo' }).click();
   const archivo = await descarga;
-  expect(archivo.suggestedFilename()).toBe(`gastos-2020-01-01-a-${hasta}.xlsx`);
+  expect(archivo.suggestedFilename()).toBe(`extracto-2020-01-01-a-${hasta}.xlsx`);
   const bytes = await readFile(await archivo.path());
   expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
   if (process.env.EXCEL) await archivo.saveAs(process.env.EXCEL);
+
+  // De una sola cuenta: el nombre lo dice.
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Cuenta').selectOption('Nequi');
+  await crear.click();
+  const otra = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar archivo' }).click();
+  expect((await otra).suggestedFilename()).toBe(`extracto-nequi-2020-01-01-a-${hasta}.xlsx`);
 });
 
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {

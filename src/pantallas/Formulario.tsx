@@ -13,14 +13,14 @@ import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
 import { gmfAutomatico, saleDinero } from '../dominio/gmf';
 import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
-import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
+import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
   admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
 } from '../dominio/operaciones';
 import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Detectado, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
 import { aplicar, useDatos } from '../datos/tienda';
 import { Campo, CampoMonto, CampoSaldo, CampoTexto, Confirmar, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
-import { describir, describirTransferencia, FilaMovimiento } from '../ui/fila';
+import { describir, FilaMovimiento } from '../ui/fila';
 import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
 import { Teclado } from '../ui/teclado';

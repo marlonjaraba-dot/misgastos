@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { excelGastos, gastosDelPeriodo, hojasGastos } from '../src/datos/informe';
+import { excelExtracto, extractoDelPeriodo, hojasExtracto } from '../src/datos/informe';
 import { columna, crearXlsx } from '../src/datos/xlsx';
-import { devueltoPorGasto, resumir } from '../src/dominio/calculos';
+import { calcularSaldos, resumir } from '../src/dominio/calculos';
 import type { Datos } from '../src/dominio/tipos';
 import { datosPrueba, registrar } from './ayudas';
 
@@ -38,56 +38,120 @@ function marzo(): Datos {
   return d;
 }
 
-describe('gastos a Excel', () => {
-  it('trae solo los gastos del período y suma lo mismo que la app', () => {
+/** Las filas de una hoja como objetos, desde la que tiene los títulos. */
+function leer(hoja: ReturnType<typeof hojasExtracto>[number], titulo: string) {
+  const valor = (c: unknown) => (c && typeof c === 'object' ? (c as { valor: unknown }).valor : c);
+  const inicio = hoja.filas.findIndex((f) => valor(f[0]) === titulo);
+  const titulos = hoja.filas[inicio]!.map(valor) as string[];
+  return hoja.filas.slice(inicio + 1).map((f) => Object.fromEntries(titulos.map((t, i) => [t, valor(f[i]) ?? null])));
+}
+const ENTERO = { desde: '2026-02-01', hasta: '2026-04-30' };
+
+describe('extracto en Excel', () => {
+  it('trae ingresos, gastos y transferencias, y suma lo mismo que la app', () => {
     const d = marzo();
-    const { filas, total } = gastosDelPeriodo(d, MARZO);
-    expect(total).toBe(resumir(d.movimientos, MARZO).gastos);
-    expect(total).toBe(45_900_60 + 183_60 + 200_000_00 - 50_000_00 + 400_00 + 2_000_00);
-    // La transferencia no es un gasto, pero sus cargos sí. El 4x1000 de la compra va en su fila.
-    expect(filas.map((m) => [m.fecha, m.contraparte])).toEqual([
-      ['2026-03-02', 'Almacén Inventado 🛒'], ['2026-03-05', 'Tienda & Cía <Ficticia>'], ['2026-03-10', 'Comisión'], ['2026-03-10', '4x1000'],
+    const e = extractoDelPeriodo(d, MARZO);
+    const { ingresos, gastos } = resumir(d.movimientos, MARZO);
+    expect([e.totalIngresos, e.totalGastos]).toEqual([ingresos, gastos]);
+    expect([ingresos, gastos]).toEqual([900_000_00, 45_900_60 + 183_60 + 200_000_00 - 50_000_00 + 400_00 + 2_000_00]);
+    // En orden, el 4x1000 debajo de su compra y la transferencia una vez en cada cuenta.
+    expect(e.lineas.map((l) => [l.m.fecha.slice(8), l.cuentaId, l.efecto])).toEqual([
+      ['02', 'visa', -200_000_00], ['05', 'banco', -45_900_60], ['05', 'banco', -183_60],
+      ['10', 'banco', -100_000_00], ['10', 'nequi', 100_000_00], ['10', 'banco', -2_000_00], ['10', 'banco', -400_00], ['11', 'banco', 900_000_00],
     ]);
-    expect(devueltoPorGasto(d.movimientos).size).toBe(1);
+    // La comisión y el 4x1000 no cuentan como otro movimiento.
+    expect(e.cantidad).toBe(4);
+  });
+
+  it('el saldo corre como en un banco y termina en el de la app', () => {
+    const d = marzo();
+    const hoy = calcularSaldos(d.cuentas, d.movimientos);
+    for (const rango of [MARZO, ENTERO]) {
+      for (const c of extractoDelPeriodo(d, rango).cuentas) {
+        expect(c.anterior + c.entradas - c.salidas).toBe(c.final);
+        if (rango === ENTERO) expect(c.final).toBe(hoy.get(c.cuenta.id));
+      }
+    }
+    const banco = extractoDelPeriodo(d, MARZO, 'banco');
+    // Antes de marzo solo salieron $10.000 del millón inicial. Lo de abril no entra.
+    expect(banco.cuentas.map((c) => [c.anterior, c.final])).toEqual([[990_000_00, 990_000_00 - 45_900_60 - 183_60 - 102_400_00 + 900_000_00]]);
+    expect(banco.lineas.at(-1)!.saldo).toBe(banco.cuentas[0]!.final);
+    expect(banco.lineas.every((l) => l.cuentaId === 'banco')).toBe(true);
+    // La tarjeta debe 200 mil, y la compra aumenta la deuda.
+    expect(extractoDelPeriodo(d, MARZO, 'visa').lineas.map((l) => l.saldo)).toEqual([-400_000_00]);
+    expect(extractoDelPeriodo(d, MARZO, 'nequi')).toMatchObject({ totalIngresos: 0, totalGastos: 0, cantidad: 1 });
+  });
+
+  it('lo que vino de un PDF no cambia el saldo de hoy, pero sí el de su fecha', () => {
+    const d = marzo();
+    const viejo = { ...d.movimientos.find((m) => m.cuentaId === 'banco' && m.tipo === 'gasto' && !m.cargo)!, id: 'ext-1', fecha: '2026-01-15', monto: 30_000_00, enSaldo: 0 };
+    const con = { ...d, movimientos: [...d.movimientos, viejo] };
+    const enero = extractoDelPeriodo(con, { desde: '2026-01-01', hasta: '2026-01-31' }, 'banco').cuentas[0]!;
+    expect([enero.anterior, enero.final]).toEqual([1_030_000_00, 1_000_000_00]);
+    expect(extractoDelPeriodo(con, ENTERO, 'banco').cuentas).toEqual(extractoDelPeriodo(d, ENTERO, 'banco').cuentas);
   });
 
   it('cada fila dice cuándo, cuánto, de qué cuenta y a qué corresponde', () => {
-    const [gastos, resumen] = hojasGastos(marzo(), MARZO);
-    const [titulos, almacen, tienda, , gmf, pie] = gastos!.filas;
-    const fila = (f: unknown[]) => Object.fromEntries(titulos!.map((t, i) => {
-      const c = f[i];
-      return [(t as { valor: string }).valor, c && typeof c === 'object' ? (c as { valor: unknown }).valor : c];
-    }));
-    expect(fila(almacen!)).toMatchObject({
-      Fecha: 46083, Hora: null, Valor: 200_000, Categoría: 'Ropa', Cuenta: 'visa', 'Tipo de cuenta': 'Tarjeta de crédito', Devuelto: 50_000, Total: 150_000, Cuotas: 6, 'Registrado con': 'A mano',
-    });
-    expect(fila(tienda!)).toMatchObject({ Fecha: 46086, Hora: (14 * 60 + 35) / 1440, Valor: 45_900.6, '4x1000': 183.6, Total: 46_084.2, Etiquetas: 'Viaje, Prueba', Nota: '=SUMA(A1)' });
-    expect(fila(gmf!)).toMatchObject({ Valor: 400, Total: 400, Nota: 'Por: transferencia propia a nequi', 'Registrado con': 'Automático' });
-    expect(pie![11]).toEqual({ valor: 198_484.2, estilo: 'dineroFuerte', formula: 'SUBTOTAL(109,L2:L5)' });
-    expect(gastos!.tabla).toEqual({ encabezado: 1, ultimaFila: 5 });
-    expect(JSON.stringify(resumen!.filas)).toContain('Del 1 de marzo de 2026 al 31 de marzo de 2026');
-    // Las cantidades por cuenta suman las filas de la primera hoja.
-    expect(resumen!.filas.slice(-2).map((f) => [f[0], f[3]])).toEqual([['visa', 1], ['banco', 3]]);
+    const [hoja] = hojasExtracto(marzo(), MARZO);
+    const filas = leer(hoja!, 'Fecha');
+    // Primero el saldo con el que empezó cada cuenta que se movió.
+    expect(filas.slice(0, 3).map((f) => [f.Descripción, f.Cuenta, f.Saldo])).toEqual([['Saldo anterior', 'banco', 990_000], ['Saldo anterior', 'nequi', 0], ['Saldo anterior', 'visa', -200_000]]);
+    const fila = (texto: string, tipo = '') => filas.find((f) => String(f.Descripción).includes(texto) && String(f.Tipo).includes(tipo));
+    expect(fila('Almacén')).toMatchObject({ Fecha: 46083, Hora: null, Entrada: null, Salida: 200_000, Saldo: -400_000, Categoría: 'Ropa', Cuenta: 'visa', Cuotas: 6, 'Registrado con': 'A mano' });
+    expect(fila('Tienda')).toMatchObject({ Fecha: 46086, Hora: (14 * 60 + 35) / 1440, Salida: 45_900.6, Etiquetas: 'Viaje, Prueba', Nota: '=SUMA(A1)', Tipo: 'Gasto' });
+    expect(fila('Transferencia a nequi')).toMatchObject({ Cuenta: 'banco', Salida: 100_000, Entrada: null, Categoría: 'Transferencia propia' });
+    expect(fila('Transferencia desde banco')).toMatchObject({ Cuenta: 'nequi', Entrada: 100_000, Salida: null, Saldo: 100_000 });
+    expect(filas.filter((f) => f.Descripción === '4x1000').map((f) => [f.Salida, f.Nota, f['Registrado con']])).toEqual([[183.6, 'Por: gasto a Tienda & Cía <Ficticia>', 'Automático'], [400, 'Por: transferencia propia a nequi', 'Automático']]);
+    expect(filas.find((f) => f.Tipo === 'Ingreso')).toMatchObject({ Entrada: 900_000, Salida: null, Categoría: 'Salario', Cuenta: 'banco' });
+    expect(hoja!.tabla).toEqual({ encabezado: 4, ultimaFila: 15 });
+    expect(hoja!.filas.at(-1)!.slice(5)).toEqual([
+      { valor: 1_000_000, estilo: 'dineroFuerte', formula: 'SUBTOTAL(109,F5:F15)' }, { valor: 348_484.2, estilo: 'dineroFuerte', formula: 'SUBTOTAL(109,G5:G15)' }, null,
+    ]);
+    // De una sola cuenta, el pie trae además su saldo final.
+    const una = hojasExtracto(marzo(), MARZO, 'nequi')[0]!;
+    expect(una.filas[1]).toEqual(['nequi · Del 1 de marzo de 2026 al 31 de marzo de 2026']);
+    expect(una.filas.at(-1)![7]).toEqual({ valor: 100_000, estilo: 'dineroFuerte' });
   });
 
-  it('el resumen suma el mismo total por categoría, por cuenta y por mes', () => {
+  it('también explica devoluciones, préstamos, pagos de tarjeta, retiros y ajustes', () => {
+    let d = marzo();
+    const poner = (b: Parameters<typeof registrar>[1]) => { d = registrar(d, b).datos; };
+    const fecha = '2026-05-02';
+    const efectivo = d.cuentas.find((c) => c.tipo === 'efectivo')!.id;
+    poner({ tipo: 'transferencia', monto: 1_000_00, fecha, cuentaDestinoId: 'visa' });
+    poner({ tipo: 'transferencia', monto: 2_000_00, fecha, cuentaDestinoId: efectivo });
+    poner({ tipo: 'prestamo', monto: 3_000_00, fecha, contraparte: 'Persona Prueba', clasePrestamo: 'me_pagaron' });
+    d = { ...d, movimientos: [...d.movimientos, { ...d.movimientos[0]!, id: 'aj', tipo: 'ajuste', monto: -500_00, fecha, categoriaId: null, contraparte: '', vinculoId: null, cargo: null, enSaldo: null }] };
+    const filas = leer(hojasExtracto(d, { desde: '2026-04-02', hasta: fecha }, 'banco')[0]!, 'Fecha').slice(1, -1);
+    expect(filas.map((f) => [f.Categoría, f.Entrada, f.Salida]).sort()).toEqual([
+      ['Ajuste de saldo', null, 500], ['Me pagaron un préstamo', 3_000, null], ['Pago de tarjeta', null, 1_000], ['Retiro de efectivo', null, 2_000],
+    ]);
+    const visa = leer(hojasExtracto(d, { desde: '2026-04-02', hasta: fecha }, 'visa')[0]!, 'Fecha');
+    expect(visa.map((f) => f.Categoría)).toContain('Devolución del comercio');
+  });
+
+  it('el resumen cuadra por categoría, por cuenta y por mes', () => {
     const d = marzo();
-    const rango = { desde: '2026-02-01', hasta: '2026-04-30' };
-    const { filas } = hojasGastos(d, rango)[1]!;
-    const sumas = new Map<string, number>();
-    let actual = '';
-    for (const f of filas) {
-      const [a, b] = f as Array<{ valor: number | string; estilo?: string } | string | null | undefined>;
-      if (a && typeof a === 'object' && a.estilo === 'encabezado') actual = String(a.valor);
-      else if (actual && b && typeof b === 'object') sumas.set(actual, Math.round((sumas.get(actual) ?? 0) * 100 + Number(b.valor) * 100) / 100);
-    }
-    const total = resumir(d.movimientos, rango).gastos / 100;
-    expect([...sumas]).toEqual([['Categoría', total], ['Cuenta', total], ['Mes', total]]);
+    const resumen = hojasExtracto(d, ENTERO)[1]!;
+    const { ingresos, gastos } = resumir(d.movimientos, ENTERO);
+    const tabla = (titulo: string) => { const f = leer(resumen, titulo); const fin = f.findIndex((x) => !x[titulo]); return fin < 0 ? f : f.slice(0, fin); };
+    const total = (filas: Array<Record<string, unknown>>, columna: string) => Math.round(filas.reduce((t, f) => t + Number(f[columna] ?? 0), 0) * 100);
+    expect(total(tabla('Gastos por categoría'), 'Total')).toBe(gastos);
+    expect(total(tabla('Ingresos por categoría'), 'Total')).toBe(ingresos);
+    expect(total(tabla('Mes'), 'Ingresos')).toBe(ingresos);
+    expect(total(tabla('Mes'), 'Gastos')).toBe(gastos);
+    expect(tabla('Mes').map((f) => f.Mes)).toHaveLength(3);
+    const cuentas = tabla('Cuenta');
+    expect(cuentas.map((f) => f.Cuenta)).toEqual(expect.arrayContaining(['banco', 'nequi', 'visa (tarjeta de crédito)', 'Total sin tarjetas de crédito']));
+    const saldos = calcularSaldos(d.cuentas, d.movimientos);
+    const plata = d.cuentas.filter((c) => c.tipo !== 'tarjeta').reduce((t, c) => t + saldos.get(c.id)!, 0);
+    expect(cuentas.find((f) => f.Cuenta === 'Total sin tarjetas de crédito')!['Saldo final']).toBe(plata / 100);
   });
 
   it('el archivo es un libro válido, con los textos tal cual', async () => {
-    const archivo = await excelGastos(marzo(), MARZO);
-    expect(archivo.name).toBe('gastos-2026-03-01-a-2026-03-31.xlsx');
+    const archivo = await excelExtracto(marzo(), MARZO);
+    expect(archivo.name).toBe('extracto-2026-03-01-a-2026-03-31.xlsx');
+    expect((await excelExtracto(marzo(), MARZO, 'nequi')).name).toBe('extracto-nequi-2026-03-01-a-2026-03-31.xlsx');
     const bytes = new Uint8Array(await archivo.arrayBuffer());
     if (process.env.EXCEL) writeFileSync(process.env.EXCEL, bytes);
     const partes = await abrir(bytes);
@@ -97,7 +161,7 @@ describe('gastos a Excel', () => {
     expect(textos).toContain('Almacén Inventado 🛒');
     // Un texto que parece fórmula queda como texto: solo las sumas del pie son fórmulas.
     expect(textos).toContain('=SUMA(A1)');
-    expect(partes.get('xl/worksheets/sheet1.xml')!.match(/<f>/g)).toHaveLength(5);
+    expect(partes.get('xl/worksheets/sheet1.xml')!.match(/<f>/g)).toHaveLength(2);
   });
 
   it('un nombre con caracteres prohibidos no daña el libro', async () => {
@@ -105,8 +169,8 @@ describe('gastos a Excel', () => {
     expect(partes.get('xl/sharedStrings.xml')).toContain('>unodos  tres<');
   });
 
-  it('un período sin gastos no falla', () => {
-    expect(hojasGastos(datosPrueba(), MARZO)[0]!.filas).toHaveLength(2);
+  it('un período sin movimientos no falla', () => {
+    expect(hojasExtracto(datosPrueba(), MARZO)[0]!.filas).toHaveLength(5);
   });
 
   it('nombra las columnas como Excel', () => {

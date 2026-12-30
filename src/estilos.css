@@ -297,6 +297,8 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .filtro.activo { background: var(--accion); color: var(--sobre-azul); }
 .conteo { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .875rem; color: var(--tinta-2); }
 .conteo .enlace { flex: none; }
+.conteo.varios { flex-wrap: wrap; gap: 4px 14px; }
+.conteo.varios > :first-child { flex-basis: 100%; }
 .fichas { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
 .grupo .fichas { padding: 8px 14px 10px; }
 .fichas button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--papel); border: 1px solid var(--hilo); font-size: .9375rem; }

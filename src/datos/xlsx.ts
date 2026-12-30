@@ -3,9 +3,11 @@
  * Los textos van en `sharedStrings` y las fórmulas llevan su resultado, porque la vista previa del iPhone no calcula.
  */
 
-export type Estilo = 'normal' | 'titulo' | 'encabezado' | 'fuerte' | 'fecha' | 'hora' | 'dinero' | 'dineroFuerte' | 'porcentaje' | 'encabezadoCifra';
+export type Estilo = 'normal' | 'titulo' | 'encabezado' | 'fuerte' | 'fecha' | 'hora' | 'dinero' | 'dineroFuerte' | 'porcentaje' | 'encabezadoCifra' | 'dineroEntra'
+  /** Con sangría, para que no se peguen a la cifra de la columna anterior. */
+  | 'texto' | 'textoFuerte' | 'encabezadoTexto';
 /** El orden es el de `cellXfs`. */
-const ESTILOS: Estilo[] = ['normal', 'titulo', 'encabezado', 'fuerte', 'fecha', 'hora', 'dinero', 'dineroFuerte', 'porcentaje', 'encabezadoCifra'];
+const ESTILOS: Estilo[] = ['normal', 'titulo', 'encabezado', 'fuerte', 'fecha', 'hora', 'dinero', 'dineroFuerte', 'porcentaje', 'encabezadoCifra', 'dineroEntra', 'texto', 'textoFuerte', 'encabezadoTexto'];
 
 export interface CeldaExcel { valor: string | number; estilo?: Estilo; formula?: string }
 export type Celda = CeldaExcel | string | number | null;
@@ -39,13 +41,13 @@ const TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 
 const HOJA_ESTILOS = `${CABECERA}<styleSheet xmlns="${NS}">
 <numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="&quot;$&quot;#,##0.00"/></numFmts>
-<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF0B6B3A"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A68"/></patternFill></fill></fills>
 <borders count="1"><border/></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="${ESTILOS.length}">${[
-    [0, 0, 0], [0, 1, 0], [0, 2, 2], [0, 3, 0], [164, 0, 0], [165, 0, 0], [166, 0, 0], [166, 3, 0], [9, 0, 0], [0, 2, 2, 'right'],
-  ].map(([formato, fuente, relleno, lado]) => `<xf numFmtId="${formato}" fontId="${fuente}" fillId="${relleno}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"${lado ? ` applyAlignment="1"><alignment horizontal="${lado}"/></xf>` : '/>'}`).join('')}</cellXfs>
+    [0, 0, 0], [0, 1, 0], [0, 2, 2], [0, 3, 0], [164, 0, 0], [165, 0, 0], [166, 0, 0], [166, 3, 0], [9, 0, 0], [0, 2, 2, 'right'], [166, 4, 0], [0, 0, 0, 'left'], [0, 3, 0, 'left'], [0, 2, 2, 'left'],
+  ].map(([formato, fuente, relleno, lado]) => `<xf numFmtId="${formato}" fontId="${fuente}" fillId="${relleno}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"${lado ? ` applyAlignment="1"><alignment horizontal="${lado}"${lado === 'left' ? ' indent="1"' : ''}/></xf>` : '/>'}`).join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 

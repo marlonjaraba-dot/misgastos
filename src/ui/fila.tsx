@@ -1,8 +1,8 @@
 import { cargosPorMovimiento, devueltoPorGasto, efectos } from '../dominio/calculos';
-import { NOMBRE_CLASE_PRESTAMO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
+import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
 import { etiquetaDia, fechaCorta, horaCorta, SIN_HORA } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
-import type { Color, Cuenta, Datos, Movimiento } from '../dominio/tipos';
+import type { Color, Datos, Movimiento } from '../dominio/tipos';
 import { Ficha } from './iconos';
 
 export interface Descripcion {
@@ -10,12 +10,6 @@ export interface Descripcion {
   icono: string;
   color: Color;
   categoria: string;
-}
-
-export function describirTransferencia(origen?: Cuenta, destino?: Cuenta): string {
-  if (destino?.tipo === 'tarjeta') return 'Pago de tarjeta';
-  if (destino?.tipo === 'efectivo' && origen?.tipo !== 'efectivo') return 'Retiro de efectivo';
-  return 'Transferencia propia';
 }
 
 export function describir(m: Movimiento, datos: Datos): Descripcion {
