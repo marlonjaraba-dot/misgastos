@@ -1,5 +1,5 @@
 import { useMemo } from 'preact/hooks';
-import { Bell, ChevronRight, ClipboardPaste, Gauge, Inbox, Smartphone } from 'lucide-preact';
+import { Bell, ChevronRight, Download, Gauge, Inbox, Smartphone } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
@@ -39,7 +39,7 @@ export function Inicio() {
   const porClasificar = pendientes(datos);
   // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
-  const { pegar, vista } = useImportar(() => { if (pendientes(datosActuales()).length) ir('pendientes'); });
+  const { importar, vista } = useImportar(() => { if (pendientes(datosActuales()).length) ir('pendientes'); });
   const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
   const apretados = presupuestos.filter((e) => e !== general && e.nivel >= 80);
   const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
@@ -114,7 +114,7 @@ export function Inicio() {
         {porClasificar.length > 0 && <b class="contador cifra" aria-label={`${porClasificar.length} pendientes`}>{porClasificar.length}</b>}
         <ChevronRight size={20} aria-hidden="true" />
       </a>
-      {datos.detectados.length > 0 && <button type="button" class="boton ancho" onClick={pegar}><ClipboardPaste size={18} /> Pegar movimientos</button>}
+      {datos.detectados.length > 0 && <button type="button" class="boton ancho" onClick={importar}><Download size={18} /> Importar movimientos</button>}
 
       <section>
         <div class="seccion"><h2>Cuentas</h2><a href="#/cuentas">Ver todas</a></div>

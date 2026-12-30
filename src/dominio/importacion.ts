@@ -267,6 +267,16 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
   return previa;
 }
 
+/** Si hay algo escrito por los atajos. Evita importar cualquier otra cosa que estuviera copiada. */
+export const traeMovimientos = (contenido: string): boolean =>
+  leerLineas(contenido).some((l) => l.ok && /^(sms|applepay|respuesta)$/i.test(texto(l.objeto.tipo)));
+
+export function resumenImportacion({ listos, nuevos, respondidos }: Previa): string {
+  const total = listos.length + nuevos.length;
+  if (total) return `${total === 1 ? '1 movimiento importado' : `${total} movimientos importados`}${nuevos.length ? `, ${nuevos.length} por clasificar` : ''}.`;
+  return respondidos.length ? 'Tus respuestas de Atajos ya están en los pendientes.' : 'No hay movimientos nuevos.';
+}
+
 /** `rescatados`: mensajes ignorados que sí quieres clasificar. */
 export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<string> = new Set()): Cambio[] {
   const crear = (despues: Detectado): Cambio => ({ almacen: 'detectados', antes: null, despues });

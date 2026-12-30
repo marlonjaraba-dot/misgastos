@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { ChevronRight, ClipboardPaste, ExternalLink, FlaskConical, Plus, Tags, Trash2 } from 'lucide-preact';
+import { ChevronRight, ClipboardPaste, Copy, ExternalLink, FlaskConical, Plus, Tags, Trash2 } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia } from '../dominio/fechas';
 import { categoriasParaAtajos } from '../dominio/importacion';
@@ -17,6 +17,12 @@ import { ARCHIVO_MOVIMIENTOS } from './Pendientes';
 
 const GUIA = 'https://github.com/marlonjaraba-dot/misgastos/blob/main/docs/atajos.md';
 export const ARCHIVO_CATEGORIAS = 'misgastos-categorias.json';
+/** Para crear el atajo con Apple Intelligence. */
+const ATAJO_COPIAR = `Crea un atajo llamado "Copiar movimientos":
+1. Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.
+2. Obtén el texto de ese archivo.
+3. Copia el texto al portapapeles, solo en este iPhone.
+No cambies ni borres el archivo, y no muestres nada.`;
 
 /** Las categorías cambiaron desde la última vez que se guardó el archivo para Atajos. */
 export const categoriasDesactualizadas = (datos: Datos): boolean =>
@@ -40,10 +46,18 @@ export function Atajos() {
     const contenido = categoriasParaAtajos(datosActuales());
     setArchivo({ archivo: new File([contenido], ARCHIVO_CATEGORIAS, { type: 'application/json' }), contenido });
   };
+  const copiarTexto = async () => {
+    try {
+      await navigator.clipboard.writeText(ATAJO_COPIAR);
+      avisar('Texto copiado. Pégalo en Atajos.');
+    } catch {
+      avisar('No se pudo copiar. El texto también está en la guía.', { tono: 'error' });
+    }
+  };
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="mas" />
-      <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los SMS del banco en un archivo de tu iCloud Drive. MisGastos los lee cuando tú los importas.</p>
+      <p class="ayuda">Atajos guarda tus pagos de Apple Pay y los SMS del banco en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
         <a class="fila menu" href={GUIA} target="_blank" rel="noreferrer">
           <ExternalLink size={22} aria-hidden="true" />
@@ -51,6 +65,17 @@ export function Atajos() {
           <ChevronRight size={20} aria-hidden="true" />
         </a>
       </div>
+
+      <section>
+        <div class="seccion"><h2>Importar sin elegir el archivo</h2></div>
+        <p class="ayuda">El iPhone no deja que MisGastos abra el archivo por su cuenta. Un atajo lo copia y la app importa lo copiado.</p>
+        <ol class="pasos">
+          <li><span>En Atajos, toca <strong>+</strong> y pega este texto donde te pide describir el atajo. Necesita Apple Intelligence; si no la tienes, sigue la guía.</span></li>
+          <li><span>Ejecuta <strong>Copiar movimientos</strong> y abre MisGastos.</span></li>
+          <li><span>Toca <strong>Importar movimientos</strong>.</span></li>
+        </ol>
+        <button type="button" class="boton ancho" onClick={copiarTexto}><Copy size={18} /> Copiar texto para Atajos</button>
+      </section>
 
       <section>
         <div class="seccion"><h2>Categorías para Atajos</h2></div>
@@ -89,7 +114,7 @@ export function Atajos() {
         <ol class="pasos">
           <li>En <a href="#/pendientes">Por clasificar</a>, importa el archivo.</li>
           <li>Haz una <a href="#/copias">copia de seguridad</a>.</li>
-          <li>Importa otra vez. Debe decir <strong>No hay nada nuevo</strong>.</li>
+          <li>Importa otra vez. Debe decir que no hay nada nuevo.</li>
           <li><span>En la app <strong>Archivos</strong>, abre iCloud Drive → Atajos, mantén presionado <strong>{ARCHIVO_MOVIMIENTOS}</strong> y toca <strong>Eliminar</strong>.</span></li>
         </ol>
         <p class="ayuda">Atajos crea uno nuevo con el siguiente movimiento.</p>

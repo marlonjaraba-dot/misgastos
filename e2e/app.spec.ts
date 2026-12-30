@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { cargar, marcar, registrarGasto, tiquete } from './ayudas';
+import { cargar, elegirArchivo, marcar, registrarGasto, tiquete } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 test('registrar, editar, eliminar y deshacer', async ({ page }) => {
@@ -254,7 +254,7 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['instalar', 'Instalar en el iPhone'],
-  ['pendientes', 'Por clasificar'], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
+  ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
@@ -267,7 +267,7 @@ for (const tamano of [{ width: 393, height: 659 }, { width: 320, height: 568 }])
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4179/') && !/^(blob|data):/.test(r.url())) ajenas.push(r.url()); });
   await cargar(page, 'misgastos', copiaConHistoria());
   await page.goto('/misgastos/#/pendientes');
-  await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
+  await elegirArchivo(page, archivoFicticio());
   await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
   await page.setViewportSize(tamano);
   // En la pantalla angosta, además, una letra más ancha que la del iPhone.

@@ -4,7 +4,7 @@ import {
   borradorDetectado, borradorPareja, clasificar, cuentaPara, describirDetectado, descartar, guardarDividido, parecidos, parejaPropia, pendientes, pregunta,
   releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
-import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion } from '../src/dominio/importacion';
+import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
 import { aplicar, datosPrueba, registrar } from './ayudas';
@@ -375,5 +375,21 @@ describe('posibles duplicados', () => {
   it('dos avisos idénticos del mismo SMS sí se preguntan', () => {
     const { datos } = importar(datosPrueba(), sms('s1', COMPRA), sms('s2', COMPRA));
     expect(parecidos(pendientes(datos)[0]!, datos)).toHaveLength(1);
+  });
+});
+
+describe('importar de una vez lo copiado', () => {
+  it('solo acepta lo que escribieron los atajos', () => {
+    for (const x of ['', 'Lista de compras', '{"tipo":"nota"}', '123456', '[]']) expect(traeMovimientos(x), x).toBe(false);
+    expect(traeMovimientos(`basura\n${JSON.stringify({ v: '1', tipo: 'sms', id: 's1', fecha: '', texto: 'x' })}`)).toBe(true);
+    expect(traeMovimientos('{{"v": 1, "tipo": "applepay", "id": "a", "monto": "$ 5.000", "comercio": "Café "Uno"", "tarjeta": "x"}}')).toBe(true);
+  });
+  it('resume lo que pasó', () => {
+    const previa = (listos: number, nuevos: number, respondidos = 0) =>
+      resumenImportacion({ listos: Array(listos), nuevos: Array(nuevos), respondidos: Array(respondidos), ignorados: [], repetidos: 0, arreglados: [] });
+    expect([previa(0, 1), previa(2, 1), previa(1, 0), previa(0, 0, 1), previa(0, 0)]).toEqual([
+      '1 movimiento importado, 1 por clasificar.', '3 movimientos importados, 1 por clasificar.', '1 movimiento importado.',
+      'Tus respuestas de Atajos ya están en los pendientes.', 'No hay movimientos nuevos.',
+    ]);
   });
 });

@@ -98,7 +98,7 @@ try {
       { v: '1', tipo: 'sms', id: 'wk-2', fecha, texto: 'Banco Ficticio: 123456 es tu código de verificación' },
     ].map((l) => JSON.stringify(l)).join('\n'));
     await js("location.hash = '#/pendientes'");
-    const id = await elemento('//input[@aria-label="Archivo de movimientos"]');
+    const id = await elemento('//main[.//h1[.="Por clasificar"]]//input[@aria-label="Archivo de movimientos"]');
     await wd('POST', `/element/${id}/value`, { text: archivo });
     await ve('Código o aprobación');
     await foto('importar');

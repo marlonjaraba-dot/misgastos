@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
-import { TriangleAlert } from 'lucide-preact';
+import { useRef, useState } from 'preact/hooks';
+import { FileUp, TriangleAlert } from 'lucide-preact';
 import { cuentaPara, entra } from '../dominio/bandeja';
-import { cambiosImportacion, prepararImportacion, type Previa } from '../dominio/importacion';
+import { cambiosImportacion, prepararImportacion, resumenImportacion, traeMovimientos, type Previa } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_OPERACION } from '../dominio/nombres';
 import { NOMBRE_MOTIVO_IGNORAR } from '../dominio/sms';
@@ -13,46 +13,85 @@ import { detalleDetectado } from './Pregunta';
 
 const TAMANO_MAXIMO = 5_000_000;
 
-/** Leer el archivo de Atajos o lo copiado, siempre con vista previa. `vista` va al final de la pantalla. */
-export function useImportar(onImportado?: () => void) {
+/**
+ * Traer los movimientos de Atajos. `importar` toma lo que copió el atajo y lo guarda de una vez;
+ * `elegirArchivo` es la alternativa manual y muestra antes una vista previa.
+ * `vista` va al final de la pantalla. `alTerminar` se llama al acabar una importación directa.
+ */
+export function useImportar(alTerminar?: () => void) {
   const datos = useDatos();
-  const [previa, setPrevia] = useState<Previa | null>(null);
+  const [abierta, setAbierta] = useState<{ previa: Previa; directa: boolean } | null>(null);
+  const [falta, setFalta] = useState<'nada' | 'permiso' | null>(null);
+  const entrada = useRef<HTMLInputElement>(null);
+  const ocupado = useRef(false);
 
-  const leer = (texto: string) => {
-    if (!texto.trim()) return avisar('No hay movimientos para importar: está vacío.', { tono: 'error' });
-    setPrevia(prepararImportacion(texto, datosActuales()));
-  };
   const leerArchivo = async (archivo: File) => {
     if (archivo.size > TAMANO_MAXIMO) return avisar('Ese archivo es demasiado grande. ¿Elegiste el correcto?', { tono: 'error' });
     try {
-      leer(await archivo.text());
+      const texto = await archivo.text();
+      if (!texto.trim()) return avisar('No hay movimientos para importar: está vacío.', { tono: 'error' });
+      setAbierta({ previa: prepararImportacion(texto, datosActuales()), directa: false });
     } catch {
       avisar('No se pudo abrir. Si está en iCloud, espera a que se descargue e intenta de nuevo.', { tono: 'error' });
     }
   };
-  const pegar = async () => {
+  const elegirArchivo = () => { setFalta(null); entrada.current!.click(); };
+
+  const importar = async () => {
+    if (ocupado.current) return;
+    ocupado.current = true;
     try {
-      leer(await navigator.clipboard.readText());
-    } catch {
-      avisar('El iPhone no dejó pegar. Toca «Pegar» cuando aparezca o elige el archivo.', { tono: 'error' });
+      let texto: string;
+      try { texto = await navigator.clipboard.readText(); } catch { return setFalta('permiso'); }
+      if (!traeMovimientos(texto)) return setFalta('nada');
+      const previa = prepararImportacion(texto, datosActuales());
+      const { ignorados } = previa;
+      const cambios = cambiosImportacion({ ...previa, ignorados: [] });
+      const resumen = resumenImportacion(previa);
+      if (!await aplicar(cambios, resumen)) return;
+      if (!cambios.length && !ignorados.length) avisar(resumen);
+      // Lo que no parece un movimiento se muestra: nada se descarta sin que lo veas.
+      if (ignorados.length) setAbierta({ previa: { listos: [], nuevos: [], ignorados, respondidos: [], repetidos: 0, arreglados: [] }, directa: true });
+      else alTerminar?.();
+    } finally {
+      ocupado.current = false;
     }
   };
-  const vista = previa && <VistaPrevia previa={previa} datos={datos} onCerrar={() => setPrevia(null)} onImportado={onImportado} />;
-  return { leerArchivo, pegar, vista };
+
+  const vista = (
+    <>
+      <input ref={entrada} type="file" accept=".txt,.json,text/plain,application/json" hidden aria-label="Archivo de movimientos"
+        onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void leerArchivo(f); }} />
+      {abierta && <VistaPrevia previa={abierta.previa} directa={abierta.directa} datos={datos} onCerrar={() => { setAbierta(null); if (abierta.directa) alTerminar?.(); }} />}
+      {falta && (
+        <Hoja titulo={falta === 'nada' ? 'No hay movimientos copiados' : 'No se pudo leer lo copiado'} onCerrar={() => setFalta(null)}>
+          <div class="texto">
+            {falta === 'nada'
+              ? <p>Este botón importa lo que copia tu atajo <strong>Copiar movimientos</strong>. Ejecútalo y vuelve a tocar <strong>Importar movimientos</strong>.</p>
+              : <p>El iPhone no dejó leer lo copiado. Vuelve a tocar <strong>Importar movimientos</strong> y, si aparece un globo que dice <strong>Pegar</strong>, tócalo.</p>}
+          </div>
+          <div class="acciones">
+            <button type="button" class="boton principal" onClick={elegirArchivo}><FileUp size={18} /> Elegir el archivo</button>
+            <a class="boton" href="#/atajos">Cómo crear el atajo</a>
+          </div>
+        </Hoja>
+      )}
+    </>
+  );
+  return { importar, elegirArchivo, vista };
 }
 
 const MAXIMO_FILAS = 60;
 
-function VistaPrevia({ previa, datos, onCerrar, onImportado }: { previa: Previa; datos: Datos; onCerrar: () => void; onImportado?: () => void }) {
+function VistaPrevia({ previa, directa, datos, onCerrar }: { previa: Previa; directa: boolean; datos: Datos; onCerrar: () => void }) {
   const [rescatados, setRescatados] = useState<ReadonlySet<string>>(new Set());
   const { listos, nuevos, ignorados, respondidos, repetidos } = previa;
   const total = listos.length + nuevos.length + rescatados.size;
   const hayCambios = total + ignorados.length + respondidos.length > 0;
   const importar = async () => {
-    const mensaje = total === 0 ? 'Listo.' : total === 1 ? '1 movimiento importado.' : `${total} movimientos importados.`;
-    if (!await aplicar(cambiosImportacion(previa, rescatados), mensaje)) return;
-    onCerrar();
-    onImportado?.();
+    // En la directa, el aviso de lo importado sigue a la vista con su «Deshacer».
+    const mensaje = total === 0 ? (directa ? undefined : 'Listo.') : total === 1 ? '1 movimiento importado.' : `${total} movimientos importados.`;
+    if (await aplicar(cambiosImportacion(previa, rescatados), mensaje)) onCerrar();
   };
   const alternar = (id: string) => {
     const s = new Set(rescatados);
@@ -71,7 +110,7 @@ function VistaPrevia({ previa, datos, onCerrar, onImportado }: { previa: Previa;
   );
   const sobran = (n: number) => n > MAXIMO_FILAS && <p class="ayuda">Y {n - MAXIMO_FILAS} más.</p>;
   return (
-    <Hoja titulo="Vista previa" onCerrar={onCerrar}>
+    <Hoja titulo={directa ? 'Revisa estos mensajes' : 'Vista previa'} onCerrar={onCerrar}>
       {!hayCambios && <div class="texto"><p>No hay nada nuevo en el archivo.</p></div>}
       {listos.length > 0 && (
         <>
@@ -107,7 +146,7 @@ function VistaPrevia({ previa, datos, onCerrar, onImportado }: { previa: Previa;
         {hayCambios
           ? <button type="button" class="boton principal" onClick={importar}>{total === 0 ? 'Continuar' : total === 1 ? 'Importar 1 movimiento' : `Importar ${total} movimientos`}</button>
           : <a class="boton" href="#/atajos" onClick={onCerrar}>Cómo vaciar el archivo</a>}
-        <button type="button" class="boton" onClick={onCerrar}>{hayCambios ? 'Cancelar' : 'Cerrar'}</button>
+        {!directa && <button type="button" class="boton" onClick={onCerrar}>{hayCambios ? 'Cancelar' : 'Cerrar'}</button>}
       </div>
     </Hoja>
   );

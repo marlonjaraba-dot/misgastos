@@ -10,12 +10,23 @@ export const cargar = async (page: Page, app = 'misgastos', copia = copiaFictici
   await page.getByRole('button', { name: 'Reemplazar todo' }).click();
   await page.getByText('Copia restaurada.').click();
 };
+/** Al guardar la app vuelve atrás: hay que esperar a que termine antes de recargar o abrir otra pantalla. */
+export const guardar = async (page: Page, boton: string) => {
+  const formulario = page.url();
+  await page.getByRole('button', { name: boton }).click();
+  await expect(page).not.toHaveURL(formulario);
+};
 export const registrarGasto = async (page: Page, teclas: string[], donde: string, categoria: string) => {
   await page.getByRole('link', { name: 'Registrar movimiento' }).click();
   await marcar(page, teclas);
   if (donde) await page.getByLabel('Dónde o a quién').fill(donde);
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: categoria }).click();
-  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await guardar(page, 'Guardar gasto');
   await expect(page.getByText('Gasto guardado.')).toBeVisible();
 };
 export const tiquete = (page: Page) => page.getByRole('region', { name: /^Resumen de/ });
+
+/** El selector también está en Inicio: hay que esperar a que se vea «Por clasificar». */
+export const elegirArchivo = (page: Page, texto: string): Promise<void> =>
+  page.locator('main').filter({ has: page.getByRole('heading', { name: 'Por clasificar', level: 1 }) }).getByLabel('Archivo de movimientos')
+    .setInputFiles({ name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(texto) });

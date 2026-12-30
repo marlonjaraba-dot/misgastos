@@ -176,7 +176,7 @@ Crea un atajo llamado **MisGastos Apple Pay**. Lo más rápido es duplicar el de
 
 2. Elige una categoría. Si iOS pide permisos, toca **Permitir siempre**.
 3. Bloquea el iPhone y envíalo otra vez. Es posible que la pregunta no aparezca hasta que lo desbloquees, o que no aparezca ⚠️. En los dos casos el movimiento debe quedar guardado.
-4. En MisGastos, abre **Por clasificar → Importar movimientos** y elige **iCloud Drive → Atajos → misgastos-movimientos.txt**.
+4. En MisGastos, abre **Por clasificar → Archivo** y elige **iCloud Drive → Atajos → misgastos-movimientos.txt**.
 5. Revisa la vista previa. Debe haber dos movimientos de $50.000 y el número de cuenta debe verse como `***`.
 6. Impórtalos y **descártalos**, porque son inventados.
 
@@ -187,7 +187,7 @@ Al terminar, desactiva las automatizaciones de la prueba de la fase 0 para que n
 ## 5. Uso diario
 
 1. Llega el SMS o pagas. Atajos guarda el movimiento y pregunta la categoría.
-2. Cuando quieras, en MisGastos toca **Importar movimientos**. Puedes elegir siempre el mismo archivo: los que ya importaste se omiten.
+2. Cuando quieras, en MisGastos toca **Importar movimientos**. Los que ya importaste se omiten. Necesita el atajo de abajo; sin él, elige el archivo en **Por clasificar → Archivo**.
 3. Clasifica lo que quede en **Por clasificar**.
 
 La primera vez que uses cada tarjeta o banco, la app te pide la cuenta. Después la recuerda, y los movimientos con respuesta se guardan directamente al importar.
@@ -196,23 +196,23 @@ Si pasas dinero entre dos bancos tuyos, llegan dos avisos. La app te pregunta si
 
 **Un SMS no confirma que el dinero haya llegado.** Revisa tu saldo en el banco. Si un mensaje trae un enlace o te pide aceptar un dinero, la app te avisa de que puede ser una estafa.
 
-### Opcional: importar sin buscar el archivo
+### Importar sin elegir el archivo
 
-El iPhone no deja que una app web lea un archivo por su cuenta: siempre hace falta un toque tuyo. Esto lo reduce a abrir la app y tocar **Pegar movimientos**.
+El iPhone no deja que una app web abra un archivo por su cuenta. Un atajo lo copia, y el botón **Importar movimientos** de la app importa lo copiado de una vez, sin vista previa, y te lleva a lo que falta por clasificar.
 
-Crea un atajo **Copiar movimientos** con tres acciones:
+Con Apple Intelligence 🍏, toca **Más → Atajos y SMS → Copiar texto para Atajos** y pégalo al crear un atajo nuevo. Si no, crea un atajo **Copiar movimientos** con tres acciones:
 
 1. «Obtener archivo», con la ruta `misgastos-movimientos.txt`.
 2. «Obtener texto de la entrada».
 3. «Copiar al portapapeles». En sus opciones, activa **Solo local** para que no pase a tus otros equipos ⚠️.
 
-Ejecútalo y en MisGastos toca **Pegar movimientos**, en Inicio. Aparece después de tu primera importación; antes está en **Por clasificar → Pegar**. Si el iPhone muestra un globo **Pegar**, tócalo también.
+Ejecútalo, abre MisGastos y toca **Importar movimientos**. En Inicio aparece después de tu primera importación; antes está en **Por clasificar**. Si el iPhone muestra un globo **Pegar**, tócalo: es el permiso de iOS para leer lo copiado.
 
-Para no tener que ejecutarlo a mano, elige una de estas opciones:
+Para no tener que ejecutarlo aparte, elige una de estas opciones:
 
-- **Al abrir la app** ⚠️. Agrega al atajo una automatización **App** 🍏, elige MisGastos y **Al abrirse**. Es la más corta, pero no pude confirmar que las apps web aparezcan en esa lista. Si no la ves, usa otra opción.
-- **A una hora fija.** Agrega una automatización **Hora del día** 🍏, por ejemplo a las 8:00 p. m., y al final del atajo la acción «Mostrar notificación» con el texto `Abre MisGastos y toca Pegar movimientos`. Con el iPhone bloqueado puede no copiar ⚠️.
-- **Desde un ícono.** En los detalles del atajo, toca **Agregar a pantalla de inicio** 🍏. Tócalo antes de abrir MisGastos.
+- **Al abrir la app** ⚠️. Agrega al atajo una automatización **App** 🍏, elige MisGastos y **Al abrirse**. Es la más corta, pero no pude confirmar que las apps web aparezcan en esa lista.
+- **Desde un ícono.** En los detalles del atajo, toca **Agregar a pantalla de inicio** 🍏. Como última acción puedes agregar «Abrir app» con MisGastos, si aparece en la lista ⚠️.
+- **A una hora fija.** Agrega una automatización **Hora del día** 🍏, por ejemplo a las 8:00 p. m., y al final del atajo la acción «Mostrar notificación» con el texto `Abre MisGastos y toca Importar movimientos`. Con el iPhone bloqueado puede no copiar ⚠️.
 
 Copiar reemplaza lo que tenías en el portapapeles.
 
@@ -226,7 +226,7 @@ No es obligatorio, porque importar dos veces no duplica nada. Hazlo cada uno o d
 
 1. Importa el archivo en MisGastos.
 2. Haz una copia en **Más → Copias de seguridad**.
-3. Importa otra vez. Debe decir **No hay nada nuevo en el archivo**.
+3. Importa otra vez. Debe decir que no hay nada nuevo.
 4. En **Archivos → iCloud Drive → Atajos**, mantén presionado `misgastos-movimientos.txt` y toca **Eliminar**.
 
 Atajos crea uno nuevo con el siguiente movimiento ⚠️. El anterior queda en **Eliminados** durante 30 días ⚠️.

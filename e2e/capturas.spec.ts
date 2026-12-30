@@ -1,4 +1,5 @@
 import { test, type Page } from '@playwright/test';
+import { elegirArchivo } from './ayudas';
 import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 /** Solo para revisar el diseño: CAPTURAS=1 npx playwright test capturas */
@@ -76,7 +77,10 @@ for (const tema of ['light', 'dark'] as const) {
     await cargarFicticios(page);
     await page.goto('/misgastos/#/pendientes');
     await foto('20-bandeja-vacia');
-    await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) });
+    await page.getByRole('button', { name: 'Importar movimientos' }).click();
+    await foto('20b-nada-copiado');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await elegirArchivo(page, archivoFicticio());
     await foto('21-vista-previa');
     await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
     await page.getByText('7 movimientos importados.').click();

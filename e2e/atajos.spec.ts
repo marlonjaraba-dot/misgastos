@@ -1,9 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { elegirArchivo } from './ayudas';
 import { archivoFicticio, copiaFicticia } from './ficticio';
-
-const elegirArchivo = (page: Page, texto: string) =>
-  page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(texto) });
 
 async function preparar(page: Page, app = 'misgastos') {
   await page.goto(`/${app}/#/copias`);
@@ -191,21 +189,46 @@ test('la lista de categorías para Atajos se entrega y avisa si cambia', async (
   await expect(page.getByText('Cambiaste tus categorías')).toBeVisible();
 });
 
-test('pegar movimientos copiados', async ({ page, context, browserName }) => {
+test('importar de una vez lo que copió el atajo', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Solo Chromium permite dar permiso al portapapeles en la prueba');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copiar = (texto: string) => page.evaluate((t) => navigator.clipboard.writeText(t), texto);
+  const importar = page.getByRole('button', { name: 'Importar movimientos' });
+  const hoja = page.getByRole('dialog');
   await page.goto('/misgastos/#/pendientes');
-  await page.evaluate((t) => navigator.clipboard.writeText(t), archivoFicticio());
-  await page.getByRole('button', { name: 'Pegar' }).click();
-  await page.getByRole('button', { name: 'Importar 7 movimientos' }).click();
 
-  // Después de la primera vez se puede pegar desde Inicio, y lleva a lo que falta por clasificar.
+  // Si lo copiado es otra cosa, no se importa nada y se explica qué hacer.
+  await copiar('Lista de compras: pan, leche');
+  await importar.click();
+  await expect(hoja).toContainText('Este botón importa lo que copia tu atajo');
+  await expect(hoja.getByRole('button', { name: 'Elegir el archivo' })).toBeVisible();
+  await hoja.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.locator('.tarjeta')).toHaveCount(0);
+
+  // Sin vista previa; solo se muestra lo que no parece un movimiento.
+  await copiar(archivoFicticio());
+  await importar.click();
+  await expect(page.getByText(/^7 movimientos importados, 7 por clasificar\.$/)).toBeVisible();
+  await expect(hoja).toContainText('No parecen movimientos (2)');
+  await hoja.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.locator('.tarjeta')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('.tarjeta')).toHaveCount(0);
+  await importar.click();
+  await expect(page.locator('.tarjeta')).toHaveCount(7);
+  await expect(hoja).toBeHidden();
+
+  // Desde Inicio lleva a las preguntas, también si no había nada nuevo.
   await page.goto('/misgastos/#/');
-  await page.evaluate((t) => navigator.clipboard.writeText(t), JSON.stringify({ v: '1', tipo: 'sms', id: 'otro-1', fecha: new Date().toISOString(), texto: 'Banco Ficticio: Compraste $12.000 en TIENDA NUEVA con tu tarjeta *0000' }));
-  await page.getByRole('button', { name: 'Pegar movimientos' }).click();
-  await page.getByRole('button', { name: 'Importar 1 movimiento' }).click();
+  await copiar(JSON.stringify({ v: '1', tipo: 'sms', id: 'otro-1', fecha: new Date().toISOString(), texto: 'Banco Ficticio: Compraste $12.000 en TIENDA NUEVA con tu tarjeta *0000' }));
+  await importar.click();
   await expect(page.locator('h1')).toHaveText('Por clasificar');
+  await expect(page.getByText('1 movimiento importado, 1 por clasificar.')).toBeVisible();
   await expect(page.getByText('Pagaste $12.000 en TIENDA NUEVA')).toBeVisible();
+  await page.goto('/misgastos/#/');
+  await importar.click();
+  await expect(page.getByText('No hay movimientos nuevos.')).toBeVisible();
+  await expect(page.locator('h1')).toHaveText('Por clasificar');
 });
 
 test('entiende las líneas que el atajo escribió como texto', async ({ page }) => {

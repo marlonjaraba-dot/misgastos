@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'preact/hooks';
-import { ArrowDownUp, Check, ChevronRight, ClipboardPaste, CopyCheck, FileUp, TriangleAlert } from 'lucide-preact';
+import { useMemo } from 'preact/hooks';
+import { ArrowDownUp, Check, ChevronRight, CopyCheck, Download, FileUp, TriangleAlert } from 'lucide-preact';
 import {
   borradorDetectado, categoriaSugerida, clasificar, cuentaPara, describirDetectado, entra, estaCompleto, parecidos, parejaPropia, pendientes, pregunta,
 } from '../dominio/bandeja';
@@ -16,22 +16,19 @@ export const ARCHIVO_MOVIMIENTOS = 'misgastos-movimientos.txt';
 export function Pendientes() {
   const datos = useDatos();
   const lista = useMemo(() => pendientes(datos), [datos]);
-  const { leerArchivo, pegar, vista } = useImportar();
-  const entrada = useRef<HTMLInputElement>(null);
+  const { importar, elegirArchivo, vista } = useImportar();
 
   return (
     <main class="pantalla">
       <Encabezado titulo="Por clasificar" atras="" />
       <div class="botonera">
-        <button type="button" class="boton principal" onClick={() => entrada.current!.click()}><FileUp size={18} /> Importar movimientos</button>
-        <button type="button" class="boton corto" onClick={pegar}><ClipboardPaste size={18} /> Pegar</button>
-        <input ref={entrada} type="file" accept=".txt,.json,text/plain,application/json" hidden aria-label="Archivo de movimientos"
-          onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void leerArchivo(f); }} />
+        <button type="button" class="boton principal" onClick={importar}><Download size={18} /> Importar movimientos</button>
+        <button type="button" class="boton corto" onClick={elegirArchivo}><FileUp size={18} /> Archivo</button>
       </div>
 
       {lista.length === 0 ? (
         <Vacio>
-          <p>{datos.detectados.length ? 'No queda nada por clasificar.' : `Elige ${ARCHIVO_MOVIMIENTOS}, el archivo que Atajos guarda en iCloud Drive. Primero verás una vista previa.`}</p>
+          <p>{datos.detectados.length ? 'No queda nada por clasificar.' : `Importar movimientos trae lo que copió tu atajo. Si todavía no lo tienes, toca Archivo y elige ${ARCHIVO_MOVIMIENTOS} en iCloud Drive.`}</p>
           {!datos.detectados.length && <a class="boton" href="#/atajos">Preparar Atajos</a>}
         </Vacio>
       ) : (

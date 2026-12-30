@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { elegirArchivo, guardar } from './ayudas';
 
 const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
 const linea = (id: string, extra: object) => JSON.stringify({ v: '1', id, fecha: new Date(Date.now() - 3_600_000).toISOString(), ...extra });
@@ -9,7 +10,7 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
     linea('a1', { tipo: 'applepay', monto: '$ 45.900,00', comercio: 'AMZN Mktp US*1A2B', tarjeta: 'Tarjeta Prueba' }),
     linea('s1', { tipo: 'sms', texto: 'Banco Ficticio: Compraste $80.000 en AMAZON.COM*99 con tu tarjeta *0000' }),
   ].join('\n');
-  await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'm.txt', mimeType: 'text/plain', buffer: Buffer.from(texto) });
+  await elegirArchivo(page, texto);
   await page.getByRole('button', { name: 'Importar 2 movimientos' }).click();
   const etiquetas = page.getByRole('group', { name: 'Etiquetas' });
   const clasificar = async (id: string) => {
@@ -18,21 +19,15 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
     await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Mercado' }).click();
     await page.getByLabel('Cuenta').selectOption({ index: 1 });
   };
-  // Al guardar la app vuelve atrás: hay que esperar a que termine antes de abrir otra pantalla.
-  const guardar = async () => {
-    const formulario = page.url();
-    await page.getByRole('button', { name: 'Guardar gasto' }).click();
-    await expect(page).not.toHaveURL(formulario);
-  };
   await clasificar('a1');
   // Además de la automática, una propia.
   await etiquetas.getByRole('button', { name: 'Etiqueta', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Nueva').fill('  #Regalo de mamá ');
   await page.getByRole('button', { name: 'Agregar Regalo de mamá' }).click();
   await expect(etiquetas.getByRole('button', { name: 'Quitar etiqueta Regalo de mamá' })).toBeVisible();
-  await guardar();
+  await guardar(page, 'Guardar gasto');
   await clasificar('s1');
-  await guardar();
+  await guardar(page, 'Guardar gasto');
 
   // A mano, la misma cadena también se reconoce, y se puede quitar.
   await abrir(page, 'nuevo');
@@ -42,7 +37,7 @@ test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async
   await etiquetas.getByRole('button', { name: 'Quitar etiqueta Amazon' }).click();
   await expect(etiquetas.getByRole('button', { name: 'Quitar etiqueta Amazon' })).toBeHidden();
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: 'Mercado' }).click();
-  await guardar();
+  await guardar(page, 'Guardar gasto');
 
   await abrir(page, 'etiquetas');
   await page.getByRole('link', { name: /^Amazon/ }).click();
