@@ -106,7 +106,7 @@ export function Empezar() {
           {conEnlace
             ? <li><span>Toca <strong>Agregar atajo</strong>.</span></li>
             : <li><span>Mantén el dedo en el cuadro de texto, toca <strong>Pegar</strong> y envíalo. Espera a que termine.</span></li>}
-          {!conEnlace && <li><span>Si dice <strong>Configura «Subtítulo»</strong>, toca <CircleMinus size={24} aria-label="el círculo con un menos" /> en esa línea vacía.</span></li>}
+          {!conEnlace && <li><span>Si alguna dice <strong>Configura…</strong>, toca <CircleMinus size={24} aria-label="el círculo con un menos" /> en cada línea vacía.</span></li>}
           <li><span>Si ves interruptores apagados, <strong>enciéndelos</strong>. Después vuelve a MisGastos.</span></li>
         </ol>
         {!conEnlace && (

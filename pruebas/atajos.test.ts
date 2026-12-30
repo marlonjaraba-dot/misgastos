@@ -28,7 +28,7 @@ describe('textos para crear los atajos', () => {
 
   it('el atajo único solo trae las automatizaciones y los pasos de quien lo pide', () => {
     const completo = textoTodo(['sms', 'nequi', 'bbva', 'applepay']);
-    expect(completo.match(/^- Cuando /gm)).toHaveLength(4);
+    expect(completo.match(/^- Cuando /gm)).toHaveLength(8);
     expect(completo).toContain('Crea un solo atajo llamado "MisGastos"');
     expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
     const deSms = textoTodo(['sms']);
@@ -37,7 +37,9 @@ describe('textos para crear los atajos', () => {
     expect(textoTodo(['nequi'])).not.toMatch(/contenido del mensaje|BBVA|Apple Pay/);
     expect(textoTodo(['applepay'])).not.toContain('AVISO');
     // Con un filtro vacío, la automatización de una notificación no se activa.
-    for (const t of [completo, textoTodo(['bbva']), textoAtajo('nequi'), textoAtajo('bbva')]) expect(t).toContain('sin Subtítulo ni otros filtros vacíos');
+    for (const t of [completo, textoTodo(['bbva']), textoAtajo('nequi'), textoAtajo('bbva')]) expect(t).toContain('no dejes Título, Subtítulo ni Mensaje vacíos');
+    // Cada automatización de notificación dice en qué campo va su único filtro.
+    for (const l of completo.split('\n').filter((x) => x.includes('una notificación de la app'))) expect(l).toMatch(/con un solo filtro: (Título|Mensaje) contiene "[^"]+"\.$/);
     expect(textoAtajo('sms')).not.toContain('Subtítulo');
     for (const t of [completo, deSms]) {
       const numeros = [...t.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));

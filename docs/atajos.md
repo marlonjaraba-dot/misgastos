@@ -142,7 +142,7 @@ La app de BBVA avisa de las compras y de los envíos con llave, tanto de la tarj
 
 1. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Avisos de BBVA** y pega el texto en Atajos.
 2. Revisa el disparador **Notificación** 🍏: la app **BBVA** y los textos `exitosa`, `exitoso` y `recibiste`. Atajos puede crear una automatización por cada uno. No lo dejes sin texto: guardaría también los códigos y la publicidad.
-3. En cada una, enciende **Automatización**. Si arriba dice «Configura "Subtítulo" para activar esta automatización», toca **⊖** en la línea vacía de **Subtítulo**: mientras esté, no se ejecuta. Enciende también **Notificar** si quieres que el iPhone te avise cada vez que se ejecute. Después, en **ⓘ → Privacidad**, permite ejecutarlo con el iPhone bloqueado.
+3. En cada una, enciende **Automatización**. Si arriba dice «Configura "Título"» o «Configura "Subtítulo"», no se ejecuta: hay una línea vacía. Quítala con **⊖**. Si la vacía es **Título** y no tiene ese botón, toca la palabra **Título**, cámbiala por **Mensaje** y escribe ahí el texto; después quita la otra línea de **Mensaje**, que queda repetida. Enciende también **Notificar** si quieres que el iPhone te avise cada vez que se ejecute. Después, en **ⓘ → Privacidad**, permite ejecutarlo con el iPhone bloqueado.
 4. Espera el siguiente movimiento e importa.
 
 - **Varias cuentas:** la primera vez que llegue un aviso de cada tarjeta, elige su cuenta. Después la app la reconoce por sus últimos cuatro números.
@@ -261,10 +261,14 @@ Una app no puede instalar automatizaciones por su cuenta, y ningún enlace acept
 ```text
 Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el mismo atajo:
 - Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
-- Cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste".
-- Cuando reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje.
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitoso".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando haga un pago con mis tarjetas de Apple Pay.
-En las automatizaciones de notificación, crea una por cada texto y deja solo ese filtro: sin Subtítulo ni otros filtros vacíos.
+Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
 El atajo hace esto:
 1. Si la Entrada del atajo no tiene ningún valor, obtén el texto del archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, cópialo al portapapeles solo en este iPhone y detén el atajo.
 2. Genera un número aleatorio entre 100000 y 999999.
@@ -299,7 +303,9 @@ No abras ninguna app.
 **SMS**
 
 ```text
-Crea un atajo llamado "MisGastos SMS" que se ejecute cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa":
+Crea un solo atajo llamado "MisGastos SMS" con esta automatización:
+- Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
+El atajo hace esto:
 1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
@@ -315,7 +321,9 @@ Crea un atajo llamado "MisGastos SMS" que se ejecute cuando reciba un mensaje qu
 **Apple Pay**
 
 ```text
-Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando haga un pago con mis tarjetas de Apple Pay:
+Crea un solo atajo llamado "MisGastos Apple Pay" con esta automatización:
+- Cuando haga un pago con mis tarjetas de Apple Pay.
+El atajo hace esto:
 1. Genera un número aleatorio entre 100000 y 999999.
 2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo.
@@ -329,7 +337,12 @@ Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando haga un pago c
 **Nequi**
 
 ```text
-Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste". En las automatizaciones de notificación, crea una por cada texto y deja solo ese filtro: sin Subtítulo ni otros filtros vacíos. Pasos:
+Crea un solo atajo llamado "MisGastos Nequi" con estas automatizaciones, todas en el mismo atajo:
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
+Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
+El atajo hace esto:
 1. Crea un texto con "Nequi: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
 2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
@@ -346,7 +359,12 @@ Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando reciba una notific
 **Avisos de BBVA**
 
 ```text
-Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje. En las automatizaciones de notificación, crea una por cada texto y deja solo ese filtro: sin Subtítulo ni otros filtros vacíos. Pasos:
+Crea un solo atajo llamado "MisGastos BBVA" con estas automatizaciones, todas en el mismo atajo:
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitoso".
+- Cuando reciba una notificación de la app BBVA, con un solo filtro: Mensaje contiene "recibiste".
+Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
+El atajo hace esto:
 1. Crea un texto con "BBVA: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
 2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
@@ -396,7 +414,7 @@ La próxima vez que importes, el gasto entra completo: con su categoría, su cue
 | Qué ves | Qué revisar |
 | --- | --- |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
-| «Configura "Subtítulo" para activar esta automatización» | Hay un filtro vacío. Toca **⊖** en esa línea |
+| «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
 | Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
 | «No entendí este mensaje» | Pega el SMS en **Más → Atajos y SMS → Probar un SMS** y ajusta la frase |

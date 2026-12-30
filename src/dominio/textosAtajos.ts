@@ -54,17 +54,28 @@ const escribir = (titulo: string, pasos: string[], final?: string) =>
   [titulo, ...pasos.map((p, i) => `${i + 1}. ${p}`), ...(final ? [final] : [])].join('\n');
 const SIN_PREGUNTA = 'No muestres nada ni pidas confirmación.';
 
+/** Una automatización por filtro: si queda uno vacío, como «Título» o «Subtítulo», Atajos no la activa. */
+const notificacion = (app: string, campo: 'Título' | 'Mensaje', palabra: string) =>
+  `Cuando reciba una notificación de la app ${app}, con un solo filtro: ${campo} contiene "${palabra}".`;
 /** Cuándo se ejecuta cada automatización. */
 const CUANDO = {
-  sms: 'reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa"',
-  nequi: 'reciba una notificación de la app Nequi que contenga "envío de plata", "recibiste" o "pagaste"',
+  sms: ['Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".'],
+  nequi: ['envío de plata', 'recibiste', 'pagaste'].map((p) => notificacion('Nequi', 'Mensaje', p)),
   // Sus avisos se titulan «Compra Exitosa» o «Tu envío con llave fue exitoso».
-  bbva: 'reciba una notificación de la app BBVA que tenga "exitosa" o "exitoso" en el título, o "recibiste" en el mensaje',
-  applepay: 'haga un pago con mis tarjetas de Apple Pay',
+  bbva: [notificacion('BBVA', 'Título', 'exitosa'), notificacion('BBVA', 'Título', 'exitoso'), notificacion('BBVA', 'Mensaje', 'recibiste')],
+  applepay: ['Cuando haga un pago con mis tarjetas de Apple Pay.'],
 };
 export type Aviso = keyof typeof CUANDO;
-/** Atajos suele añadir un filtro «Subtítulo» vacío, y con él la automatización no se activa. */
-const SIN_VACIOS = 'En las automatizaciones de notificación, crea una por cada texto y deja solo ese filtro: sin Subtítulo ni otros filtros vacíos.';
+const SIN_VACIOS = 'Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.';
+const automatizaciones = (nombre: string, avisos: Aviso[]): string => {
+  const lista = avisos.flatMap((a) => CUANDO[a]);
+  return [
+    `Crea un solo atajo llamado "${nombre}" con ${lista.length === 1 ? 'esta automatización' : 'estas automatizaciones, todas en el mismo atajo'}:`,
+    ...lista.map((l) => `- ${l}`),
+    ...(avisos.some((a) => a === 'nequi' || a === 'bbva') ? [SIN_VACIOS] : []),
+    'El atajo hace esto:',
+  ].join('\n');
+};
 const PAGO = 'monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo';
 const obtener = `el texto del archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos`;
 
@@ -75,21 +86,16 @@ export function textoTodo(avisos: Aviso[]): string {
   const pago = avisos.includes('applepay');
   const deMensaje = 'crea un texto AVISO con el contenido del mensaje';
   const deApp = 'crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación';
-  return [
-    `Crea un solo atajo llamado "${ATAJO_TODO}" con ${avisos.length === 1 ? 'esta automatización' : 'estas automatizaciones, todas en el mismo atajo'}:`,
-    ...avisos.map((a) => `- Cuando ${CUANDO[a]}.`),
-    ...(app ? [SIN_VACIOS] : []),
-    escribir('El atajo hace esto:', [
-      `Si la Entrada del atajo no tiene ningún valor, obtén ${obtener}, cópialo al portapapeles solo en este iPhone y detén el atajo.`,
-      ...ID,
-      ...(pago ? [`Si la Entrada del atajo es un pago de Apple Pay: ${diccionario('applepay', PAGO).replace(/^C/, 'c')} ${AGREGAR} Después detén el atajo.`] : []),
-      ...(sms || app ? [
-        ...(sms && app ? [`Si la Entrada del atajo es un mensaje, ${deMensaje}. Si es una notificación, ${deApp}.`]
-          : [`Con la Entrada del atajo, ${sms ? deMensaje : deApp}.`]),
-        ocultar('el texto AVISO'), diccionario('sms', 'texto = el texto AVISO con los números reemplazados'), AGREGAR,
-      ] : []),
-    ], SIN_PREGUNTA),
-  ].join('\n');
+  return escribir(automatizaciones(ATAJO_TODO, avisos), [
+    `Si la Entrada del atajo no tiene ningún valor, obtén ${obtener}, cópialo al portapapeles solo en este iPhone y detén el atajo.`,
+    ...ID,
+    ...(pago ? [`Si la Entrada del atajo es un pago de Apple Pay: ${diccionario('applepay', PAGO).replace(/^C/, 'c')} ${AGREGAR} Después detén el atajo.`] : []),
+    ...(sms || app ? [
+      ...(sms && app ? [`Si la Entrada del atajo es un mensaje, ${deMensaje}. Si es una notificación, ${deApp}.`]
+        : [`Con la Entrada del atajo, ${sms ? deMensaje : deApp}.`]),
+      ocultar('el texto AVISO'), diccionario('sms', 'texto = el texto AVISO con los números reemplazados'), AGREGAR,
+    ] : []),
+  ], SIN_PREGUNTA);
 }
 
 export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
@@ -108,14 +114,14 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
     ], 'No abras ninguna app.');
     case 'sms': return cerrar(
       [ocultar('el texto del mensaje'), ...ID, diccionario('sms', 'texto = el mensaje con los números reemplazados'), AGREGAR], SEGUN_MENSAJE,
-      `Crea un atajo llamado "MisGastos SMS" que se ejecute cuando ${CUANDO.sms}:`);
+      automatizaciones('MisGastos SMS', ['sms']));
     case 'applepay': return cerrar(
       [...ID, diccionario('applepay', PAGO), AGREGAR], SOLO_GASTO,
-      `Crea un atajo llamado "MisGastos Apple Pay" que se ejecute cuando ${CUANDO.applepay}:`);
+      automatizaciones('MisGastos Apple Pay', ['applepay']));
     case 'nequi': return cerrar(avisoDe('Nequi'), SEGUN_MENSAJE,
-      `Crea un atajo llamado "MisGastos Nequi" que se ejecute cuando ${CUANDO.nequi}. ${SIN_VACIOS} Pasos:`);
+      automatizaciones('MisGastos Nequi', ['nequi']));
     case 'bbva': return cerrar(avisoDe('BBVA'), SEGUN_MENSAJE,
-      `Crea un atajo llamado "MisGastos BBVA" que se ejecute cuando ${CUANDO.bbva}. ${SIN_VACIOS} Pasos:`);
+      automatizaciones('MisGastos BBVA', ['bbva']));
     case 'copiar': return escribir(`Crea un atajo llamado "${ATAJO_COPIAR}":`, [
       `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.`,
       'Obtén el texto de ese archivo.',
