@@ -148,7 +148,7 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   // En la cuenta sale en negativo y dice cuál tarjeta se pagó.
   await page.getByRole('link', { name: 'Inicio' }).click();
   await expect(tiquete(page)).toContainText('Llevas gastado$303.700');
-  await expect(tiquete(page)).toContainText('GastosIncluye $300.000 de tarjeta−$303.700');
+  await expect(tiquete(page)).toContainText('GastosCon pago de tarjeta: $300.000−$303.700');
   await expect(page.getByRole('link', { name: /^Pago de Tarjeta Ejemplo/ })).toContainText('−$300.000');
   // Las estadísticas suman lo mismo que Inicio, y en qué compraste está en Tarjeta.
   await page.getByRole('link', { name: 'Ver en qué se fue' }).click();

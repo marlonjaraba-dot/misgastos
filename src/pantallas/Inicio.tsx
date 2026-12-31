@@ -93,7 +93,7 @@ export function Inicio() {
         </dl>
         <dl>
           <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} color="verde" lleno clase="entra"><ArrowUp size={15} strokeWidth={2.75} /></Linea>
-          <Linea nombre="Gastos" nota={pagado > 0 ? `Incluye ${formatearPesos(pagado)} de tarjeta` : undefined} valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
+          <Linea nombre="Gastos" nota={pagado > 0 ? `Con pago de tarjeta: ${formatearPesos(pagado)}` : undefined} valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
           <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} color="cielo" lleno><Scale size={14} strokeWidth={2.5} /></Linea>
         </dl>
         <dl class="en-cuentas">
