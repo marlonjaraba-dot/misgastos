@@ -286,7 +286,7 @@ test('crear los atajos: copia la descripción y abre Atajos', async ({ page, con
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/32-crear-atajos.png' }); }
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await hoja.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  for (const [nombre, contiene] of [['SMS del banco', '"transferiste"'], ['Apple Pay', 'tipo = applepay'], ['Copiar movimientos', 'portapapeles'], ['Avisos de Nequi', 'app Nequi'], ['Avisos de BBVA', 'app BBVA']] as const) {
+  for (const [nombre, contiene] of [['SMS del banco', '"transferiste"'], ['Apple Pay', '"tipo":"applepay"'], ['Copiar movimientos', 'portapapeles'], ['Avisos de Nequi', 'app Nequi'], ['Avisos de BBVA', 'app BBVA']] as const) {
     const enlace = hoja.getByRole('link', { name: nombre });
     await expect(enlace).toHaveAttribute('href', 'shortcuts://create-shortcut');
     await enlace.click();

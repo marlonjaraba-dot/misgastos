@@ -276,11 +276,11 @@ El atajo hace esto:
 1. Si la Entrada del atajo no tiene ningún valor, obtén el texto del archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, cópialo al portapapeles solo en este iPhone y detén el atajo.
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-4. Si la Entrada del atajo es un pago de Apple Pay: con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Muestra la notificación "Guardado en MisGastos". Después detén el atajo.
+4. Si la Entrada del atajo es un pago de Apple Pay: con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"applepay","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[la propiedad Importe de la Entrada del atajo]","comercio":"[la propiedad Comercio de la Entrada del atajo]","tarjeta":"[la propiedad Tarjeta o pase de la Entrada del atajo]"} Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Muestra la notificación "Guardado en MisGastos". Después detén el atajo.
 5. Si la Entrada del atajo es un mensaje, crea un texto AVISO con el contenido del mensaje. Si es una notificación, crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación.
 6. En el texto AVISO, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
-7. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto AVISO con los números reemplazados.
-8. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+7. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto AVISO con los números reemplazados]"}
+8. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 9. Muestra la notificación "Guardado en MisGastos".
 No muestres nada más ni pidas confirmación.
 ```
@@ -298,8 +298,8 @@ Crea un atajo llamado "Nuevo gasto", sin automatización, para el Centro de cont
 5. Pídeme un texto con la pregunta "¿Dónde o a quién? Puedes dejarlo vacío".
 6. Genera un número aleatorio entre 100000 y 999999.
 7. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-8. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = manual; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = el número que escribí; categoria = la categoría que elegí; cuenta = la cuenta que elegí; comercio = el texto que escribí.
-9. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+8. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"manual","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[el número que escribí]","categoria":"[la categoría que elegí]","cuenta":"[la cuenta que elegí]","comercio":"[el texto que escribí]"}
+9. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 10. Muestra la notificación "Gasto guardado".
 No abras ninguna app.
 ```
@@ -313,14 +313,14 @@ El atajo hace esto:
 1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-4. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
-5. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+4. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el mensaje con los números reemplazados]"}
+5. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 6. Muestra la notificación "Guardado en MisGastos".
 7. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
 8. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 9. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
-10. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
-11. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+10. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
+11. Agrega esa línea como otra línea nueva al final de misgastos-movimientos.txt.
 ```
 
 **Apple Pay**
@@ -331,13 +331,13 @@ Crea un solo atajo llamado "MisGastos Apple Pay" con esta automatización:
 El atajo hace esto:
 1. Genera un número aleatorio entre 100000 y 999999.
 2. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-3. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo.
-4. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+3. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"applepay","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[la propiedad Importe de la Entrada del atajo]","comercio":"[la propiedad Comercio de la Entrada del atajo]","tarjeta":"[la propiedad Tarjeta o pase de la Entrada del atajo]"}
+4. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 5. Muestra la notificación "Guardado en MisGastos".
 6. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
 7. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
-8. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
-9. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+8. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
+9. Agrega esa línea como otra línea nueva al final de misgastos-movimientos.txt.
 ```
 
 **Nequi**
@@ -354,14 +354,14 @@ El atajo hace esto:
 2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
 4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
-6. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+5. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto con los números reemplazados]"}
+6. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 7. Muestra la notificación "Guardado en MisGastos".
 8. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
 9. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 10. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
-11. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
-12. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+11. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
+12. Agrega esa línea como otra línea nueva al final de misgastos-movimientos.txt.
 ```
 
 **Avisos de BBVA**
@@ -378,14 +378,14 @@ El atajo hace esto:
 2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
 4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
-6. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+5. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto con los números reemplazados]"}
+6. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 7. Muestra la notificación "Guardado en MisGastos".
 8. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
 9. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 10. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
-11. Crea otro diccionario de textos: v = 1; tipo = respuesta; id = el mismo texto ID; categoria = lo que elegí.
-12. Agrega ese diccionario como otra línea nueva al final de misgastos-movimientos.txt.
+11. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
+12. Agrega esa línea como otra línea nueva al final de misgastos-movimientos.txt.
 ```
 
 **Copiar movimientos**
@@ -424,6 +424,7 @@ La próxima vez que importes, el gasto entra completo: con su categoría, su cue
 | Qué ves | Qué revisar |
 | --- | --- |
 | Llegó el aviso del banco, pero no «Guardado en MisGastos» | La automatización no se ejecutó o falló. Revisa que esté encendida, sin líneas vacías, y que en **ⓘ → Privacidad** se permita con el iPhone bloqueado |
+| «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
 | «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |

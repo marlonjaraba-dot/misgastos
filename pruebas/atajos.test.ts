@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { limpiarSms } from '../src/dominio/sms';
+import { prepararImportacion } from '../src/dominio/importacion';
+import { datosPrueba } from './ayudas';
 import { ATAJO_COPIAR, ejecutarAtajo, textoAtajo, textoTodo, type ClaseAtajo } from '../src/dominio/textosAtajos';
 
 const CLASES: ClaseAtajo[] = ['gasto', 'sms', 'applepay', 'nequi', 'bbva', 'copiar'];
@@ -51,6 +53,40 @@ describe('textos para crear los atajos', () => {
       const numeros = [...t.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
       expect(numeros).toEqual(numeros.map((_, i) => i + 1));
     }
+  });
+
+  it('la app lee la línea que arma el atajo, aunque el aviso traiga comillas o saltos', () => {
+    const armar = (texto: string, valores: Record<string, string>): string[] =>
+      [...texto.matchAll(/(\{"v":"1".*?"\})/g)].map((m) => m[1]!.replace(/"(\w+)":"\[[^\]]*\]"/g, (_, k: string) => `"${k}":"${valores[k]}"`));
+    const datos = datosPrueba();
+    const leer = (lineas: string[]) => prepararImportacion(lineas.join('\n'), datos, new Date('2026-03-10T20:00:00-05:00'));
+    const base = { fecha: '2026-03-10T12:32:00-05:00' };
+    const avisos = [
+      'Banco Ficticio: Recibiste una transferencia por $1,000.00 de PERSONA PRUEBA en tu cuenta **0000, el 10/03/26 a las 12:31. Siempre a tu lado.',
+      'Banco Ficticio: Recibiste $1.000 de PERSONA "PRUEBA" ÑANDÚ 🎉.\nSi tienes dudas, escríbenos: "ayuda"',
+      'Banco Ficticio: Recibiste $1.000 de PERSONA PRUEBA.\n\n{Mensaje automático}\\ fin "',
+    ];
+    const lineas = avisos.flatMap((texto, i) => {
+      const [linea, ...resto] = armar(textoAtajo('sms'), { ...base, id: `s${i}`, texto });
+      expect(resto).toEqual([]);
+      return [linea!];
+    });
+    const previa = leer(lineas);
+    expect([...previa.nuevos, ...previa.ignorados.map((x) => x.detectado)].map((d) => [d.id, d.monto, d.operacion, d.dudas.includes('linea')]))
+      .toEqual(avisos.map((_, i) => [`s${i}`, 1_000_00, 'recibo', false]));
+    expect(previa.nuevos[0]).toMatchObject({ contraparte: 'PERSONA PRUEBA', fecha: '2026-03-10', hora: '12:31' });
+
+    const pago = armar(textoAtajo('applepay'), { ...base, id: 'p1', monto: '$25.900', comercio: 'CAFÉ "EL FALSO"', tarjeta: 'Visa' });
+    expect(leer(pago).nuevos).toMatchObject([{ id: 'p1', monto: 25_900_00, contraparte: 'CAFÉ "EL FALSO"' }]);
+    const manual = armar(textoAtajo('gasto'), { ...base, id: 'm1', monto: '12500', categoria: 'Mercado', cuenta: datos.cuentas[0]!.nombre, comercio: '' });
+    const { listos, nuevos } = leer(manual);
+    expect([...listos.map((l) => l.detectado), ...nuevos]).toMatchObject([{ id: 'm1', monto: 12_500_00 }]);
+    // Con la pregunta activada, la respuesta va en otra línea con el mismo ID.
+    const [mensaje, respuesta] = armar(textoAtajo('sms', true), { ...base, id: 'r1', texto: 'Banco Ficticio: Pagaste $9.000 a TIENDA FALSA', categoria: 'Mercado' });
+    const r = leer([mensaje!, respuesta!]);
+    expect([...r.listos.map((l) => l.detectado), ...r.nuevos]).toMatchObject([{ id: 'r1', respuesta: 'Mercado' }]);
+    // La acción que hacía fallar el atajo no se pide para armar ninguna línea.
+    for (const c of ['gasto', 'sms', 'applepay', 'nequi', 'bbva'] as const) expect(textoAtajo(c, true)).not.toMatch(/acción Diccionario|crea otro diccionario/i);
   });
 
   it('la expresión del texto oculta cuentas y respeta montos', () => {
