@@ -10,7 +10,7 @@ export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
 };
 
 export function describirTransferencia(origen?: Cuenta, destino?: Cuenta): string {
-  if (destino?.tipo === 'tarjeta') return 'Pago de tarjeta';
+  if (destino?.tipo === 'tarjeta') return origen?.tipo === 'tarjeta' ? 'Entre tarjetas' : 'Pago de tarjeta';
   if (destino?.tipo === 'efectivo' && origen?.tipo !== 'efectivo') return 'Retiro de efectivo';
   return 'Transferencia propia';
 }

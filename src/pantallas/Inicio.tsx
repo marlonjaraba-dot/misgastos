@@ -1,6 +1,6 @@
 import { useMemo } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, CreditCard, Download, Gauge, Inbox, Scale, Smartphone, Wallet } from 'lucide-preact';
+import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Gauge, Inbox, Scale, Smartphone, Wallet } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
@@ -9,6 +9,7 @@ import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
 import { describirNivel, estados } from '../dominio/presupuesto';
 import { porConfirmar, proximas } from '../dominio/recurrentes';
+import { deMisCuentas, PAGO_TARJETA } from '../dominio/tarjetas';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
 import { datosActuales, useDatos } from '../datos/tienda';
 import { esIphone, instalada } from '../pwa/instalacion';
@@ -19,11 +20,12 @@ import { ir } from '../ui/ruta';
 import { useImportar } from './Importar';
 import { AvisoNivel, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
+import { PanelTarjeta } from './Tarjetas';
 
-function Linea({ nombre, valor, color, lleno, clase, children }: { nombre: string; valor: string; color: Color; lleno?: boolean; clase?: string; children: ComponentChildren }) {
+function Linea({ nombre, nota, valor, color, lleno, clase, children }: { nombre: string; nota?: string; valor: string; color: Color; lleno?: boolean; clase?: string; children: ComponentChildren }) {
   return (
-    <div class={`linea ${clase ?? ''}`}>
-      <span class={`punto ${lleno ? 'lleno' : ''}`} style={{ '--c': `var(--c-${color})` }} aria-hidden="true">{children}</span><dt>{nombre}</dt><dd class="cifra">{valor}</dd>
+    <div class={`linea ${clase ?? ''} ${nota ? 'con-nota' : ''}`}>
+      <span class={`punto ${lleno ? 'lleno' : ''}`} style={{ '--c': `var(--c-${color})` }} aria-hidden="true">{children}</span><dt>{nombre}{nota && <small>{nota}</small>}</dt><dd class="cifra">{valor}</dd>
     </div>
   );
 }
@@ -31,10 +33,13 @@ function Linea({ nombre, valor, color, lleno, clase, children }: { nombre: strin
 export function Inicio() {
   const datos = useDatos();
   const dia = hoy();
-  const { mes, deHoy, semana, saldos, ultimos, devuelto, presupuestos, porResponder, proximos } = useMemo(() => ({
-    mes: resumir(datos.movimientos, mesDe(dia)),
-    deHoy: resumir(datos.movimientos, { desde: dia, hasta: dia }),
-    semana: resumir(datos.movimientos, semanaDe(dia)),
+  // Lo que sale de tus cuentas. Las compras con tarjeta van en su apartado y aquí cuentan al pagarlas.
+  const propios = useMemo(() => deMisCuentas(datos), [datos]);
+  const { mes, pagado, deHoy, semana, saldos, ultimos, devuelto, presupuestos, porResponder, proximos } = useMemo(() => ({
+    mes: resumir(propios, mesDe(dia)),
+    pagado: resumir(propios.filter((m) => m.categoriaId === PAGO_TARJETA && m.monto > 0), mesDe(dia)).gastos,
+    deHoy: resumir(propios, { desde: dia, hasta: dia }),
+    semana: resumir(propios, semanaDe(dia)),
     saldos: calcularSaldos(datos.cuentas, datos.movimientos),
     ultimos: plegarCargos(datos.movimientos).sort(compararRecientes).slice(0, 6),
     devuelto: devueltoPorGasto(datos.movimientos),
@@ -48,7 +53,9 @@ export function Inicio() {
   const { importar, vista } = useImportar(() => { if (pendientes(datosActuales()).length) ir('pendientes'); });
   const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
   const apretados = presupuestos.filter((e) => e !== general && e.nivel >= 80);
-  const cuentas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
+  const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
+  const cuentas = activas.filter((c) => c.tipo !== 'tarjeta');
+  const tarjetas = activas.filter((c) => c.tipo === 'tarjeta');
   const dinero = dineroEnCuentas(datos.cuentas, saldos);
   const nueva = datos.movimientos.length === 0;
 
@@ -86,9 +93,8 @@ export function Inicio() {
         </dl>
         <dl>
           <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} color="verde" lleno clase="entra"><ArrowUp size={15} strokeWidth={2.75} /></Linea>
-          <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
+          <Linea nombre="Gastos" nota={pagado > 0 ? `Incluye ${formatearPesos(pagado)} de tarjeta` : undefined} valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
           <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} color="cielo" lleno><Scale size={14} strokeWidth={2.5} /></Linea>
-          {dinero.tieneTarjetas && <Linea nombre="Tarjetas de crédito" valor={formatearPesos(dinero.tarjetas)} color="naranja" lleno><CreditCard size={14} strokeWidth={2.5} /></Linea>}
         </dl>
         <dl class="en-cuentas">
           <div class="linea fuerte"><dt>En tus cuentas</dt><Wallet size={20} aria-hidden="true" /><dd class="cifra">{formatearPesos(dinero.disponible)}</dd></div>
@@ -137,9 +143,16 @@ export function Inicio() {
               <strong class="cifra">{formatearPesos(saldos.get(c.id) ?? 0)}</strong>
             </a>
           ))}
-          {cuentas.length < 2 && <a class="cuenta-mini nueva" href="#/cuentas/nueva">Agregar banco, billetera o tarjeta</a>}
+          {activas.length < 2 && <a class="cuenta-mini nueva" href="#/cuentas/nueva">Agregar banco, billetera o tarjeta</a>}
         </div>
       </section>
+
+      {tarjetas.length > 0 && (
+        <section>
+          <div class="seccion"><h2>{tarjetas.length === 1 ? 'Tarjeta de crédito' : 'Tarjetas de crédito'}</h2>{tarjetas.length > 1 && <a href="#/tarjetas">Ver todas</a>}</div>
+          {tarjetas.map((c) => <PanelTarjeta key={c.id} cuenta={c} saldo={saldos.get(c.id) ?? 0} />)}
+        </section>
+      )}
 
       {proximos.length > 0 && (
         <section>

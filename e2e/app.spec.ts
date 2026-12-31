@@ -99,10 +99,15 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
     await page.getByRole('button', { name: tipo, exact: true }).click();
     await page.getByLabel('Nombre').fill(nombre);
     await page.getByLabel(campo).fill(monto);
+    if (tipo === 'T. crédito') await page.getByLabel('Cupo total').fill('2000000');
     await page.getByRole('button', { name: 'Crear cuenta' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
   }
-  await expect(page.getByText('−$200.000').first()).toBeVisible();
+  // La tarjeta queda en su propio apartado, con lo que debes y lo que queda del cupo.
+  const tarjeta = page.getByRole('link', { name: /^Tarjeta Ejemplo/ });
+  await expect(tarjeta).toContainText('Debes$200.000');
+  await expect(tarjeta).toContainText('Cupo disponible $1.800.000 de $2.000.000');
+  await expect(page.getByRole('link', { name: /^Banco Ficticio/ })).toHaveCount(0);
 
   // Compra a 12 cuotas: cuenta completa hoy.
   await page.getByRole('link', { name: 'Registrar movimiento' }).click();
@@ -112,21 +117,48 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await page.getByLabel('Cuotas').fill('12');
   await guardar(page, 'Guardar gasto');
   await page.getByRole('link', { name: 'Inicio' }).click();
-  await expect(tiquete(page)).toContainText('Llevas gastado$600.000');
+  // No salió de tus cuentas: está en la tarjeta.
+  await expect(tiquete(page)).toContainText('Llevas gastado$0');
+  await expect(tiquete(page)).toContainText('En tus cuentas$1.000.000');
+  await expect(tarjeta).toContainText('Debes$800.000');
+  await expect(tarjeta).toContainText('Compras del mes$600.000');
 
-  // Pago de la tarjeta con comisión: solo la comisión es gasto.
-  await page.getByRole('link', { name: 'Registrar movimiento' }).click();
+
+  // Pago de la tarjeta con comisión: sale de la cuenta, así que es gasto.
+  await tarjeta.click();
+  await page.getByRole('link', { name: 'Registrar un pago' }).click();
   await marcar(page, ['3', '0', '0', '000']);
-  await page.getByRole('button', { name: 'Transferir' }).click();
-  await page.getByLabel('Sale de').selectOption({ label: 'Banco Ficticio ($1.000.000)' });
-  await page.getByLabel('Entra a').selectOption({ label: 'Tarjeta Ejemplo (−$800.000)' });
-  await expect(page.getByText('Pago de tarjeta.')).toBeVisible();
+  await expect(page.getByLabel('Sale de').locator('option:checked')).toHaveText('Banco Ficticio ($1.000.000)');
+  await expect(page.getByLabel('Entra a').locator('option:checked')).toHaveText('Tarjeta Ejemplo (−$800.000)');
+  await expect(page.getByText('Pago de tarjeta. Cuenta en tus gastos')).toBeVisible();
   await expect(page.getByText('Más el 4x1000: $1.200')).toBeVisible();
   await page.getByRole('button', { name: 'Agregar nota, comisión o 4x1000' }).click();
   await page.getByLabel('Comisión').fill('2500');
   await guardar(page, 'Guardar transferencia');
-  await expect(tiquete(page)).toContainText('Llevas gastado$603.700');
-  await expect(page.getByRole('link', { name: /Tarjeta Ejemplo −\$500\.000/ })).toBeVisible();
+  // En la tarjeta entra; se puede ver solo lo comprado o solo lo pagado.
+  await expect(page.locator('.saldo')).toContainText('Debes$500.000');
+  const pago = page.getByRole('link', { name: /^Pago desde Banco Ficticio/ });
+  await expect(pago).toContainText('+$300.000');
+  await page.getByRole('button', { name: 'Compras', exact: true }).click();
+  await expect(pago).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Salud/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Pagos', exact: true }).click();
+  await expect(pago).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Salud/ })).toHaveCount(0);
+  // En la cuenta sale en negativo y dice cuál tarjeta se pagó.
+  await page.getByRole('link', { name: 'Inicio' }).click();
+  await expect(tiquete(page)).toContainText('Llevas gastado$303.700');
+  await expect(tiquete(page)).toContainText('GastosIncluye $300.000 de tarjeta−$303.700');
+  await expect(page.getByRole('link', { name: /^Pago de Tarjeta Ejemplo/ })).toContainText('−$300.000');
+  // Las estadísticas suman lo mismo que Inicio, y en qué compraste está en Tarjeta.
+  await page.getByRole('link', { name: 'Ver en qué se fue' }).click();
+  await expect(page.locator('.mes-total')).toHaveText('$303.700');
+  await expect(page.getByRole('link', { name: /^Pago de tarjeta/ })).toContainText('$300.000');
+  await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+  await expect(page.locator('.mes-total')).toHaveText('$600.000');
+  await page.getByRole('link', { name: /^Salud/ }).click();
+  await expect(page.getByText('1 movimiento · Compras con tarjeta $600.000')).toBeVisible();
+  await page.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByRole('link', { name: /Banco Ficticio \$696\.300/ })).toBeVisible();
 
   // Me devuelven parte de la compra.
@@ -139,7 +171,9 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await guardar(page, 'Guardar devolución');
   await expect(page.getByText('Devolución guardada.')).toBeVisible();
   await page.goto('/misgastos/#/');
-  await expect(tiquete(page)).toContainText('Llevas gastado$533.700');
+  // La devolución baja lo comprado con la tarjeta, no lo que salió de la cuenta.
+  await expect(tarjeta).toContainText('Debes$430.000');
+  await expect(tiquete(page)).toContainText('Llevas gastado$303.700');
   await expect(tiquete(page)).toContainText('Ingresos$0');
 });
 
@@ -385,14 +419,14 @@ test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
 });
 
 const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
-  ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']],
+  ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']], ['tarjetas', 'Cuentas', ['Agregar tarjeta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
   ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
-  ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Ingresos']],
+  ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Tarjeta', 'Ingresos']],
   ['etiquetas', 'Etiquetas'], ['extractos', 'Extractos'], ['extractos/clasificar', 'Sin clasificar'], ['hallazgos', 'Hallazgos'], ['movimientos?etiqueta=Amazon', 'Amazon'],
 ];
 

@@ -14,6 +14,7 @@ export function datosFicticios(): Datos {
   agregarCuenta('banco', 'Banco Ficticio', 'banco', 1_850_000_00, 'azul');
   agregarCuenta('billetera', 'Nequi', 'billetera', 95_000_00, 'violeta');
   agregarCuenta('credito', 'Tarjeta Ejemplo', 'tarjeta', -430_000_00, 'naranja');
+  datos.cuentas.at(-1)!.cupo = 3_000_000_00;
 
   const agregar = (diasAtras: number, hora: string, b: Partial<Borrador>): string => {
     const r = guardarMovimiento({

@@ -20,16 +20,24 @@ export interface Filtros {
   maximo: string;
 }
 
+/** Valores especiales del filtro de cuenta. */
+export const SIN_TARJETAS = '*cuentas';
+export const SOLO_TARJETAS = '*tarjetas';
+
 export const SIN_FILTROS: Filtros = { comercio: '', etiqueta: '', minimo: '', maximo: '', texto: '', tipo: '', categoriaId: '', cuentaId: '', medio: '', desde: '', hasta: '' };
 
 export function filtrar(datos: Datos, f: Filtros): Movimiento[] {
   const texto = normalizar(f.texto);
   const cifras = f.texto.replace(/[$.\s]/g, '');
   const cuentas = new Map(datos.cuentas.map((c) => [c.id, c.nombre]));
+  const esTarjeta = new Set(datos.cuentas.filter((c) => c.tipo === 'tarjeta').map((c) => c.id));
+  const enCuenta = (m: Movimiento) => (f.cuentaId === SIN_TARJETAS ? !esTarjeta.has(m.cuentaId)
+    : f.cuentaId === SOLO_TARJETAS ? esTarjeta.has(m.cuentaId) || esTarjeta.has(m.cuentaDestinoId ?? '')
+      : m.cuentaId === f.cuentaId || m.cuentaDestinoId === f.cuentaId);
   return datos.movimientos.filter((m) => {
     if (f.tipo && m.tipo !== f.tipo) return false;
     if (f.categoriaId && m.categoriaId !== f.categoriaId) return false;
-    if (f.cuentaId && m.cuentaId !== f.cuentaId && m.cuentaDestinoId !== f.cuentaId) return false;
+    if (f.cuentaId && !enCuenta(m)) return false;
     if (f.medio && m.medio !== f.medio) return false;
     if (f.comercio && normalizar(m.contraparte) !== normalizar(f.comercio)) return false;
     if (f.etiqueta && !tieneEtiqueta(etiquetasDe(m, datos.movimientos), f.etiqueta)) return false;

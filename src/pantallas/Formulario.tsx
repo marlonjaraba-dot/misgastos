@@ -12,6 +12,7 @@ import { enBogota, fechaCorta, hoy, SIN_HORA, sumarDias } from '../dominio/fecha
 import { CampoEtiquetas } from './Etiquetas';
 import { borradorRecurrente, omitir, siguienteFecha } from '../dominio/recurrentes';
 import { entrePropiasSinGmf, gmfAutomatico, saleDinero } from '../dominio/gmf';
+import { esPagoDeTarjeta } from '../dominio/tarjetas';
 import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
 import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
@@ -53,10 +54,16 @@ function borradorNuevo(datos: Datos, consulta: URLSearchParams): Borrador {
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const reciente = [...datos.movimientos].sort((a, b) => b.creado.localeCompare(a.creado))
     .find((m) => activas.some((c) => c.id === m.cuentaId));
-  const cuenta = activas.find((c) => c.id === (consulta.get('cuenta') ?? vinculo?.cuentaId ?? reciente?.cuentaId)) ?? activas[0];
+  /** Registrar el pago de una tarjeta, desde la cuenta con la que la pagaste la última vez. */
+  const tarjeta = activas.find((c) => c.id === consulta.get('pagar'));
+  const propias = activas.filter((c) => c.tipo !== 'tarjeta');
+  const pagador = tarjeta && (propias.find((c) => c.id === [...datos.movimientos].sort(compararRecientes)
+    .find((m) => m.tipo === 'transferencia' && m.cuentaDestinoId === tarjeta.id && propias.some((p) => p.id === m.cuentaId))?.cuentaId)
+    ?? propias.find((c) => c.tipo === 'banco') ?? propias[0]);
+  const cuenta = pagador ?? activas.find((c) => c.id === (consulta.get('cuenta') ?? vinculo?.cuentaId ?? reciente?.cuentaId)) ?? activas[0];
   return {
-    tipo: vinculo ? 'devolucion' : 'gasto', monto: 0, ...enBogota(), categoriaId: null, contraparte: '',
-    medio: medioPara(cuenta, datos.movimientos), cuentaId: cuenta?.id ?? '', cuentaDestinoId: null, nota: '', cuotas: null,
+    tipo: tarjeta ? 'transferencia' : vinculo ? 'devolucion' : 'gasto', monto: 0, ...enBogota(), categoriaId: null, contraparte: '',
+    medio: medioPara(cuenta, datos.movimientos), cuentaId: cuenta?.id ?? '', cuentaDestinoId: tarjeta?.id ?? null, nota: '', cuotas: null,
     vinculoId: vinculo?.id ?? null, motivoDevolucion: 'comercio', clasePrestamo: 'preste', comision: 0, gmf: 0, fijo: false, etiquetas: [], recurrenteId: null,
   };
 }
@@ -174,6 +181,7 @@ function Editor({ original, datos, consulta, detectado }: {
   ];
   const cuenta = cuentas.find((c) => c.id === b.cuentaId);
   const conCategoria = b.tipo === 'gasto' || b.tipo === 'ingreso';
+  const pagaTarjeta = esPagoDeTarjeta(b, cuentas);
   const categorias = datos.categorias
     .filter((c) => c.tipo === b.tipo && (!c.archivada || c.id === b.categoriaId))
     .sort(porOrden);
@@ -342,7 +350,8 @@ function Editor({ original, datos, consulta, detectado }: {
               <div class="ayuda con-boton">
                 <span>
                   {b.cuentaDestinoId && <strong>{describirTransferencia(cuenta, cuentas.find((c) => c.id === b.cuentaDestinoId))}. </strong>}
-                  Es dinero tuyo que cambia de cuenta: no cuenta como gasto ni ingreso{entrePropiasSinGmf(b, cuentas) && ', y desde 2027 no paga 4x1000'}.
+                  {pagaTarjeta ? 'Cuenta en tus gastos, porque sale de tu cuenta, y baja lo que debes.'
+                    : <>Es dinero tuyo que cambia de cuenta: no cuenta como gasto ni ingreso{entrePropiasSinGmf(b, cuentas) && ', y desde 2027 no paga 4x1000'}.</>}
                 </span>
                 {b.cuentaDestinoId && (
                   <button type="button" class="boton" aria-label="Invertir cuentas"
@@ -441,7 +450,7 @@ function Editor({ original, datos, consulta, detectado }: {
               : <button type="button" class="boton" aria-label="Agregar 4x1000" onClick={() => setGmfPropio(false)}>Agregar</button>}
           </div>
         )}
-        {b.tipo === 'gasto' && (b.cuotas ?? 0) > 1 && <p class="ayuda">La compra cuenta completa hoy; las cuotas quedan como dato.</p>}
+        {b.tipo === 'gasto' && cuenta?.tipo === 'tarjeta' && <p class="ayuda">Queda en tu tarjeta y cuenta en tus gastos cuando la pagues.{(b.cuotas ?? 0) > 1 && ' La deuda sube completa hoy; las cuotas quedan como dato.'}</p>}
 
         <div class="grupo">
           <Campo etiqueta="Fecha" error={errores.fecha}>

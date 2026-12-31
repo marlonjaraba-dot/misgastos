@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { excelExtracto, extractoDelPeriodo, hojasExtracto } from '../src/datos/informe';
 import { columna, crearXlsx } from '../src/datos/xlsx';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
+import { deMisCuentas, deTarjetas } from '../src/dominio/tarjetas';
 import type { Datos } from '../src/dominio/tipos';
 import { datosPrueba, registrar } from './ayudas';
 
@@ -51,9 +52,12 @@ describe('extracto en Excel', () => {
   it('trae ingresos, gastos y transferencias, y suma lo mismo que la app', () => {
     const d = marzo();
     const e = extractoDelPeriodo(d, MARZO);
-    const { ingresos, gastos } = resumir(d.movimientos, MARZO);
+    const { ingresos, gastos } = resumir(deMisCuentas(d), MARZO);
     expect([e.totalIngresos, e.totalGastos]).toEqual([ingresos, gastos]);
-    expect([ingresos, gastos]).toEqual([900_000_00, 45_900_60 + 183_60 + 200_000_00 - 50_000_00 + 400_00 + 2_000_00]);
+    expect([ingresos, gastos]).toEqual([900_000_00, 45_900_60 + 183_60 + 400_00 + 2_000_00]);
+    // La compra con tarjeta va aparte, con su devolución restada.
+    expect(e.totalCompras).toBe(200_000_00 - 50_000_00);
+    expect(extractoDelPeriodo(d, MARZO, 'visa')).toMatchObject({ esTarjeta: true, totalGastos: 150_000_00, totalCompras: 150_000_00 });
     // En orden, el 4x1000 debajo de su compra y la transferencia una vez en cada cuenta.
     expect(e.lineas.map((l) => [l.m.fecha.slice(8), l.cuentaId, l.efecto])).toEqual([
       ['02', 'visa', -200_000_00], ['05', 'banco', -45_900_60], ['05', 'banco', -183_60],
@@ -133,11 +137,12 @@ describe('extracto en Excel', () => {
   it('el resumen cuadra por categoría, por cuenta y por mes', () => {
     const d = marzo();
     const resumen = hojasExtracto(d, ENTERO)[1]!;
-    const { ingresos, gastos } = resumir(d.movimientos, ENTERO);
+    const { ingresos, gastos } = resumir(deMisCuentas(d), ENTERO);
     const tabla = (titulo: string) => { const f = leer(resumen, titulo); const fin = f.findIndex((x) => !x[titulo]); return fin < 0 ? f : f.slice(0, fin); };
     const total = (filas: Array<Record<string, unknown>>, columna: string) => Math.round(filas.reduce((t, f) => t + Number(f[columna] ?? 0), 0) * 100);
     expect(total(tabla('Gastos por categoría'), 'Total')).toBe(gastos);
     expect(total(tabla('Ingresos por categoría'), 'Total')).toBe(ingresos);
+    expect(total(tabla('Compras con tarjeta por categoría'), 'Total')).toBe(resumir(deTarjetas(d), ENTERO).gastos);
     expect(total(tabla('Mes'), 'Ingresos')).toBe(ingresos);
     expect(total(tabla('Mes'), 'Gastos')).toBe(gastos);
     expect(tabla('Mes').map((f) => f.Mes)).toHaveLength(3);

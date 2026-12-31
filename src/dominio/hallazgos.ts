@@ -1,8 +1,9 @@
-import { devueltoPorGasto, normalizar, palabrasComercio } from './calculos';
+import { devueltoPorGasto, normalizar, palabrasComercio, resumir } from './calculos';
 import { esSinClasificar } from './conciliar';
 import { etiquetaComercio, tieneEtiqueta } from './etiquetas';
 import { diasEntre, mesCorto, mesDe, soloMes, sumarMeses, type Rango } from './fechas';
 import { alPeso, formatearPesos } from './montos';
+import { deMisCuentas } from './tarjetas';
 import type { Centavos, Datos, Id, Movimiento } from './tipos';
 
 export type ClaseHallazgo = 'ahorro' | 'categoria' | 'comercio' | 'sube' | 'baja' | 'cobro' | 'pequenas' | 'banco' | 'meta' | 'clasificar';
@@ -106,7 +107,9 @@ export function hallazgos(datos: Datos, hoy: string): Hallazgo[] {
   const sumar = (lista: Movimiento[]) => lista.reduce((s, m) => s + neto(m), 0);
   const total = sumar(gastos);
   if (total <= 0) return [];
-  const ingresos = dentro.reduce((s, m) => (m.tipo === 'ingreso' ? s + m.monto : s), 0);
+  // El ahorro es lo que de verdad queda en tus cuentas: la tarjeta cuenta cuando la pagas.
+  const propios = deMisCuentas(datos);
+  const [ingresos, sale] = meses.map((mes) => resumir(propios, mesDe(mes))).reduce(([a, b], r) => [a + r.ingresos, b + r.gastos], [0, 0]) as [number, number];
   const alMes = (v: Centavos): string => (completos ? `${formatearPesos(alPeso(v / n))} al mes` : `${formatearPesos(alPeso(v))} este mes`);
   const lista: Hallazgo[] = [];
 
@@ -120,14 +123,14 @@ export function hallazgos(datos: Datos, hoy: string): Hallazgo[] {
   }
 
   if (ingresos > 0 && completos) {
-    const queda = ingresos - total;
+    const queda = ingresos - sale;
     const parte = porcentaje(Math.abs(queda), ingresos);
     lista.push(queda >= 0
       ? {
         clave: 'ahorro', clase: 'ahorro', tono: parte >= 10 ? 'bien' : 'ojo', titulo: `Te queda el ${parte}\u00a0% de lo que recibes`,
-        detalle: `Recibes ${alMes(ingresos)} y gastas ${formatearPesos(alPeso(total / n))}.${parte < 10 ? ' Una meta común es guardar al menos el 10\u00a0%.' : ''}`,
+        detalle: `Recibes ${alMes(ingresos)} y gastas ${formatearPesos(alPeso(sale / n))}.${parte < 10 ? ' Una meta común es guardar al menos el 10\u00a0%.' : ''}`,
       }
-      : { clave: 'ahorro', clase: 'ahorro', tono: 'ojo', titulo: `Gastas ${alMes(-queda)} más de lo que recibes`, detalle: `Recibes ${formatearPesos(alPeso(ingresos / n))} y gastas ${formatearPesos(alPeso(total / n))}. Si falta registrar ingresos, agrégalos.` });
+      : { clave: 'ahorro', clase: 'ahorro', tono: 'ojo', titulo: `Gastas ${alMes(-queda)} más de lo que recibes`, detalle: `Recibes ${formatearPesos(alPeso(ingresos / n))} y gastas ${formatearPesos(alPeso(sale / n))}. Si falta registrar ingresos, agrégalos.` });
   }
 
   const { categoriaGmfId, categoriaComisionId } = datos.ajustes;

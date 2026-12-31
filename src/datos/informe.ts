@@ -4,6 +4,7 @@ import { pendientes } from '../dominio/bandeja';
 import { diasEntre, fechaLarga, nombreMes, SIN_HORA, type Rango } from '../dominio/fechas';
 import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_CUENTA, NOMBRE_MEDIO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
 import { porOrden } from '../dominio/operaciones';
+import { deMisCuentas, deTarjetas, esPagoDeTarjeta, PAGO_TARJETA } from '../dominio/tarjetas';
 import { columna, crearXlsx, type Celda, type CeldaExcel, type Estilo, type HojaExcel } from './xlsx';
 
 const enRango = (x: { fecha: string }, r: Rango) => x.fecha >= r.desde && x.fecha <= r.hasta;
@@ -42,14 +43,18 @@ export function extractoDelPeriodo(datos: Datos, rango: Rango, cuentaId: Id | nu
   });
 
   const devuelto = devueltoPorGasto(datos.movimientos);
-  const propios = datos.movimientos.filter((m) => enRango(m, rango) && (!cuentaId || m.cuentaId === cuentaId));
-  /** Una devolución reduce su gasto original, igual que en Inicio. */
+  const esTarjeta = datos.cuentas.some((c) => c.id === cuentaId && c.tipo === 'tarjeta');
+  const delRango = (lista: Movimiento[]) => lista.filter((m) => enRango(m, rango) && (!cuentaId || m.cuentaId === cuentaId));
+  const compras = delRango(deTarjetas(datos)).filter((m) => m.tipo === 'gasto');
+  /** Igual que en Inicio: la tarjeta cuenta como gasto cuando se paga, y sus compras van aparte. */
+  const propios = esTarjeta ? compras : delRango(deMisCuentas(datos));
+  /** Una devolución reduce su gasto original. */
   const neto = (m: Movimiento) => m.monto - (m.tipo === 'gasto' ? (devuelto.get(m.id) ?? 0) : 0);
   const de = (tipo: Categoria['tipo']) => propios.filter((m) => m.tipo === tipo);
   const sumar = (lista: Movimiento[]) => lista.reduce((t, m) => t + neto(m), 0);
   const [ingresos, gastos] = [de('ingreso'), de('gasto')];
   return {
-    lineas, neto, sumar, ingresos, gastos, totalIngresos: sumar(ingresos), totalGastos: sumar(gastos),
+    lineas, neto, sumar, ingresos, gastos, compras, esTarjeta, totalIngresos: sumar(ingresos), totalGastos: sumar(gastos), totalCompras: sumar(compras),
     cuentas: [...porCuenta.values()].filter((c) => (cuentaId ? c.cuenta.id === cuentaId : !c.cuenta.archivada || c.lineas > 0)),
     /** La comisión y el 4x1000 no son otro movimiento: van con el que los originó. */
     cantidad: new Set(lineas.map(({ m }) => (m.cargo && m.vinculoId) || m.id)).size,
@@ -61,11 +66,11 @@ const COLUMNAS: Array<[titulo: string, ancho: number]> = [
   ['Fecha', 12], ['Hora', 8], ['Descripción', 32], ['Categoría', 24], ['Cuenta', 20], ['Entrada', 17], ['Salida', 17], ['Saldo', 17],
   ['Tipo', 20], ['Medio de pago', 15], ['Etiquetas', 20], ['Cuotas', 9], ['Gasto fijo', 11], ['Nota', 36], ['Registrado con', 23],
 ];
-const CIFRAS = ['Fecha', 'Hora', 'Entrada', 'Salida', 'Saldo', 'Cuotas', 'Total', 'Parte', 'Cantidad', 'Saldo anterior', 'Entradas', 'Salidas', 'Saldo final', 'Ingresos', 'Gastos', 'Balance'];
+const CIFRAS = ['Fecha', 'Hora', 'Entrada', 'Salida', 'Saldo', 'Cuotas', 'Total', 'Parte', 'Cantidad', 'Saldo anterior', 'Entradas', 'Salidas', 'Saldo final', 'Ingresos', 'Gastos', 'Balance', 'Compras'];
 const encabezado = (...t: string[]): Celda[] => t.map((valor, i) => ({ valor, estilo: CIFRAS.includes(valor) && (i > 0 || valor === 'Fecha') ? 'encabezadoCifra' : 'encabezado' }));
 
 export function hojasExtracto(datos: Datos, rango: Rango, cuentaId: Id | null = null): HojaExcel[] {
-  const { lineas, cuentas: delPeriodo, neto, sumar, ingresos, gastos, totalIngresos, totalGastos, cantidad, porClasificar } = extractoDelPeriodo(datos, rango, cuentaId);
+  const { lineas, cuentas: delPeriodo, neto, sumar, ingresos, gastos, compras, esTarjeta, totalIngresos, totalGastos, totalCompras, cantidad, porClasificar } = extractoDelPeriodo(datos, rango, cuentaId);
   const cuentas = new Map(datos.cuentas.map((c) => [c.id, c]));
   const categorias = new Map(datos.categorias.map((c) => [c.id, c.nombre]));
   const porId = new Map(datos.movimientos.map((m) => [m.id, m]));
@@ -85,7 +90,8 @@ export function hojasExtracto(datos: Datos, rango: Rango, cuentaId: Id | null = 
   const corresponde = ({ m, efecto }: Linea): [string, string] => {
     switch (m.tipo) {
       case 'transferencia': return [
-        efecto < 0 ? (m.cuentaDestinoId ? `Transferencia a ${nombre(m.cuentaDestinoId)}` : NOMBRE_TIPO.transferencia) : `Transferencia desde ${nombre(m.cuentaId)}`,
+        esPagoDeTarjeta(m, datos.cuentas) ? (efecto < 0 ? `Pago de ${nombre(m.cuentaDestinoId)}` : `Pago desde ${nombre(m.cuentaId)}`)
+          : efecto < 0 ? (m.cuentaDestinoId ? `Transferencia a ${nombre(m.cuentaDestinoId)}` : NOMBRE_TIPO.transferencia) : `Transferencia desde ${nombre(m.cuentaId)}`,
         describirTransferencia(cuentas.get(m.cuentaId), cuentas.get(m.cuentaDestinoId ?? '')),
       ];
       case 'devolucion': return [m.contraparte || porId.get(m.vinculoId ?? '')?.contraparte || NOMBRE_TIPO.devolucion, NOMBRE_MOTIVO[m.motivoDevolucion ?? 'comercio']];
@@ -133,13 +139,13 @@ export function hojasExtracto(datos: Datos, rango: Rango, cuentaId: Id | null = 
   };
   const porCategoria = (nombreTabla: string, lista: Movimiento[], total: Centavos): Celda[][] => (lista.length ? [
     [], encabezado(nombreTabla, 'Total', 'Parte', 'Cantidad'),
-    ...[...agrupar(lista, (m) => categorias.get(m.categoriaId ?? '') ?? 'Sin categoría')]
+    ...[...agrupar(lista, (m) => (m.categoriaId === PAGO_TARJETA ? m.contraparte : categorias.get(m.categoriaId ?? '') ?? 'Sin categoría'))]
       .map(([n, ms]) => ({ n, suma: sumar(ms), cantidad: ms.length })).sort((a, b) => b.suma - a.suma)
       .map(({ n, suma: s, cantidad: c }): Celda[] => [n, pesos(s), { valor: total ? s / total : 0, estilo: 'porcentaje' }, c]),
   ] : []);
   const meses = [...agrupar([...ingresos, ...gastos], (m) => m.fecha.slice(0, 7))].sort(([a], [b]) => a.localeCompare(b)).map(([mes, ms]): Celda[] => {
     const [entra, sale] = (['ingreso', 'gasto'] as const).map((t) => ms.filter((m) => m.tipo === t).reduce((s, m) => s + neto(m), 0)) as [number, number];
-    return [nombreMes(`${mes}-01`), pesos(entra), pesos(sale), pesos(entra - sale)];
+    return esTarjeta ? [nombreMes(`${mes}-01`), pesos(sale)] : [nombreMes(`${mes}-01`), pesos(entra), pesos(sale), pesos(entra - sale)];
   });
   const sinTarjetas = delPeriodo.filter((c) => c.cuenta.tipo !== 'tarjeta');
   const saldosDe = (rotulo: Celda, lista: CuentaDelPeriodo[], estilo?: Estilo): Celda[] =>
@@ -157,9 +163,15 @@ export function hojasExtracto(datos: Datos, rango: Rango, cuentaId: Id | null = 
       nombre: 'Resumen', anchos: [34, 18, 18, 18, 18],
       filas: [
         [{ valor: 'Resumen', estilo: 'titulo' }], [titulo], [],
-        ['Ingresos', pesos(totalIngresos, 'dineroEntra')],
-        ['Gastos', pesos(totalGastos)],
-        [{ valor: 'Balance', estilo: 'fuerte' }, pesos(totalIngresos - totalGastos, 'dineroFuerte')],
+        ...(esTarjeta ? [
+          ['Compras', pesos(totalCompras)],
+          ['Pagos y devoluciones', pesos(delPeriodo.reduce((t, c) => t + c.entradas, 0), 'dineroEntra')],
+        ] as Celda[][] : [
+          ['Ingresos', pesos(totalIngresos, 'dineroEntra')],
+          ['Gastos', pesos(totalGastos)],
+          [{ valor: 'Balance', estilo: 'fuerte' }, pesos(totalIngresos - totalGastos, 'dineroFuerte')],
+          ...(compras.length ? [['Compras con tarjeta de crédito', pesos(totalCompras), 'Aparte: cuentan en Gastos cuando pagas la tarjeta.']] : []),
+        ] as Celda[][]),
         ['Cantidad de movimientos', cantidad],
         ...(porClasificar ? [['Sin incluir: movimientos por clasificar', porClasificar]] : []),
         [], encabezado('Cuenta', 'Saldo anterior', 'Entradas', 'Salidas', 'Saldo final'),
@@ -167,9 +179,10 @@ export function hojasExtracto(datos: Datos, rango: Rango, cuentaId: Id | null = 
         ...(sinTarjetas.length > 1 ? [saldosDe({ valor: sinTarjetas.length < delPeriodo.length ? 'Total sin tarjetas de crédito' : 'Total', estilo: 'fuerte' }, sinTarjetas, 'dineroFuerte')] : []),
         ['Entradas y salidas incluyen transferencias entre tus cuentas, préstamos, devoluciones y ajustes de saldo.'],
         ['Los saldos se calculan desde el de hoy con lo anotado. Si falta algo por anotar, pueden no coincidir con el banco.'],
-        ...porCategoria('Gastos por categoría', gastos, totalGastos),
+        ...(esTarjeta ? [] : porCategoria('Gastos por categoría', gastos, totalGastos)),
+        ...porCategoria('Compras con tarjeta por categoría', compras, totalCompras),
         ...porCategoria('Ingresos por categoría', ingresos, totalIngresos),
-        ...(meses.length > 1 ? [[], encabezado('Mes', 'Ingresos', 'Gastos', 'Balance'), ...meses] : []),
+        ...(meses.length > 1 ? [[], esTarjeta ? encabezado('Mes', 'Compras') : encabezado('Mes', 'Ingresos', 'Gastos', 'Balance'), ...meses] : []),
       ],
     },
   ];

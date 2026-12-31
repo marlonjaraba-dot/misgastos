@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { Search, SlidersHorizontal } from 'lucide-preact';
 import { devueltoPorGasto, plegarCargos, resumir } from '../dominio/calculos';
 import { mismaEtiqueta, resumirEtiquetas } from '../dominio/etiquetas';
+import { deMisCuentas, deTarjetas } from '../dominio/tarjetas';
 import { etiquetaDia } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nombres';
@@ -10,7 +11,7 @@ import { MEDIOS, TIPOS_MOVIMIENTO, type Movimiento } from '../dominio/tipos';
 import { useDatos } from '../datos/tienda';
 import { CampoMonto, CampoTexto, Encabezado, Hoja, Selector, Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
-import { filtrar, SIN_FILTROS, type Filtros } from '../ui/filtros';
+import { filtrar, SIN_FILTROS, SIN_TARJETAS, SOLO_TARJETAS, type Filtros } from '../ui/filtros';
 
 /** Se conservan al abrir un movimiento y volver a la lista. */
 let guardados = SIN_FILTROS;
@@ -40,15 +41,19 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
   const { texto, ...otros } = filtros;
   const activos = Object.values(otros).filter(Boolean).length;
 
+  const { propios, compras } = useMemo(() => ({ propios: deMisCuentas(datos), compras: deTarjetas(datos) }), [datos]);
+  const conTarjetas = datos.cuentas.some((c) => c.tipo === 'tarjeta');
+  /** Igual que en Inicio: lo que salió de tus cuentas por un lado y lo comprado con tarjeta por el otro. */
   const totales = useMemo(() => {
-    let ingresos = 0;
-    let gastos = 0;
-    for (const m of encontrados) {
-      if (m.tipo === 'ingreso') ingresos += m.monto;
-      if (m.tipo === 'gasto') gastos += m.monto - (devuelto.get(m.id) ?? 0);
-    }
-    return { ingresos, gastos };
-  }, [encontrados, devuelto]);
+    const ids = new Set(encontrados.map((m) => m.id));
+    const sumar = (lista: Movimiento[], tipo: 'gasto' | 'ingreso') => lista
+      .reduce((t, m) => (ids.has(m.id) && m.tipo === tipo ? t + m.monto - (tipo === 'gasto' ? (devuelto.get(m.id) ?? 0) : 0) : t), 0);
+    const [gastos, tarjeta, ingresos] = [sumar(propios, 'gasto'), sumar(compras, 'gasto'), sumar(propios, 'ingreso')];
+    return [
+      (gastos !== 0 || !tarjeta) && `Gastos ${formatearPesos(gastos)}`, tarjeta > 0 && `Compras con tarjeta ${formatearPesos(tarjeta)}`,
+      (ingresos > 0 || !tarjeta) && `Ingresos ${formatearPesos(ingresos)}`,
+    ].filter(Boolean).join(' · ');
+  }, [encontrados, devuelto, propios, compras]);
 
   return (
     <main class="pantalla">
@@ -68,7 +73,7 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
 
       {(texto || activos > 0) && (
         <p class="conteo">
-          <span>{lista.length === 1 ? '1 movimiento' : `${lista.length} movimientos`} · Gastos {formatearPesos(totales.gastos)} · Ingresos {formatearPesos(totales.ingresos)}</span>
+          <span>{lista.length === 1 ? '1 movimiento' : `${lista.length} movimientos`} · {totales}</span>
           <button type="button" class="enlace" onClick={() => cambiar(SIN_FILTROS)}>Quitar filtros</button>
         </p>
       )}
@@ -80,7 +85,7 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
         </Vacio>
       )}
       {[...dias].map(([fecha, movimientos]) => {
-        const gasto = resumir(datos.movimientos, { desde: fecha, hasta: fecha }).gastos;
+        const gasto = resumir(propios, { desde: fecha, hasta: fecha }).gastos;
         return (
           <section key={fecha}>
             <div class="seccion dia">
@@ -110,7 +115,10 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
                 opciones={etiquetas.map((e) => ({ valor: e, texto: e }))} />
             )}
             <Selector etiqueta="Cuenta" vacio="Todas" valor={filtros.cuentaId} onCambio={(cuentaId) => cambiar({ cuentaId })}
-              opciones={[...datos.cuentas].sort(porOrden).map((c) => ({ valor: c.id, texto: c.nombre }))} />
+              opciones={[
+                ...(conTarjetas ? [{ valor: SIN_TARJETAS, texto: 'Mis cuentas, sin tarjetas' }, { valor: SOLO_TARJETAS, texto: 'Tarjetas de crédito' }] : []),
+                ...[...datos.cuentas].sort(porOrden).map((c) => ({ valor: c.id, texto: c.nombre })),
+              ]} />
             <Selector etiqueta="Medio" vacio="Todos" valor={filtros.medio} onCambio={(medio) => cambiar({ medio })}
               opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />
             {filtros.comercio && <CampoTexto etiqueta="Comercio" value={filtros.comercio} onCambio={(comercio) => cambiar({ comercio })} />}

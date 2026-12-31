@@ -39,8 +39,9 @@ Cómo cuenta cada cosa:
 
 | Movimiento | Qué hace |
 | --- | --- |
-| Transferencia propia, retiro de cajero, pago de tarjeta | Cambia saldos. No es gasto ni ingreso |
-| Compra a cuotas | Cuenta completa en la fecha de compra. Las cuotas son un dato |
+| Transferencia propia, retiro de cajero | Cambia saldos. No es gasto ni ingreso |
+| Compra con tarjeta de crédito | Sube lo que debes. No baja tus cuentas ni suma en Gastos hasta que pagas. A cuotas, la deuda sube completa el día de la compra y las cuotas son un dato |
+| Pago de la tarjeta de crédito | Sale de tu cuenta, baja lo que debes y suma en Gastos ese día |
 | Devolución, o alguien me pagó su parte | Reduce el gasto original, en el mes de ese gasto |
 | Préstamo | Cambia saldos y muestra quién debe a quién |
 | 4x1000 | Se suma solo a lo que sale de un banco o una billetera, al centavo. Se puede quitar en un movimiento |
@@ -48,6 +49,16 @@ Cómo cuenta cada cosa:
 | Cuenta exenta de 4x1000 | No lo cobra hasta 350 UVT al mes, o 65 UVT en un depósito de bajo monto. Después lo cobra solo sobre lo que pase |
 | Comisión | Se guarda como un gasto ligado al movimiento |
 | Ajuste de saldo | Iguala la cuenta con la realidad. No es gasto ni ingreso |
+
+### Tarjetas de crédito
+
+Van aparte, en **Cuentas → Tarjetas de crédito**. Cada una muestra lo que debes, el cupo disponible si escribiste el total, las compras y los pagos del mes.
+
+- **Gastos es lo que sale de tus cuentas**, en Inicio, Movimientos, Estadísticas y el Excel. Por eso una compra con tarjeta cuenta cuando la pagas, y nunca dos veces.
+- En **Estadísticas**, **Tarjeta** muestra en qué compraste con ella.
+- El **presupuesto** sí descuenta la compra el mismo día, para avisarte antes de que llegue el cobro. El pago no descuenta otra vez.
+- Si alguien te devuelve en tu cuenta su parte de una compra con tarjeta, resta de Gastos ese día.
+- El cupo es el que tú escribes. El banco puede mostrar otro si hay compras en trámite, intereses o cuotas de manejo sin anotar.
 
 ### Tope exento del 4x1000
 

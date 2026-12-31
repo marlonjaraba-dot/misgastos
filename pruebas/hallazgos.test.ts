@@ -58,6 +58,12 @@ describe('hallazgos', () => {
     expect(espacios(buscar(tres, 'ahorro')!.titulo)).toBe('Te queda el 34 % de lo que recibes');
     const sinPlata = varios(tres, ['03', '04', '05'].map((m) => ({ monto: 1_000_000_00, fecha: `2026-${m}-25`, categoriaId: 'cat-ocio' })));
     expect(buscar(sinPlata, 'ahorro')).toMatchObject({ tono: 'ojo', titulo: 'Gastas $330.000 al mes más de lo que recibes' });
+    // Comprar con tarjeta no baja lo que te queda; pagarla, sí. En qué compraste se sigue contando.
+    const conTarjeta = varios(tres, ['03', '04', '05'].map((m) => ({ monto: 300_000_00, fecha: `2026-${m}-15`, cuentaId: 'visa', categoriaId: 'cat-ropa' })));
+    expect(buscar(conTarjeta, 'ahorro')).toEqual(buscar(tres, 'ahorro'));
+    expect(buscar(conTarjeta, 'categoria')!.titulo).not.toBe(buscar(tres, 'categoria')!.titulo);
+    const pagada = varios(conTarjeta, ['03', '04', '05'].map((m) => ({ tipo: 'transferencia' as const, monto: 200_000_00, fecha: `2026-${m}-25`, cuentaDestinoId: 'visa' })));
+    expect(espacios(buscar(pagada, 'ahorro')!.titulo)).toBe('Te queda el 24 % de lo que recibes');
   });
 
   it('avisa lo que subió frente a lo normal y cuánto se ahorra al bajarlo', () => {

@@ -56,7 +56,7 @@ export function Hallazgos() {
               </section>
             );
           })}
-          <p class="ayuda">La app hace estas cuentas en tu iPhone, con lo que registraste. Son una guía, no asesoría financiera.</p>
+          <p class="ayuda">{datos.cuentas.some((c) => c.tipo === 'tarjeta') && 'Aquí también cuenta lo que compras con tarjeta de crédito. '}La app hace estas cuentas en tu iPhone, con lo que registraste. Son una guía, no asesoría financiera.</p>
         </>
       )}
     </main>

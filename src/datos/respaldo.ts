@@ -104,7 +104,8 @@ function validar(crudos: Crudos): Datos {
 
   crudos.cuentas!.forEach((c, i) => revisar(
     texto(c.nombre) && en(TIPOS_CUENTA, c.tipo) && esMontoValido(c.saldoInicial) && en(COLORES, c.color) &&
-      Number.isFinite(c.orden) && typeof c.archivada === 'boolean' && typeof c.exentaGmf === 'boolean' && ['undefined', 'boolean'].includes(typeof c.bajoMonto) && texto(c.creado),
+      Number.isFinite(c.orden) && typeof c.archivada === 'boolean' && typeof c.exentaGmf === 'boolean' && ['undefined', 'boolean'].includes(typeof c.bajoMonto) &&
+      (c.cupo === undefined || nuloO(c.cupo, (x) => esMontoValido(x) && (x as number) > 0)) && texto(c.creado),
     `cuenta ${i + 1}`));
   crudos.categorias!.forEach((c, i) => revisar(
     texto(c.nombre) && en(['gasto', 'ingreso'], c.tipo) && texto(c.icono) && en(COLORES, c.color) &&

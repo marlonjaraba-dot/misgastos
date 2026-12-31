@@ -7,15 +7,19 @@ import { agrupar, compararMes, primerMes, resumirMeses, type Agrupacion, type Gr
 import { hoy, mesCorto, mesDe, nombreMes, soloMes, sumarMeses } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { gastoFijo } from '../dominio/presupuesto';
-import type { TipoCategoria } from '../dominio/tipos';
+import { deMisCuentas, deTarjetas, flujo, PAGO_TARJETA } from '../dominio/tarjetas';
 import { useDatos } from '../datos/tienda';
 import { Encabezado, Segmentado, Vacio } from '../ui/basicos';
+import { SIN_TARJETAS, SOLO_TARJETAS } from '../ui/filtros';
 import { Ficha } from '../ui/iconos';
 import { AvisoHallazgos } from './Hallazgos';
 
 type Vista = Agrupacion | 'mes';
+/** Lo que sale de tus cuentas, las compras con tarjeta de crédito, o lo que recibes. */
+type Que = 'gasto' | 'tarjeta' | 'ingreso';
+const NOMBRE_QUE: Record<Que, string> = { gasto: 'Gastos', tarjeta: 'Compras con tarjeta', ingreso: 'Ingresos' };
 /** Se conservan al abrir un detalle y volver. El mes solo durante la sesión. */
-let guardado: { mes: string | null; tipo: TipoCategoria; vista: Vista } = { mes: null, tipo: 'gasto', vista: 'categoria' };
+let guardado: { mes: string | null; tipo: Que; vista: Vista } = { mes: null, tipo: 'gasto', vista: 'categoria' };
 
 const MESES = 6;
 const VISIBLES = 8;
@@ -26,7 +30,9 @@ export function Estadisticas() {
   const [estado, setEstado] = useState(guardado);
   const [todos, setTodos] = useState(false);
   const cambiar = (parcial: Partial<typeof guardado>) => { guardado = { ...estado, ...parcial }; setEstado(guardado); setTodos(false); };
-  const { tipo, vista } = estado;
+  const { vista } = estado;
+  const tarjetas = datos.cuentas.filter((c) => c.tipo === 'tarjeta');
+  const tipo = estado.tipo === 'tarjeta' && !tarjetas.length ? 'gasto' : estado.tipo;
   const actual = mesDe(dia).desde;
   const mes = estado.mes ?? actual;
   const primero = useMemo(() => primerMes(datos.movimientos, dia), [datos, dia]);
@@ -35,12 +41,13 @@ export function Estadisticas() {
 
   const { comparacion, total, anterior, fijos, meses, grupos } = useMemo(() => {
     const c = compararMes(mes, dia);
-    const de = (r: { ingresos: number; gastos: number }) => (tipo === 'gasto' ? r.gastos : r.ingresos);
+    const lista = tipo === 'tarjeta' ? deTarjetas(datos) : deMisCuentas(datos);
+    const de = (r: { ingresos: number; gastos: number }) => (tipo === 'ingreso' ? r.ingresos : r.gastos);
     return {
-      comparacion: c, total: de(resumir(datos.movimientos, c.actual)), anterior: de(resumir(datos.movimientos, c.anterior)),
-      fijos: gastoFijo(datos.movimientos, c.actual),
-      meses: resumirMeses(datos.movimientos, fin, MESES).map((m) => ({ ...m, valor: de(m) })),
-      grupos: vista === 'mes' ? [] : agrupar(datos.movimientos, tipo, vista, c),
+      comparacion: c, total: de(resumir(lista, c.actual)), anterior: de(resumir(lista, c.anterior)),
+      fijos: gastoFijo(lista, c.actual),
+      meses: resumirMeses(lista, fin, MESES).map((m) => ({ ...m, valor: de(m) })),
+      grupos: vista === 'mes' ? [] : agrupar(lista, tipo === 'ingreso' ? 'ingreso' : 'gasto', vista, c),
     };
   }, [datos, dia, mes, tipo, vista, fin]);
 
@@ -48,7 +55,7 @@ export function Estadisticas() {
   const previo = soloMes(comparacion.anterior.desde);
   const hayPrevio = comparacion.anterior.desde >= primero;
   const cambio = total - anterior;
-  const bueno = tipo === 'gasto' ? cambio < 0 : cambio > 0;
+  const bueno = tipo !== 'ingreso' ? cambio < 0 : cambio > 0;
   const porClasificar = pendientes(datos).length;
   const deExtractos = datos.movimientos.filter((m) => esSinClasificar(m.categoriaId)).length;
   const mayor = grupos[0]?.total ?? 1;
@@ -65,14 +72,15 @@ export function Estadisticas() {
   return (
     <main class="pantalla">
       <Encabezado titulo="Estadísticas" atras="" />
-      <Segmentado etiqueta="Qué ver" valor={tipo} onCambio={(t) => cambiar({ tipo: t })} opciones={[{ valor: 'gasto', texto: 'Gastos' }, { valor: 'ingreso', texto: 'Ingresos' }]} />
+      <Segmentado etiqueta="Qué ver" valor={tipo} onCambio={(t) => cambiar({ tipo: t })} opciones={[{ valor: 'gasto', texto: 'Gastos' }, ...(tarjetas.length ? [{ valor: 'tarjeta' as const, texto: 'Tarjeta' }] : []), { valor: 'ingreso', texto: 'Ingresos' }]} />
 
-      <section class="mes-grafica" aria-label={`${tipo === 'gasto' ? 'Gastos' : 'Ingresos'} de ${nombreMes(mes)}`}>
+      <section class="mes-grafica" aria-label={`${NOMBRE_QUE[tipo]} de ${nombreMes(mes)}`}>
         <div class="mes-cabeza">
           <button type="button" class="icono" aria-label="Mes anterior" disabled={mes <= primero} onClick={() => cambiar({ mes: sumarMeses(mes, -1) })}><ChevronLeft size={24} /></button>
           <h2>{nombreMes(mes)}</h2>
           <button type="button" class="icono" aria-label="Mes siguiente" disabled={mes >= actual} onClick={() => cambiar({ mes: sumarMeses(mes, 1) })}><ChevronRight size={24} /></button>
         </div>
+        {tarjetas.length > 0 && <p class="ayuda centrado">{tipo === 'gasto' ? 'Salió de tus cuentas' : tipo === 'tarjeta' ? 'Compraste con tarjeta' : 'Entró a tus cuentas'}</p>}
         <p class="mes-total cifra">{formatearPesos(total)}</p>
         <p class="mes-cambio">
           {!hayPrevio ? <span>Sin datos de {previo} para comparar</span>
@@ -92,35 +100,35 @@ export function Estadisticas() {
             </button>
           ))}
         </div>
-        {tipo === 'gasto' && fijos > 0 && <p class="ayuda centrado">Fijos {formatearPesos(fijos)} · Lo demás {formatearPesos(total - fijos)}</p>}
+        {tipo !== 'ingreso' && fijos > 0 && <p class="ayuda centrado">Fijos {formatearPesos(fijos)} · Lo demás {formatearPesos(total - fijos)}</p>}
       </section>
 
       <AvisoHallazgos />
 
       <Segmentado etiqueta="Agrupar por" valor={vista} onCambio={(v) => cambiar({ vista: v })}
-        opciones={[{ valor: 'categoria', texto: 'Categoría' }, { valor: 'comercio', texto: tipo === 'gasto' ? 'Comercio' : 'Persona' }, { valor: 'etiqueta', texto: 'Etiqueta' }, { valor: 'mes', texto: 'Meses' }]} />
+        opciones={[{ valor: 'categoria', texto: 'Categoría' }, { valor: 'comercio', texto: tipo === 'ingreso' ? 'Persona' : 'Comercio' }, { valor: 'etiqueta', texto: 'Etiqueta' }, { valor: 'mes', texto: 'Meses' }]} />
 
       {vista === 'mes' ? (
         <div class="tabla">
           <table>
-            <thead><tr><th scope="col">Mes</th><th scope="col">Ingresos</th><th scope="col">Gastos</th><th scope="col">Balance</th></tr></thead>
+            <thead><tr><th scope="col">Mes</th>{(tipo === 'tarjeta' ? ['Compras', 'Pagos'] : ['Ingresos', 'Gastos', 'Balance']).map((t) => <th key={t} scope="col">{t}</th>)}</tr></thead>
             <tbody>
               {[...meses].reverse().filter((m) => m.mes >= primero).map((m) => (
-                <tr key={m.mes}><th scope="row">{mesCorto(m.mes)} {m.mes.slice(2, 4)}</th><td class="cifra">{formatearPesos(m.ingresos)}</td><td class="cifra">{formatearPesos(m.gastos)}</td><td class="cifra">{formatearPesos(m.balance)}</td></tr>
+                <tr key={m.mes}><th scope="row">{mesCorto(m.mes)} {m.mes.slice(2, 4)}</th>{(tipo === 'tarjeta' ? [m.gastos, flujo(tarjetas, datos.movimientos, mesDe(m.mes)).entra] : [m.ingresos, m.gastos, m.balance]).map((v, i) => <td key={i} class="cifra">{formatearPesos(v)}</td>)}</tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : grupos.length === 0 ? (
-        <Vacio><p>{tipo === 'gasto' ? 'No hay gastos' : 'No hay ingresos'}{vista === 'etiqueta' && ' con etiqueta'} en {soloMes(mes)}.</p></Vacio>
+        <Vacio><p>No hay {NOMBRE_QUE[tipo].toLowerCase()}{vista === 'etiqueta' && ' con etiqueta'} en {soloMes(mes)}.</p></Vacio>
       ) : (
         <div class="grupo">
-          {lista.map((g) => <Barra key={g.clave} g={g} total={total} mayor={mayor} vista={vista} previo={hayPrevio ? mesCorto(comparacion.anterior.desde) : null} rango={comparacion.actual} tipo={tipo} />)}
+          {lista.map((g) => <Barra key={g.clave} g={g} total={total} mayor={mayor} vista={vista} previo={hayPrevio ? mesCorto(comparacion.anterior.desde) : null} rango={comparacion.actual} tipo={tipo} conTarjetas={tarjetas.length > 0} />)}
         </div>
       )}
       {grupos.length > lista.length && <button type="button" class="boton ancho" onClick={() => setTodos(true)}>Ver los {grupos.length}</button>}
       <p class="ayuda">
-        {vista === 'etiqueta' && 'Lo que tiene varias etiquetas cuenta en cada una. '}Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.
+        {vista === 'etiqueta' && 'Lo que tiene varias etiquetas cuenta en cada una. '}{tipo === 'tarjeta' ? 'No bajan tus cuentas hasta que pagas la tarjeta. Las devoluciones ya están restadas.' : <>{tipo === 'gasto' && tarjetas.length > 0 && 'Lo que compras con tarjeta está en Tarjeta, y aquí cuenta cuando la pagas. '}Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.</>}
         {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}
         {deExtractos > 0 && <> De tus extractos {deExtractos === 1 ? 'hay 1 movimiento' : `hay ${deExtractos} movimientos`} <a href="#/extractos/clasificar">sin clasificar</a>.</>}
       </p>
@@ -128,17 +136,21 @@ export function Estadisticas() {
   );
 }
 
-function Barra({ g, total, mayor, vista, previo, rango, tipo }: {
-  g: Grupo; total: number; mayor: number; vista: Agrupacion; previo: string | null; rango: { desde: string; hasta: string }; tipo: TipoCategoria;
+function Barra({ g, total, mayor, vista, previo, rango, tipo, conTarjetas }: {
+  g: Grupo; total: number; mayor: number; vista: Agrupacion; previo: string | null; rango: { desde: string; hasta: string }; tipo: Que; conTarjetas: boolean;
 }) {
   const datos = useDatos();
   const categoria = vista === 'categoria' ? datos.categorias.find((c) => c.id === g.clave) : undefined;
-  const nombre = vista === 'categoria' ? categoria?.nombre ?? 'Sin categoría' : g.nombre || (tipo === 'gasto' ? 'Sin comercio' : 'Sin nombre');
-  const filtro = new URLSearchParams({ tipo, ...rango, ...(vista === 'categoria' ? { categoriaId: g.clave } : { [vista]: g.nombre }) });
+  const esPago = g.clave.startsWith(PAGO_TARJETA);
+  const nombre = esPago && vista === 'categoria' ? 'Pago de tarjeta' : vista === 'categoria' ? categoria?.nombre ?? 'Sin categoría' : g.nombre || (tipo === 'ingreso' ? 'Sin nombre' : 'Sin comercio');
+  const filtro = new URLSearchParams({
+    tipo: tipo === 'ingreso' ? 'ingreso' : 'gasto', ...rango, ...(conTarjetas && { cuentaId: tipo === 'tarjeta' ? SOLO_TARJETAS : SIN_TARJETAS }), ...(vista === 'categoria' ? { categoriaId: g.clave } : { [vista]: g.nombre }),
+  });
   const cambio = g.total - g.anterior;
   const contenido = (
     <>
       {categoria && <Ficha icono={categoria.icono} color={categoria.color} tam={36} />}
+      {esPago && vista === 'categoria' && <Ficha icono="tarjeta" color="naranja" tam={36} />}
       <span class="fila-texto">
         <span class="fila-doble"><strong>{nombre}</strong><b class="cifra">{formatearPesos(g.total)}</b></span>
         <span class="barra-dato" aria-hidden="true"><i style={{ width: `${Math.max(1, (g.total * 100) / mayor)}%` }} /></span>
@@ -147,5 +159,5 @@ function Barra({ g, total, mayor, vista, previo, rango, tipo }: {
     </>
   );
   // Sin comercio no hay un filtro exacto que mostrar.
-  return g.clave ? <a class="fila alta" href={`#/movimientos?${filtro}`}>{contenido}</a> : <div class="fila alta">{contenido}</div>;
+  return g.clave ? <a class="fila alta" href={esPago ? '#/tarjetas' : `#/movimientos?${filtro}`}>{contenido}</a> : <div class="fila alta">{contenido}</div>;
 }

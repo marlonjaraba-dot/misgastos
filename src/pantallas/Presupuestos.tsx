@@ -75,6 +75,7 @@ export function Presupuestos() {
       {general && (
         <p class="ayuda">
           {fijos > 0 ? `Aparte van ${formatearPesos(fijos)} en gastos fijos, que no descuentan.` : 'Marca un gasto como fijo para que no descuente de aquí.'}
+          {datos.cuentas.some((c) => c.tipo === 'tarjeta' && !c.archivada) && ' Lo que compras con tarjeta descuenta el mismo día, para avisarte a tiempo. El pago no descuenta otra vez.'}
           {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}
         </p>
       )}

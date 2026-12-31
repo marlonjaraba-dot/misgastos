@@ -41,7 +41,7 @@ describe('saldos', () => {
 });
 
 describe('transferencias propias', () => {
-  it('un retiro y el pago de la tarjeta mueven saldo y no son gasto ni ingreso', () => {
+  it('un retiro y el pago de la tarjeta mueven el saldo de las dos cuentas', () => {
     let { datos } = registrar(datosPrueba(), { tipo: 'transferencia', monto: 100_000_00, cuentaDestinoId: 'cta-efectivo' });
     datos = registrar(datos, { tipo: 'transferencia', monto: 200_000_00, cuentaDestinoId: 'visa' }).datos;
     expect(saldo(datos, 'banco')).toBe(700_000_00);

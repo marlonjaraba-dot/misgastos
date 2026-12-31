@@ -31,7 +31,8 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
   if (guiando) return <Empezar />;
   switch (seccion) {
     case 'movimientos': return <Movimientos key={consulta.toString()} consulta={consulta} />;
-    case 'cuentas': return <Cuentas key={id ?? ''} crear={id === 'nueva'} />;
+    case 'cuentas': return <Cuentas key={id ?? ''} apartado="cuentas" crear={id === 'nueva'} />;
+    case 'tarjetas': return <Cuentas key="tarjetas" apartado="tarjetas" />;
     case 'cuenta': return <DetalleCuenta key={id} id={id ?? ''} />;
     case 'presupuesto': return <Presupuestos />;
     case 'recurrentes': return <Recurrentes key={consulta.get('desde')} desde={consulta.get('desde')} />;
@@ -58,7 +59,7 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
 const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size?: number }>; secciones: Array<string | undefined> }> = [
   { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas', 'hallazgos'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
-  { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta'] },
+  { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta', 'tarjetas'] },
   { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'probar-sms'] },
 ];
 

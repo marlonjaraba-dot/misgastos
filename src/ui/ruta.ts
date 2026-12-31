@@ -24,12 +24,15 @@ function leer(): Ruta {
 
 export const ir = (ruta: string): void => { location.hash = `#/${ruta}`; };
 
+/** Cambia de apartado sin sumar un paso al volver. */
+export function cambiarA(ruta: string): void {
+  history.replaceState(null, '', `#/${ruta}`);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
 export function volver(alternativa = ''): void {
   if (entradaActual > 1) history.back();
-  else {
-    history.replaceState(null, '', `#/${alternativa}`);
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-  }
+  else cambiarA(alternativa);
 }
 
 export function useRuta(): Ruta {

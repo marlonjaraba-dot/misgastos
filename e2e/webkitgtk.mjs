@@ -88,7 +88,8 @@ try {
     await escribir('Deuda al empezar', '200000');
     await foto('cuenta');
     await tocar('Crear cuenta');
-    await ve('−$200.000');
+    await ve('Debes');
+    await ve('$200.000');
   });
   await paso('importa el archivo de Atajos y clasifica un SMS', async () => {
     const fecha = new Date().toISOString();

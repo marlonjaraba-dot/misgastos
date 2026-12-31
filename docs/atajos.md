@@ -146,7 +146,7 @@ La app de BBVA avisa de las compras, de los envíos con llave y del pago de la t
 4. Espera el siguiente movimiento e importa.
 
 - **Varias cuentas:** la primera vez que llegue un aviso de cada tarjeta, elige su cuenta. Después la app la reconoce por sus últimos cuatro números.
-- **Pago de la tarjeta de crédito:** entra como transferencia de tu cuenta a la tarjeta. No cuenta como gasto, porque las compras ya se contaron.
+- **Pago de la tarjeta de crédito:** sale de tu cuenta, baja lo que debes y cuenta en tus gastos ese día. Las compras de la tarjeta se ven en **Cuentas → Tarjetas de crédito**.
 - **Apple Pay:** si pagas con una tarjeta de BBVA desde el iPhone, llegan dos avisos. La app te pregunta si son el mismo.
 - **De BBVA a otra cuenta tuya:** si el otro banco también avisa, la app junta los dos y te pregunta si fue entre tus cuentas.
 - **No molestar:** no encontré si Atajos recibe los avisos silenciados ⚠️. Si falta alguno, regístralo a mano o espera el extracto.

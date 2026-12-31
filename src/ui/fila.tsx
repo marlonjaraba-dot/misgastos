@@ -2,6 +2,7 @@ import { cargosPorMovimiento, devueltoPorGasto, efectos } from '../dominio/calcu
 import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MOTIVO, NOMBRE_TIPO } from '../dominio/nombres';
 import { etiquetaDia, fechaCorta, horaCorta, SIN_HORA } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
+import { esPagoDeTarjeta } from '../dominio/tarjetas';
 import type { Color, Datos, Movimiento } from '../dominio/tipos';
 import { Ficha } from './iconos';
 
@@ -20,7 +21,10 @@ export function describir(m: Movimiento, datos: Datos): Descripcion {
     return { titulo: m.contraparte || categoria, icono: c?.icono ?? 'puntos', color: c?.color ?? 'gris', categoria };
   }
   if (m.tipo === 'transferencia') {
-    const categoria = describirTransferencia(cuenta(m.cuentaId), cuenta(m.cuentaDestinoId));
+    const [origen, destino] = [cuenta(m.cuentaId), cuenta(m.cuentaDestinoId)];
+    const categoria = describirTransferencia(origen, destino);
+    // Dice cuál tarjeta: con varias, «Pago de tarjeta» no alcanza.
+    if (destino?.tipo === 'tarjeta') return { titulo: `Pago de ${destino.nombre}`, icono: 'tarjeta', color: destino.color, categoria };
     return { titulo: categoria, icono: categoria === 'Retiro de efectivo' ? 'billete' : 'repetir', color: 'petroleo', categoria };
   }
   if (m.tipo === 'devolucion') {
@@ -39,26 +43,29 @@ export function FilaMovimiento({ m, datos, devuelto, conFecha, verDesde }: {
   m: Movimiento; datos: Datos; devuelto: ReturnType<typeof devueltoPorGasto>; conFecha?: boolean; verDesde?: string;
 }) {
   const d = describir(m, datos);
+  const efecto = efectos(m).find(([id]) => id === verDesde)?.[1];
+  // El pago de una tarjeta sale de tu cuenta y es un gasto: no es solo mover dinero.
+  const pago = esPagoDeTarjeta(m, datos.cuentas);
   const nombre = (id: string | null) => datos.cuentas.find((c) => c.id === id)?.nombre;
   const detalle = [
     conFecha && (['Hoy', 'Ayer'].includes(etiquetaDia(m.fecha)) ? etiquetaDia(m.fecha) : fechaCorta(m.fecha)),
-    d.categoria !== d.titulo && d.categoria,
+    !pago && d.categoria !== d.titulo && d.categoria,
     m.tipo !== 'transferencia' ? !verDesde && nombre(m.cuentaId)
+      : pago ? (verDesde ? 'Pago de tarjeta' : `Desde ${nombre(m.cuentaId)}`)
       : !verDesde ? `${nombre(m.cuentaId)} → ${nombre(m.cuentaDestinoId)}`
         : m.cuentaId === verDesde ? `Hacia ${nombre(m.cuentaDestinoId)}` : `Desde ${nombre(m.cuentaId)}`,
     m.cuotas && m.cuotas > 1 && `${m.cuotas} cuotas`,
     m.fijo && !m.cargo && 'Fijo',
   ].filter(Boolean).join(' · ');
-  const efecto = efectos(m).find(([id]) => id === verDesde)?.[1];
-  const neutro = m.tipo === 'transferencia' && efecto === undefined;
+  const neutro = m.tipo === 'transferencia' && efecto === undefined && !pago;
   const valor = efecto ?? efectos(m)[0]![1];
   const reembolso = devuelto.get(m.id) ?? 0;
   const cargos = (cargosPorMovimiento(datos.movimientos).get(m.id) ?? []).filter((c) => !verDesde || c.cuentaId === verDesde);
   return (
     <a class="fila" href={`#/movimiento/${m.cargo ? m.vinculoId : m.id}`}>
       <Ficha icono={d.icono} color={d.color} />
-      <span class="fila-texto">
-        <strong>{d.titulo}</strong>
+      <span class={`fila-texto ${pago ? 'completo' : ''}`}>
+        <strong>{pago && verDesde === m.cuentaDestinoId ? `Pago desde ${nombre(m.cuentaId)}` : d.titulo}</strong>
         <small>{detalle}</small>
       </span>
       <span class={`fila-monto cifra ${!neutro && valor > 0 ? 'entra' : ''}`}>

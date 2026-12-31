@@ -132,7 +132,7 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 .icono.peligro { color: var(--alerta); }
 
 /* Vidrio: borde de luz de todas las tarjetas */
-.grupo, .tarjeta, .bandeja, .cuenta-mini, .vacio, .totales, .estado, .pregunta, .parecido, .tarjeta-queda, .pasos, .cuadro, .tabla, .mes-grafica, .busqueda label, .franja {
+.grupo, .tarjeta, .panel-tarjeta, .bandeja, .cuenta-mini, .vacio, .totales, .estado, .pregunta, .parecido, .tarjeta-queda, .pasos, .cuadro, .tabla, .mes-grafica, .busqueda label, .franja {
   border: 1px solid var(--hilo); box-shadow: inset 0 1px 0 var(--brillo), var(--halo, 0 0 #0000);
 }
 
@@ -154,6 +154,8 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 .resumen-total .cifra { font-size: clamp(2.25rem, 12vw, 3rem); font-weight: 750; line-height: 1; letter-spacing: -.035em; text-shadow: var(--resplandor); }
 .linea { display: flex; align-items: baseline; gap: 11px; padding: 6px 0; text-align: left; }
 .linea dt { flex: 1; color: var(--tinta-2); }
+.linea.con-nota { align-items: center; }
+.linea dt small { display: block; font-size: .8125rem; line-height: 1.3; }
 .linea dd { font-weight: 600; font-size: 1.0625rem; }
 .linea.entra dd { color: var(--entra); }
 .linea.sale dd { color: var(--sale); }
@@ -365,7 +367,24 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .totales div { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; }
 .totales dt { color: var(--tinta-2); }
 .totales dd { font-weight: 600; font-size: 1.0625rem; }
+.totales .entra dd { color: var(--entra); }
+.totales .sale dd { color: var(--sale); }
 .totales div:first-child dd { font-size: 1.5rem; font-weight: 750; }
+/* Tarjeta de crédito, como la muestra el banco */
+.panel-tarjeta { display: grid; gap: 12px; padding: 14px 16px 16px; border-radius: var(--borde); background: var(--papel); color: var(--tinta); text-decoration: none; }
+.panel-tarjeta + .panel-tarjeta { margin-top: 10px; }
+.panel-nombre { display: flex; align-items: center; gap: 10px; }
+.panel-nombre strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-nombre svg:last-child { flex: none; color: var(--tinta-2); }
+.panel-deuda { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.panel-deuda b { font-size: 1.625rem; font-weight: 750; letter-spacing: -.02em; }
+.cupo { display: grid; gap: 7px; }
+.cupo b { color: var(--tinta); font-weight: 650; }
+.flujo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.flujo > span { display: grid; gap: 2px; padding: 9px 12px; border-radius: 14px; background: var(--relieve); min-width: 0; }
+.flujo b { font-size: 1.0625rem; font-weight: 650; }
+.flujo b.entra { color: var(--entra); }
+.tarjeta-mes { display: grid; gap: 14px; }
 .saldo { display: grid; justify-items: center; gap: 4px; padding: 10px 0 14px; }
 .saldo .cifra { font-size: 2.5rem; font-weight: 750; line-height: 1.1; letter-spacing: -.03em; }
 .estado { display: grid; gap: 2px; padding: 14px 16px; background: var(--papel); border-radius: var(--borde); }
@@ -452,6 +471,7 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .totales.lectura { margin: 0; }
 .totales.lectura div { gap: 16px; }
 .totales.lectura dd, .totales.lectura div:first-child dd { font-size: 1rem; font-weight: 600; color: var(--tinta); text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.fila-texto.completo strong { white-space: normal; overflow-wrap: anywhere; }
 .fila-texto.libre small { white-space: normal; overflow-wrap: anywhere; }
 
 /* Presupuesto */

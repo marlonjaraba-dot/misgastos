@@ -48,6 +48,9 @@ for (const tema of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await page.goto('/misgastos/#/cuentas');
     await foto('09-cuentas');
+    await page.getByRole('button', { name: 'Tarjetas de crédito' }).click();
+    await foto('09-tarjetas');
+    await page.getByRole('button', { name: 'Mis cuentas' }).click();
     await page.getByRole('button', { name: 'Agregar cuenta' }).click();
     await page.waitForTimeout(300);
     await foto('10-cuenta-nueva');

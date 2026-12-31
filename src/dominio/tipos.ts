@@ -35,6 +35,8 @@ export interface Cuenta {
   color: Color;
   /** No se le cobra el 4x1000 hasta el tope del mes: solo si tú la marcas. */
   exentaGmf: boolean;
+  /** Solo en una tarjeta de crédito, si lo escribiste: lo máximo que puedes deber. */
+  cupo?: Centavos | null;
   /** Depósito de bajo monto: su tope exento es de 65 UVT, no de 350. */
   bajoMonto?: boolean;
   orden: number;

@@ -1,5 +1,6 @@
 import { devueltoPorGasto, normalizar, resumir, type Resumen } from './calculos';
 import { etiquetasDe } from './etiquetas';
+import { PAGO_TARJETA } from './tarjetas';
 import { conDia, mesDe, sumarMeses, type Rango } from './fechas';
 import type { Movimiento, Centavos, TipoCategoria } from './tipos';
 
@@ -43,7 +44,8 @@ export function agrupar(movimientos: Movimiento[], tipo: TipoCategoria, por: Agr
     const neto = m.monto - (devuelto.get(m.id) ?? 0);
     const nombres = por === 'categoria' ? [m.categoriaId ?? ''] : por === 'comercio' ? [m.contraparte] : etiquetasDe(m, movimientos);
     for (const nombre of nombres) {
-      const clave = por === 'categoria' ? nombre : normalizar(nombre);
+      // El pago de una tarjeta va aparte, aunque haya un comercio que se llame igual.
+      const clave = por === 'categoria' ? nombre : m.categoriaId === PAGO_TARJETA ? `${PAGO_TARJETA} ${nombre}` : normalizar(nombre);
       const g = grupos.get(clave) ?? { clave, nombre, total: 0, anterior: 0, cantidad: 0, visto: '' };
       if (ahora) {
         g.total += neto;

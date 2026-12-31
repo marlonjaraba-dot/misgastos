@@ -1,27 +1,35 @@
 import { useMemo, useState } from 'preact/hooks';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
-import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, saldosPrestamos } from '../dominio/calculos';
-import { enBogota, hoy } from '../dominio/fechas';
+import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, efectos, plegarCargos, resumir, saldosPrestamos } from '../dominio/calculos';
+import { enBogota, hoy, mesDe } from '../dominio/fechas';
 import { compartenTope, topeExento, usoExento, UVT_BAJO_MONTO, UVT_MARCADA } from '../dominio/gmf';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { NOMBRE_CUENTA } from '../dominio/nombres';
 import { ajustarSaldo, mover, nombreRepetido, nuevoId, porOrden, usaCuenta } from '../dominio/operaciones';
+import { deMisCuentas, flujo } from '../dominio/tarjetas';
 import { COLORES, TIPOS_CUENTA, type Cambio, type Color, type Cuenta, type TipoCuenta } from '../dominio/tipos';
 import { aplicar, useDatos } from '../datos/tienda';
-import { CampoSaldo, CampoTexto, Confirmar, Encabezado, Hoja, Segmentado, Vacio } from '../ui/basicos';
+import { CampoMonto, CampoSaldo, CampoTexto, Confirmar, Encabezado, Hoja, Segmentado, Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
 import { Ficha, IconoCuenta } from '../ui/iconos';
-import { volver } from '../ui/ruta';
+import { cambiarA, volver } from '../ui/ruta';
+import { Cupo, FlujoDelMes, PanelTarjeta } from './Tarjetas';
 
-export function Cuentas({ crear }: { crear?: boolean }) {
+type Apartado = 'cuentas' | 'tarjetas';
+
+export function Cuentas({ apartado, crear }: { apartado: Apartado; crear?: boolean }) {
   const datos = useDatos();
   const [creando, setCreando] = useState(!!crear);
   const [ordenando, setOrdenando] = useState(false);
   const saldos = calcularSaldos(datos.cuentas, datos.movimientos);
-  const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
-  const archivadas = datos.cuentas.filter((c) => c.archivada).sort(porOrden);
-  const { disponible, tarjetas, tieneTarjetas } = dineroEnCuentas(datos.cuentas, saldos);
-  const prestamos = saldosPrestamos(datos.movimientos);
+  const enTarjetas = apartado === 'tarjetas';
+  const suyas = datos.cuentas.filter((c) => (c.tipo === 'tarjeta') === enTarjetas).sort(porOrden);
+  const activas = suyas.filter((c) => !c.archivada);
+  const archivadas = suyas.filter((c) => c.archivada);
+  const { disponible, tarjetas } = dineroEnCuentas(datos.cuentas, saldos);
+  const { entra, sale } = flujo(datos.cuentas.filter((c) => c.tipo !== 'tarjeta'), datos.movimientos, mesDe(hoy()));
+  const delMes = resumir(deMisCuentas(datos), mesDe(hoy()));
+  const prestamos = enTarjetas ? [] : saldosPrestamos(datos.movimientos);
   const fila = (c: Cuenta) => (
     <a class="fila" href={`#/cuenta/${c.id}`}>
       <IconoCuenta cuenta={c} ficha />
@@ -34,16 +42,25 @@ export function Cuentas({ crear }: { crear?: boolean }) {
       <Encabezado titulo="Cuentas">
         {activas.length > 1 && <button type="button" class="enlace" onClick={() => setOrdenando(!ordenando)}>{ordenando ? 'Listo' : 'Ordenar'}</button>}
       </Encabezado>
-      <dl class="totales">
-        <div><dt>Disponible</dt><dd class="cifra">{formatearPesos(disponible)}</dd></div>
-        {tieneTarjetas && (
-          <>
-            <div><dt>Tarjetas de crédito</dt><dd class="cifra">{formatearPesos(tarjetas)}</dd></div>
-            <div><dt>Después de pagarlas</dt><dd class="cifra">{formatearPesos(disponible + tarjetas)}</dd></div>
-          </>
-        )}
-      </dl>
-      <div class="grupo">
+      <Segmentado etiqueta="Qué ver" valor={apartado} onCambio={(a) => { setOrdenando(false); cambiarA(a); }}
+        opciones={[{ valor: 'cuentas', texto: 'Mis cuentas' }, { valor: 'tarjetas', texto: 'Tarjetas de crédito' }]} />
+      {!enTarjetas ? (
+        <dl class="totales">
+          <div><dt>Disponible</dt><dd class="cifra">{formatearPesos(disponible)}</dd></div>
+          <div class="entra"><dt>Entró este mes</dt><dd class="cifra">{formatearPesos(entra)}</dd></div>
+          <div class="sale"><dt>Salió este mes</dt><dd class="cifra">{formatearPesos(sale)}</dd></div>
+        </dl>
+      ) : activas.length > 1 ? (
+        <dl class="totales">
+          <div><dt>{tarjetas > 0 ? 'A tu favor en total' : 'Debes en total'}</dt><dd class="cifra">{formatearPesos(Math.abs(tarjetas))}</dd></div>
+          <div><dt>Si las pagas todas, te quedan</dt><dd class="cifra">{formatearPesos(disponible + tarjetas)}</dd></div>
+        </dl>
+      ) : activas.length === 0 && (
+        <Vacio><p>Aquí verás lo que debes, tu cupo, tus compras y tus pagos, aparte de tus cuentas.</p></Vacio>
+      )}
+      {!enTarjetas && (entra !== delMes.ingresos || sale !== delMes.gastos) && <p class="ayuda">Aquí también están los préstamos, las devoluciones y los avances. Por eso no es igual que en Inicio.</p>}
+      {enTarjetas && !ordenando && activas.map((c) => <PanelTarjeta key={c.id} cuenta={c} saldo={saldos.get(c.id) ?? 0} />)}
+      {(!enTarjetas || ordenando) && <div class="grupo">
         {activas.map((c, i) => ordenando ? (
           <div key={c.id} class="fila-orden">
             <div class="fila"><IconoCuenta cuenta={c} ficha /><span class="fila-texto"><strong>{c.nombre}</strong></span></div>
@@ -56,8 +73,9 @@ export function Cuentas({ crear }: { crear?: boolean }) {
             ))}
           </div>
         ) : <div key={c.id}>{fila(c)}</div>)}
-      </div>
-      <button type="button" class="boton ancho" onClick={() => setCreando(true)}><Plus size={18} /> Agregar cuenta</button>
+      </div>}
+      <button type="button" class="boton ancho" onClick={() => setCreando(true)}><Plus size={18} /> {enTarjetas ? 'Agregar tarjeta' : 'Agregar cuenta'}</button>
+      {enTarjetas && activas.length > 0 && <p class="ayuda">Una compra con tarjeta no baja tus cuentas. Cuenta en tus gastos el día que la pagas.</p>}
 
       {prestamos.length > 0 && (
         <section>
@@ -80,7 +98,7 @@ export function Cuentas({ crear }: { crear?: boolean }) {
           <p class="ayuda">Su saldo no se suma en los totales.</p>
         </section>
       )}
-      {creando && <FormCuenta onCerrar={() => { setCreando(false); if (crear) volver('cuentas'); }} />}
+      {creando && <FormCuenta propuesta={enTarjetas ? { tipo: 'tarjeta' } : undefined} onCreada={(c) => { if (!crear && (c.tipo === 'tarjeta') !== enTarjetas) cambiarA(c.tipo === 'tarjeta' ? 'tarjetas' : 'cuentas'); }} onCerrar={() => { setCreando(false); if (crear) volver('cuentas'); }} />}
     </main>
   );
 }
@@ -93,6 +111,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
   const [nombre, setNombre] = useState(cuenta?.nombre ?? propuesta?.nombre ?? '');
   const [tipo, setTipo] = useState<TipoCuenta>(cuenta?.tipo ?? propuesta?.tipo ?? 'banco');
   const [saldoInicial, setSaldoInicial] = useState(cuenta?.saldoInicial ?? 0);
+  const [cupo, setCupo] = useState(cuenta?.cupo ?? 0);
   const [color, setColor] = useState<Color>(cuenta?.color ?? COLORES[datos.cuentas.length % COLORES.length]!);
   const [exentaGmf, setExentaGmf] = useState(cuenta?.exentaGmf ?? false);
   const [bajoMonto, setBajoMonto] = useState(cuenta?.bajoMonto ?? false);
@@ -110,6 +129,7 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       id: nuevoId(), archivada: false, creado: new Date().toISOString(),
       orden: Math.max(-1, ...datos.cuentas.map((c) => c.orden)) + 1,
       ...cuenta, nombre: limpio, tipo, saldoInicial, color, exentaGmf: conGmf && exentaGmf, bajoMonto: tipo === 'billetera' && exentaGmf && bajoMonto,
+      cupo: tipo === 'tarjeta' && cupo > 0 ? cupo : null,
     };
     if (!await aplicar([{ almacen: 'cuentas', antes: cuenta, despues }], cuenta ? 'Cuenta actualizada.' : 'Cuenta creada.')) return;
     onCreada?.(despues);
@@ -126,6 +146,12 @@ export function FormCuenta({ cuenta = null, propuesta, onCreada, onCerrar }: {
       </div>
       <CampoSaldo key={tipo} etiqueta={tipo === 'tarjeta' ? 'Deuda al empezar' : 'Saldo al empezar'} valor={saldoInicial} onCambio={setSaldoInicial} esTarjeta={tipo === 'tarjeta'} />
       <p class="ayuda">Es lo que {tipo === 'tarjeta' ? 'debías' : 'había'} antes {onCreada ? 'de este movimiento. Si no lo sabes, déjalo así y ajústalo después en Cuentas.' : 'del primer movimiento que registres en la app.'}</p>
+      {tipo === 'tarjeta' && (
+        <>
+          <div class="grupo"><CampoMonto etiqueta="Cupo total" valor={cupo} onCambio={setCupo} /></div>
+          <p class="ayuda">Opcional. Es el que te aprobó el banco. Sirve para mostrarte cuánto te queda.</p>
+        </>
+      )}
       {conGmf && (
         <div class="grupo">
           <label class="interruptor">
@@ -157,6 +183,7 @@ export function DetalleCuenta({ id }: { id: string }) {
   const devuelto = useMemo(() => devueltoPorGasto(datos.movimientos), [datos]);
   const lista = useMemo(() => plegarCargos(datos.movimientos.filter((m) => m.cuentaId === id || m.cuentaDestinoId === id)).sort(compararRecientes), [datos, id]);
   const [limite, setLimite] = useState(40);
+  const [ver, setVer] = useState<'todo' | 'sale' | 'entra'>('todo');
   if (!cuenta) return <main class="pantalla"><Encabezado titulo="Cuenta" atras="cuentas" /><Vacio><p>Esta cuenta ya no existe.</p></Vacio></main>;
 
   const saldo = calcularSaldos(datos.cuentas, datos.movimientos).get(id) ?? 0;
@@ -169,15 +196,22 @@ export function DetalleCuenta({ id }: { id: string }) {
     setHoja(null);
     if (await aplicar([{ almacen: 'cuentas', antes: cuenta, despues: null }], 'Cuenta eliminada.')) volver('cuentas');
   };
+  const esTarjeta = cuenta.tipo === 'tarjeta';
+  const visibles = ver === 'todo' ? lista : lista.filter((m) => m.tipo !== 'ajuste' && efectos(m).some(([c, efecto]) => c === id && (ver === 'entra' ? efecto > 0 : efecto < 0)));
   const unica = datos.cuentas.filter((c) => !c.archivada).length === 1 && !cuenta.archivada;
   return (
     <main class="pantalla">
-      <Encabezado titulo={cuenta.nombre} atras="cuentas" />
+      <Encabezado titulo={cuenta.nombre} atras={esTarjeta ? 'tarjetas' : 'cuentas'} />
       <div class="saldo">
-        <small>{cuenta.tipo === 'tarjeta' ? (saldo < 0 ? 'Debes' : 'A tu favor') : 'Saldo'}</small>
-        <span class="cifra">{formatearPesos(cuenta.tipo === 'tarjeta' ? Math.abs(saldo) : saldo)}</span>
+        <small>{esTarjeta ? (saldo > 0 ? 'A tu favor' : 'Debes') : 'Saldo'}</small>
+        <span class="cifra">{formatearPesos(esTarjeta ? Math.abs(saldo) : saldo)}</span>
         <small>{NOMBRE_CUENTA[cuenta.tipo]}{cuenta.exentaGmf ? ' · Exenta de 4x1000' : ''}{cuenta.archivada ? ' · Archivada' : ''}</small>
       </div>
+      <div class="tarjeta-mes">
+        <Cupo cuenta={cuenta} saldo={saldo} />
+        <FlujoDelMes cuentas={[cuenta]} nombres={esTarjeta ? ['Compras del mes', 'Pagos del mes'] : ['Salió este mes', 'Entró este mes']} />
+      </div>
+      {esTarjeta && !cuenta.archivada && <a class="boton principal ancho" href={`#/nuevo?pagar=${id}`}>Registrar un pago</a>}
       <div class="botonera">
         <button type="button" class="boton" onClick={() => setHoja('ajustar')}>Ajustar saldo</button>
         <button type="button" class="boton" onClick={() => setHoja('editar')}>Editar</button>
@@ -189,10 +223,15 @@ export function DetalleCuenta({ id }: { id: string }) {
       </div>
       {cuenta.exentaGmf && <TopeExento cuenta={cuenta} />}
       <div class="seccion"><h2>Movimientos</h2></div>
+      {lista.length > 0 && (
+        <Segmentado etiqueta="Qué movimientos ver" valor={ver} onCambio={(v) => { setVer(v); setLimite(40); }}
+          opciones={[{ valor: 'todo', texto: 'Todo' }, { valor: 'sale', texto: esTarjeta ? 'Compras' : 'Salió' }, { valor: 'entra', texto: esTarjeta ? 'Pagos' : 'Entró' }]} />
+      )}
+      {lista.length > 0 && !visibles.length && <Vacio><p>No hay {ver === 'sale' ? (esTarjeta ? 'compras' : 'salidas') : esTarjeta ? 'pagos' : 'entradas'} todavía.</p></Vacio>}
       {lista.length === 0
         ? <Vacio><p>Todavía no hay movimientos en esta cuenta.</p>{!cuenta.archivada && <a class="boton" href={`#/nuevo?cuenta=${id}`}>Registrar uno</a>}</Vacio>
-        : <div class="grupo">{lista.slice(0, limite).map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={devuelto} conFecha verDesde={id} />)}</div>}
-      {lista.length > limite && <button type="button" class="boton ancho" onClick={() => setLimite(limite + 40)}>Mostrar más</button>}
+        : visibles.length > 0 && <div class="grupo">{visibles.slice(0, limite).map((m) => <FilaMovimiento key={m.id} m={m} datos={datos} devuelto={devuelto} conFecha verDesde={id} />)}</div>}
+      {visibles.length > limite && <button type="button" class="boton ancho" onClick={() => setLimite(limite + 40)}>Mostrar más</button>}
 
       {hoja === 'editar' && <FormCuenta cuenta={cuenta} onCerrar={() => setHoja(null)} />}
       {hoja === 'ajustar' && <AjustarSaldo cuenta={cuenta} saldo={saldo} onCerrar={() => setHoja(null)} />}
