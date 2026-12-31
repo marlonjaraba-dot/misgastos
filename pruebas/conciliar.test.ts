@@ -38,8 +38,8 @@ describe('importar un extracto', () => {
     expect(de('EXITO')).toMatchObject({ tipo: 'gasto', categoriaId: 'cat-sin-clasificar', contraparte: 'Exito Centro', monto: 150_000_50, medio: 'tarjeta' });
     expect(de('EXITO').etiquetas).toContain('Éxito');
     expect(de('NOMINA')).toMatchObject({ tipo: 'ingreso', categoriaId: 'cat-sin-clasificar-ingreso' });
-    // El número de cuenta o de referencia del banco no se guarda.
-    expect(de('EXITO').nota).toBe('COMPRA EN EXITO CENTRO ***');
+    // La nota queda como la escribió el banco: ayuda a saber qué fue.
+    expect(de('EXITO').nota).toBe('COMPRA EN EXITO CENTRO 0012345');
     // Sigue siendo una copia de seguridad válida.
     const copia = leerRespaldo(JSON.stringify(crearRespaldo(datos)));
     expect(copia.tipo === 'plano' && copia.respaldo.datos.extractos).toEqual(datos.extractos);

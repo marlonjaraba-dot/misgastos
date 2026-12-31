@@ -76,22 +76,26 @@ describe('lectura de SMS', () => {
     expect(limpiarSms('Cuenta 12345678901, $12345678 y COP 9876543. Ve a https://ejemplo.co/x?y=1 o bit.ly/abc'))
       .toBe('Cuenta ***, $12345678 y COP 9876543. Ve a [enlace] o [enlace]');
     expect(limpiarSms('Línea 1\nLínea 2')).toBe('Línea 1\nLínea 2');
-    // Escritos con espacios o guiones, y correos usados como llave.
+    // Escritos con espacios o guiones.
     for (const [antes, despues] of [
       ['Compra con tarjeta 4111 1111 1111 1111 por $50.000', 'Compra con tarjeta *** por $50.000'],
       ['Compra 50000 con 4111-1111-1111-1111.', 'Compra 50000 con ***.'],
       ['Tarjeta 3711 111111 11111', 'Tarjeta ***'],
       ['Cuenta 123-456789-01 recibiste $50.000', 'Cuenta *** recibiste $50.000'],
       ['Cuenta No. 123 456 789 01', 'Cuenta No. ***'],
-      ['Enviaste $20.000 al 300 123 4567', 'Enviaste $20.000 al ***'],
-      ['Enviaste $20.000 a la llave persona.falsa@ejemplo.com desde tu cuenta', 'Enviaste $20.000 a la llave pe*** desde tu cuenta'],
+      ['Recibiste $20.000 en tu cuenta 3001234567', 'Recibiste $20.000 en tu cuenta ***'],
+      ['Enviaste $20.000 a la llave 900123456', 'Enviaste $20.000 a la llave ***'],
     ] as const) expect(limpiarSms(antes)).toBe(despues);
-    // Fechas, horas, montos, llaves de banco y los últimos cuatro números siguen igual.
+    // El correo o el celular dicen a quién le pagaste. También siguen igual fechas, horas, montos y los últimos cuatro números.
     for (const igual of [
       'Pagaste $1.250.000 el 2026-03-10 10:20 con tu tarjeta *1234', 'El 10-03-2026 15:30 pagaste COP 1 250 000 en TIENDA 24 7',
       'Transferiste $27,800.00 a la llave @bbva*** desde tu cuenta *0000 el 09/03/26 a las 05:36', 'Compra 10-03-26 por 50.000 en la cuenta 1234',
-      'Compra por $ 4111 1111 1111 1111',
+      'Compra por $ 4111 1111 1111 1111', 'Enviaste $20.000 a la llave persona.falsa@ejemplo.com desde tu cuenta *1234',
+      'Enviaste $20.000 a la llave 3001234567', 'Enviaste $20.000 al 300 123 4567', 'Enviaste $20.000 al +57 300-123-4567', 'Enviaste $20.000 al +573001234567',
     ]) expect(limpiarSms(igual)).toBe(igual);
+    expect(leerSms('Banco Ficticio: Transferiste $20.000 a la llave persona.falsa@ejemplo.com desde tu cuenta *1234', []).contraparte).toBe('persona.falsa@ejemplo.com');
+    expect(leerSms('Banco Ficticio: Enviaste $20.000 a la llave p.falsa@ejemplo.com.co. Con llaves es gratis.', []).contraparte).toBe('p.falsa@ejemplo.com.co');
+    expect(leerSms('Banco Ficticio: Transferiste $20.000 a la llave 3001234567 desde tu cuenta *1234', []).contraparte).toBe('3001234567');
   });
 
   it('reconoce el banco nombrado primero', () => {
@@ -116,7 +120,7 @@ describe('formatos de bancos colombianos', () => {
     ['Bancolombia: Compraste COP19.917,00 en VIAJES*FALSOS con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 19_917_00, 'VIAJES*FALSOS', 'Bancolombia *0000', '']],
     ['Bancolombia: Compraste $9.900,00 en APPLE.COM/BILL con tu T.Cred *0000, el 05/01/2026 a las 14:43.', ['compra', 9_900_00, 'APPLE.COM/BILL', 'Bancolombia *0000', '']],
     ['Bancolombia: PEPITO, transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 a PERSONA PRUEBA el 05/01/26 a las 13:53. Con Bre-b es de una y gratis.', ['envio', 8_000_00, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],
-    ['Bancolombia: Transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 el 05/01/26 a las 13:53.', ['envio', 8_000_00, '', 'Bancolombia *0000', '']],
+    ['Bancolombia: Transferiste $8,000.00 a la llave 3000000000 desde tu cuenta *0000 el 05/01/26 a las 13:53.', ['envio', 8_000_00, '3000000000', 'Bancolombia *0000', '']],
     ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 a la cuenta *1111 el 05/01/26 a las 14:41. ¿Dudas? Llamanos.', ['envio', 20_000_00, 'Cuenta *1111', 'Bancolombia *0000', '']],
     ['Bancolombia: Transferiste $20,000.00 desde tu cuenta *0000 el 05/01/26 a las 14:41.', ['envio', 20_000_00, '', 'Bancolombia *0000', '']],
     ['Bancolombia: Recibiste una transferencia por $26,000 de PERSONA PRUEBA en tu cuenta **0000, el 05/01/2026 a las 13:00.', ['recibo', 26_000_00, 'PERSONA PRUEBA', 'Bancolombia *0000', '']],

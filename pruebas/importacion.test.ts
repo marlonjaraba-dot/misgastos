@@ -104,6 +104,22 @@ describe('importación', () => {
     expect(previa.nuevos.map((d) => d.respuesta)).toEqual([null, 'Categoría vieja', null]);
   });
 
+  it('un pendiente guardado con iniciales se completa al importar otra vez', () => {
+    const linea = sms('c1', 'Banco Ficticio: Transferiste $50.000 a la llave persona.falsa@ejemplo.com desde tu cuenta 12345678901');
+    const { datos } = importar(datosPrueba(), linea);
+    const [d] = pendientes(datos);
+    expect(d).toMatchObject({ contraparte: 'persona.falsa@ejemplo.com', texto: expect.stringContaining('cuenta ***') });
+    // Así lo guardaba la versión 2.9.3.
+    const viejo = { ...datos, detectados: [{ ...d!, contraparte: 'pe***', texto: d!.texto.replace('persona.falsa@ejemplo.com', 'pe***') }] };
+    const r = importar(viejo, linea);
+    expect(r.previa).toMatchObject({ nuevos: [], repetidos: 1 });
+    expect(resumenImportacion(r.previa)).toBe('Los pendientes ya muestran a quién fue.');
+    expect(pendientes(r.datos)).toEqual([d]);
+    // Con una respuesta nueva del atajo se guardan las dos cosas.
+    expect(pendientes(importar(viejo, linea, respuesta('c1', 'Mercado')).datos)).toEqual([{ ...d, respuesta: 'Mercado' }]);
+    expect(importar(r.datos, linea).previa.completados).toEqual([]);
+  });
+
   it('una respuesta que llega después completa el pendiente guardado', () => {
     const { datos } = importar(datosPrueba(), pago('a1'));
     const r = importar(datos, pago('a1'), respuesta('a1', 'Mercado'));
@@ -397,7 +413,7 @@ describe('importar de una vez lo copiado', () => {
   });
   it('resume lo que pasó', () => {
     const previa = (listos: number, nuevos: number, respondidos = 0) =>
-      resumenImportacion({ listos: Array(listos), nuevos: Array(nuevos), respondidos: Array(respondidos), ignorados: [], repetidos: 0, arreglados: [] });
+      resumenImportacion({ listos: Array(listos), nuevos: Array(nuevos), respondidos: Array(respondidos), completados: [], ignorados: [], repetidos: 0, arreglados: [] });
     expect([previa(0, 1), previa(2, 1), previa(1, 0), previa(0, 0, 1), previa(0, 0)]).toEqual([
       '1 movimiento importado, 1 por clasificar.', '3 movimientos importados, 1 por clasificar.', '1 movimiento importado.',
       'Tus respuestas de Atajos ya están en los pendientes.', 'No hay movimientos nuevos.',

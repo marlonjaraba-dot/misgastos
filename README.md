@@ -140,7 +140,7 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 - Los datos no salen del iPhone, y el navegador bloquea cualquier conexión de la app a otro sitio.
 - **La app no tiene bloqueo propio.** Quien use tu iPhone desbloqueado puede verla.
-- De los SMS se quitan los enlaces y se ocultan los correos y los números de cuenta, tarjeta y celular. El texto se borra al clasificar.
+- De los SMS se quitan los enlaces y se ocultan los números de cuenta y de tarjeta. El correo o el celular de la otra persona sí se ven, para saber a quién le pagaste. El texto se borra al clasificar.
 - El archivo de Atajos en iCloud Drive no va cifrado. Vacíalo de vez en cuando, después de importar y hacer una copia.
 - Quien entre a la cuenta de GitHub del repositorio puede publicar otra versión de la app. Activa ahí la verificación en dos pasos.
 - Abre en **Extractos** solo los PDF que descargues de tu banco.

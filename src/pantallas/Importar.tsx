@@ -125,7 +125,7 @@ function Revisar({ ignorados, onCerrar }: { ignorados: Previa['ignorados']; onCe
   const guardar = async () => {
     // Sin rescatar ninguno, el aviso de lo importado sigue a la vista con su «Deshacer».
     const mensaje = total === 0 ? undefined : total === 1 ? '1 movimiento importado.' : `${total} movimientos importados.`;
-    const previa: Previa = { listos: [], nuevos: [], ignorados, respondidos: [], repetidos: 0, arreglados: [] };
+    const previa: Previa = { listos: [], nuevos: [], ignorados, respondidos: [], completados: [], repetidos: 0, arreglados: [] };
     if (await aplicar(cambiosImportacion(previa, rescatados), mensaje)) onCerrar();
   };
   const alternar = (id: string) => {

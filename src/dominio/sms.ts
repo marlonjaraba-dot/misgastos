@@ -15,21 +15,26 @@ const LARGO_MAXIMO = 1000;
 
 const NO_MONTO = String.raw`(?<![\d$.,/-]|\$ |COP )`;
 const NO_SIGUE = String.raw`(?![\d-]|[.,/:]\d)`;
-/** Tarjetas, celulares y cuentas escritos con espacios o guiones. */
+/** Tarjetas y cuentas escritas con espacios o guiones. */
 const AGRUPADOS = [
   // 4111 1111 1111 1111 y 3711 111111 11111
   new RegExp(String.raw`${NO_MONTO}\d{4}[ -](?:\d{4}[ -]\d{4}[ -]\d{1,7}|\d{6}[ -]\d{4,5})${NO_SIGUE}`, 'g'),
-  new RegExp(String.raw`${NO_MONTO}3\d{2}[ -]\d{3}[ -]\d{4}${NO_SIGUE}`, 'g'),
   // 123-456789-01
   new RegExp(String.raw`${NO_MONTO}\d{2,}(?:-\d{2,}){1,4}${NO_SIGUE}`, 'g'),
   // Con espacios podría ser cualquier cosa: solo si antes dice qué es.
-  new RegExp(String.raw`(?<=\b(?:cuenta|cta|ahorros|corriente|tarjeta|celular|llave|numero|número|no)[.:#]{0,2} {0,2})\d{2,}(?: \d{2,}){2,5}${NO_SIGUE}`, 'gi'),
+  new RegExp(String.raw`(?<=\b(?:cuenta|cta|ahorros|corriente|tarjeta|producto)(?: no)?[.:#]{0,2} {0,2})\d{2,}(?: \d{2,}){2,5}${NO_SIGUE}`, 'gi'),
 ];
 const ES_FECHA = /^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{2,4})(?!\d)/;
+const ES_CELULAR = /^(?:57[ -]?)?3\d{2}[ -]?\d{3}[ -]?\d{4}$/;
+/** "En tu cuenta 3001234567": en Nequi el celular es el número de la cuenta. */
+const TRAS_CUENTA = /\b(?:cuenta|cta|tarjeta|producto)(?: no)?[.:#* ]{0,3}$/i;
 const ocultarAgrupados = (texto: string): string => AGRUPADOS.reduce((t, patron) =>
-  t.replace(patron, (n) => (n.replace(/\D/g, '').length < 9 || ES_FECHA.test(n) ? n : '***')), texto);
+  t.replace(patron, (n) => (n.replace(/\D/g, '').length < 9 || ES_FECHA.test(n) || ES_CELULAR.test(n) ? n : '***')), texto);
 
-/** Quita enlaces y oculta correos y números de cuenta, tarjeta o celular. Los montos no se tocan. */
+/**
+ * Quita enlaces y oculta números de cuenta y de tarjeta. Los montos no se tocan, ni el correo o el
+ * celular de la otra persona: sin ellos no se sabe a quién le pagaste.
+ */
 export function limpiarSms(texto: string): string {
   const sinEnlaces = texto
     // Lo que sobra no se guarda: recortarlo antes evita trabajar con un texto enorme.
@@ -38,12 +43,12 @@ export function limpiarSms(texto: string): string {
     .replace(/[\u00a0\u202f]/g, ' ')
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[enlace]')
     // APPLE.COM/BILL y otros comercios se escriben así, siempre en mayúsculas.
-    .replace(/\b[a-z0-9-]+\.(?:ly|co|com|me|link|page|gl)\/\S+/gi, (t) => (t === t.toUpperCase() ? t : '[enlace]'))
-    // Una llave puede ser un correo: quedan dos letras para reconocer a quién fue.
-    .replace(/([\w.+-]{1,2})[\w.+-]*@[\w-]+(?:\.[\w-]+)+/g, '$1***');
+    .replace(/\b[a-z0-9-]+\.(?:ly|co|com|me|link|page|gl)\/\S+/gi, (t) => (t === t.toUpperCase() ? t : '[enlace]'));
   return ocultarAgrupados(sinEnlaces)
-    .replace(/\d{7,}/g, (numero, i: number, todo: string) =>
-      /(?:[\d$.,'’]|COP|\$ |COP )$/i.test(todo.slice(Math.max(0, i - 4), i)) ? numero : '***')
+    .replace(/\d{7,}/g, (numero, i: number, todo: string) => {
+      const antes = todo.slice(Math.max(0, i - 16), i);
+      return /(?:[\d$.,'’]|COP|\$ |COP )$/i.test(antes) || (ES_CELULAR.test(numero) && !TRAS_CUENTA.test(antes)) ? numero : '***';
+    })
     .slice(0, LARGO_MAXIMO)
     .trim();
 }
@@ -106,8 +111,9 @@ const HUECOS: Record<string, string> = {
 };
 export const NOMBRES_HUECO = ['monto', 'persona', 'comercio', 'fecha', 'hora', '...'] as const;
 
-/** Un nombre al final de la frase llega hasta el punto, salvo en "APPLE.COM" o "S.A.S". */
-const FINAL_NOMBRE = String.raw`(?:[^.,;\n]|\.(?=(?:com|co|net|org)\b|[a-z]\b)){1,80}`;
+/** Un nombre al final de la frase llega hasta el punto, salvo en "APPLE.COM", "S.A.S" o un correo. */
+const CORREO = String.raw`[\w.+-]{1,64}@[\w-]{1,60}(?:\.[\w-]{1,20}){1,3}`;
+const FINAL_NOMBRE = String.raw`(?:${CORREO}|[^.,;\n]|\.(?=(?:com|co|net|org)\b|[a-z]\b)){1,80}`;
 
 type Campo = 'monto' | 'contraparte' | 'fecha' | 'hora';
 interface Compilada { patron: RegExp; campos: Campo[]; abierta: boolean }

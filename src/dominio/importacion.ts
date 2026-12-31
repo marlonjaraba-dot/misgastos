@@ -210,12 +210,16 @@ export interface Previa {
   /** Pendientes que ya estaban en la app y ahora traen respuesta. */
   respondidos: Array<{ antes: Detectado; despues: Detectado }>;
   repetidos: number;
+  /** Pendientes que se guardaron con algo oculto que el archivo sí dice, como a quién le pagaste. */
+  completados: Array<{ antes: Detectado; despues: Detectado }>;
   /** Líneas que antes no se entendían y ahora sí: las reemplaza su movimiento. */
   arreglados: Detectado[];
 }
 
+const ocultos = (t: string): number => t.split('***').length;
+
 export function prepararImportacion(contenido: string, datos: Datos, ahora: Date = new Date()): Previa {
-  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], repetidos: 0, arreglados: [] };
+  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], completados: [], repetidos: 0, arreglados: [] };
   const guardados = new Map(datos.detectados.map((d) => [d.id, d]));
   const leidos = new Map<string, { detectado: Detectado; ignorar: Motivo | null; original: string }>();
   const respuestas = new Map<string, { categoria: string; linea: Linea }>();
@@ -227,6 +231,15 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
     }
     let final = crearDetectado(linea, ahora);
     const previo = leidos.get(final.id);
+    const antes = guardados.get(final.id);
+    if (antes?.estado === 'pendiente' && antes.texto.includes('***') && esMensaje(antes) && linea.ok) {
+      const { lectura } = datosDeSms(texto(linea.objeto.texto), datos.reglas, antes.recibido);
+      if (ocultos(lectura.texto) < ocultos(antes.texto)) {
+        const despues = { ...antes, texto: lectura.texto, contraparte: lectura.contraparte || antes.contraparte };
+        previa.completados.push({ antes, despues });
+        guardados.set(antes.id, despues);
+      }
+    }
     if (guardados.has(final.id) || previo?.original === linea.original) {
       previa.repetidos++;
       continue;
@@ -306,9 +319,10 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 export const traeMovimientos = (contenido: string): boolean =>
   leerLineas(contenido).some((l) => l.ok && /^(sms|correo|applepay|manual|respuesta)$/i.test(texto(l.objeto.tipo)));
 
-export function resumenImportacion({ listos, nuevos, respondidos }: Previa): string {
+export function resumenImportacion({ listos, nuevos, respondidos, completados }: Previa): string {
   const total = listos.length + nuevos.length;
   if (total) return `${total === 1 ? '1 movimiento importado' : `${total} movimientos importados`}${nuevos.length ? `, ${nuevos.length} por clasificar` : ''}.`;
+  if (completados.length) return 'Los pendientes ya muestran a quién fue.';
   return respondidos.length ? 'Tus respuestas de Atajos ya están en los pendientes.' : 'No hay movimientos nuevos.';
 }
 
@@ -321,6 +335,7 @@ export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<strin
     // De un código o una publicidad no se guarda el texto, solo que ya se revisó.
     ...previa.ignorados.map(({ detectado: d }) =>
       crear(rescatados.has(d.id) ? d : { ...d, estado: 'ignorado', texto: '', contraparte: '', monto: null })),
+    ...previa.completados.map((r): Cambio => ({ almacen: 'detectados', ...r })),
     ...previa.respondidos.map((r): Cambio => ({ almacen: 'detectados', ...r })),
     ...previa.arreglados.map((antes): Cambio => ({ almacen: 'detectados', antes, despues: null })),
   ];
