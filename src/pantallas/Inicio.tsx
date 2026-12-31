@@ -7,7 +7,7 @@ import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } f
 import { formatearPesos } from '../dominio/montos';
 import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
-import { describirNivel, estados } from '../dominio/presupuesto';
+import { estados } from '../dominio/presupuesto';
 import { porConfirmar, proximas } from '../dominio/recurrentes';
 import { deMisCuentas } from '../dominio/tarjetas';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
@@ -18,7 +18,7 @@ import { FilaMovimiento } from '../ui/fila';
 import { Burbuja, IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
 import { useImportar } from './Importar';
-import { AvisoNivel, QuedaParaGastar } from './Presupuestos';
+import { PanelPresupuesto, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 import { PanelTarjeta } from './Tarjetas';
 
@@ -51,7 +51,6 @@ export function Inicio() {
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
   const { importar, vista } = useImportar(() => { if (pendientes(datosActuales()).length) ir('pendientes'); });
   const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
-  const apretados = presupuestos.filter((e) => e !== general && e.nivel >= 80);
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const cuentas = activas.filter((c) => c.tipo !== 'tarjeta');
   const tarjetas = activas.filter((c) => c.tipo === 'tarjeta');
@@ -101,21 +100,14 @@ export function Inicio() {
         {!nueva && <a class="resumen-enlace" href="#/estadisticas">Ver en qué se fue <ArrowRight size={18} aria-hidden="true" /></a>}
       </section>
 
-      {general ? (
+      {presupuestos.some((e) => e !== general) ? <PanelPresupuesto lista={presupuestos} /> : general ? (
         <a class="tarjeta-queda" href="#/presupuesto"><QuedaParaGastar e={general} /></a>
       ) : !nueva && (
         <a class="bandeja" href="#/presupuesto">
           <Burbuja tono="coral"><Gauge size={19} /></Burbuja>
-          <span><strong>Presupuesto</strong><small>{presupuestos.length ? 'Por categoría' : 'Pon un límite y mira cuánto te queda'}</small></span>
+          <span><strong>Presupuesto</strong><small>Pon un límite y mira cuánto te queda</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>
-      )}
-      {apretados.length > 0 && (
-        <div class="grupo">
-          {apretados.map((e) => (
-            <a key={e.presupuesto.id} class="fila apretado" href="#/presupuesto"><span class="fila-texto libre"><strong><AvisoNivel e={e} /></strong><small>{describirNivel(e, datos)}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
-          ))}
-        </div>
       )}
 
       {porResponder.slice(0, 2).map((p) => <ConfirmarRecurrente key={`${p.recurrente.id}${p.recurrente.proxima}`} p={p} datos={datos} />)}

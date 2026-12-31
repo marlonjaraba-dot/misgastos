@@ -16,10 +16,10 @@ import { esPagoDeTarjeta } from '../dominio/tarjetas';
 import { calcularGmf, escritoAMonto, formatearPesos, montoAEscrito, mostrarEscrito } from '../dominio/montos';
 import { describirTransferencia, NOMBRE_CLASE_PRESTAMO, NOMBRE_MEDIO, NOMBRE_MOTIVO } from '../dominio/nombres';
 import {
-  admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, porOrden, type Borrador, type Errores,
+  admiteCargos, cargosDe, dependientes, eliminarMovimiento, guardarMovimiento, masUsadas, porNombre, porOrden, type Borrador, type Errores,
 } from '../dominio/operaciones';
 import { CLASES_PRESTAMO, MEDIOS, type Categoria, type Cuenta, type Datos, type Detectado, type Medio, type Movimiento, type TipoMovimiento } from '../dominio/tipos';
-import { aplicar, useDatos } from '../datos/tienda';
+import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { Campo, CampoMonto, CampoSaldo, CampoTexto, Confirmar, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
 import { describir, FilaMovimiento } from '../ui/fila';
 import { Ficha } from '../ui/iconos';
@@ -184,7 +184,7 @@ function Editor({ original, datos, consulta, detectado }: {
   const pagaTarjeta = esPagoDeTarjeta(b, cuentas);
   const categorias = datos.categorias
     .filter((c) => c.tipo === b.tipo && (!c.archivada || c.id === b.categoriaId))
-    .sort(porOrden);
+    .sort(porNombre);
   const sugerida = conCategoria && b.contraparte
     ? sugerir(datos.movimientos, datos.categorias, b.tipo as 'gasto' | 'ingreso', b.contraparte)
     : null;
@@ -552,9 +552,15 @@ export function ElegirCategoria({ categorias, elegida, error, completa, onElegir
   categorias: Categoria[]; elegida: string | null; error?: string; completa?: boolean; onElegir: (id: string) => void; onNueva: () => void;
 }) {
   const [todas, setTodas] = useState(completa || categorias.length <= VISIBLES);
-  let lista = todas ? categorias : categorias.slice(0, VISIBLES);
-  const activa = categorias.find((c) => c.id === elegida);
-  if (activa && !lista.includes(activa)) lista = [...lista.slice(0, VISIBLES - 1), activa];
+  const datos = datosActuales();
+  // Mientras no las veas todas, salen las que más usas.
+  const lista = useMemo(() => {
+    if (todas) return categorias;
+    const frecuentes = masUsadas(categorias, datos, hoy(), VISIBLES);
+    const activa = categorias.find((c) => c.id === elegida);
+    if (!activa || frecuentes.includes(activa)) return frecuentes;
+    return [...masUsadas(categorias, datos, hoy(), VISIBLES - 1), activa].sort(porNombre);
+  }, [todas, categorias, datos, elegida]);
   return (
     <div class="categorias" role="group" aria-label="Categoría">
       {error && <p class="error" role="alert">{error}</p>}

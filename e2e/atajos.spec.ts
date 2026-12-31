@@ -209,10 +209,12 @@ test('la lista de categorías para Atajos se entrega y avisa si cambia', async (
   const archivo = await descarga;
   expect(archivo.suggestedFilename()).toBe('misgastos-categorias.json');
   const lista = JSON.parse(await readFile(await archivo.path(), 'utf8'));
-  expect(lista.gasto.slice(0, 2)).toEqual(['Después', 'Mercado']);
+  expect(lista.gasto.slice(0, 2)).toEqual(['Después', 'Comidas']);
   await expect(page.getByText('La lista está al día')).toBeVisible();
   await page.goto('/misgastos/#/categorias');
-  await page.getByRole('button', { name: 'Bajar Mercado' }).click();
+  await page.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await page.getByLabel('Nombre').fill('Víveres');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await page.getByRole('link', { name: 'Actualizarla' }).click();
   await expect(page.getByText('La lista cambió')).toBeVisible();
 });

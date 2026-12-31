@@ -10,7 +10,7 @@ import {
 import { leerExtracto, muestraSinDatos, voltear, type FilaExtracto } from '../dominio/extractos';
 import { fechaCorta, hoy, mesCorto, mesDe, nombreMes, sumarDias } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
-import { porOrden } from '../dominio/operaciones';
+import { porNombre, porOrden } from '../dominio/operaciones';
 import type { Cuenta, Datos, ExtractoGuardado } from '../dominio/tipos';
 import { ClavePdf, leerPdf, PdfIlegible } from '../datos/pdf';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
@@ -407,7 +407,7 @@ function ElegirPara({ g, datos, onCerrar }: { g: GrupoSinClasificar; datos: Dato
   const [todos, setTodos] = useState(false);
   const cuentas = new Set(g.movimientos.map((m) => m.cuentaId));
   const otras = datos.cuentas.filter((c) => !c.archivada && !cuentas.has(c.id)).sort(porOrden);
-  const categorias = datos.categorias.filter((c) => c.tipo === g.tipo && !c.archivada).sort(porOrden);
+  const categorias = datos.categorias.filter((c) => c.tipo === g.tipo && !c.archivada).sort(porNombre);
   const recientes = [...g.movimientos].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const fechas = recientes.map((m) => m.fecha).reverse();
   const elegir = async (id: string) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mesDesde, sumarMeses } from '../src/dominio/fechas';
-import { avisoAlCruzar, estadoDe, estados, gastoFijo, gastoVariable, promedioVariable } from '../src/dominio/presupuesto';
+import { avisoAlCruzar, estadoDe, estados, gastoFijo, gastoVariable, promedioVariable, resumirPresupuesto } from '../src/dominio/presupuesto';
 import { agrupar, compararMes, primerMes, resumirMeses } from '../src/dominio/estadisticas';
 import { resumir } from '../src/dominio/calculos';
 import type { Datos } from '../src/dominio/tipos';
@@ -9,6 +9,26 @@ import { datosPrueba, presupuesto, registrar } from './ayudas';
 const MARZO = { desde: '2026-03-01', hasta: '2026-03-31' };
 const cargar = (datos: Datos, ...lista: object[]) => lista.reduce<Datos>((d, b) => registrar(d, b).datos, datos);
 const espacio = (t: string | null) => t?.replace(/\u00a0/g, ' ') ?? null;
+
+describe('presupuesto en una sola barra', () => {
+  const con = (...lista: ReturnType<typeof presupuesto>[]) => ({ ...datosPrueba(), presupuestos: lista });
+  const gasto = (categoriaId: string, monto: number) => ({ categoriaId, monto, fecha: '2026-03-05' });
+  const resumen = (d: Datos) => resumirPresupuesto(estados(d, '2026-03-10'));
+
+  it('suma las categorías y cuenta las que ya se completaron', () => {
+    const inicio = con(presupuesto(100_000_00, 'cat-ropa'), presupuesto(300_000_00, 'cat-mercado'), presupuesto(100_000_00, 'cat-hogar'));
+    expect(resumen(inicio)).toMatchObject({ general: null, ejecutados: 0, pasados: 0, gastado: 0, monto: 500_000_00, porcentaje: 0 });
+    expect(resumen(inicio).items.map((e) => e.presupuesto.categoriaId)).toEqual(['cat-hogar', 'cat-mercado', 'cat-ropa']);
+    const luego = cargar(inicio, gasto('cat-ropa', 100_000_00), gasto('cat-hogar', 120_000_00), gasto('cat-mercado', 299_999_99), gasto('cat-salud', 50_000_00));
+    // Justo el monto ya es completo; un centavo menos, no. Lo que no tiene presupuesto no suma.
+    expect(resumen(luego)).toMatchObject({ ejecutados: 2, pasados: 1, gastado: 519_999_99, queda: -19_999_99, porcentaje: 103 });
+  });
+  it('con presupuesto general, la barra es la del general', () => {
+    const d = cargar(con(presupuesto(1_000_000_00, null), presupuesto(100_000_00, 'cat-ropa')), gasto('cat-ropa', 100_000_00), gasto('cat-salud', 150_000_00));
+    expect(resumen(d)).toMatchObject({ general: { gastado: 250_000_00 }, ejecutados: 1, pasados: 0, gastado: 250_000_00, monto: 1_000_000_00, queda: 750_000_00, porcentaje: 25 });
+    expect(resumirPresupuesto([])).toMatchObject({ general: null, items: [], porcentaje: 0, ejecutados: 0 });
+  });
+});
 
 describe('mes del presupuesto', () => {
   it('empieza el día elegido y no deja días por fuera', () => {

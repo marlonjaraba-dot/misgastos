@@ -6,7 +6,7 @@ import { deMisCuentas, deTarjetas } from '../dominio/tarjetas';
 import { etiquetaDia } from '../dominio/fechas';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_MEDIO, NOMBRE_TIPO } from '../dominio/nombres';
-import { porOrden } from '../dominio/operaciones';
+import { porNombre, porOrden } from '../dominio/operaciones';
 import { MEDIOS, TIPOS_MOVIMIENTO, type Movimiento } from '../dominio/tipos';
 import { useDatos } from '../datos/tienda';
 import { CampoMonto, CampoTexto, Encabezado, Hoja, Selector, Vacio } from '../ui/basicos';
@@ -108,7 +108,7 @@ export function Movimientos({ consulta }: { consulta: URLSearchParams }) {
             <Selector etiqueta="Tipo" vacio="Todos" valor={filtros.tipo} onCambio={(tipo) => cambiar({ tipo })}
               opciones={TIPOS_MOVIMIENTO.map((t) => ({ valor: t, texto: NOMBRE_TIPO[t] }))} />
             <Selector etiqueta="Categoría" vacio="Todas" valor={filtros.categoriaId} onCambio={(categoriaId) => cambiar({ categoriaId })}
-              opciones={[...datos.categorias].sort((a, b) => a.tipo.localeCompare(b.tipo) || porOrden(a, b))
+              opciones={[...datos.categorias].sort((a, b) => a.tipo.localeCompare(b.tipo) || porNombre(a, b))
                 .map((c) => ({ valor: c.id, texto: c.tipo === 'ingreso' ? `${c.nombre} (ingreso)` : c.nombre }))} />
             {(etiquetas.length > 0 || filtros.etiqueta) && (
               <Selector etiqueta="Etiqueta" vacio="Todas" valor={etiquetas.find((e) => mismaEtiqueta(e, filtros.etiqueta)) ?? filtros.etiqueta} onCambio={(etiqueta) => cambiar({ etiqueta })}

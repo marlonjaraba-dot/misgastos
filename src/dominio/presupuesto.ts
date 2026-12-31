@@ -1,6 +1,7 @@
 import { devueltoPorGasto } from './calculos';
 import { diasEntre, mesDesde, semanaDe, sumarDias, type Rango } from './fechas';
 import { alPeso, formatearPesos } from './montos';
+import { porNombre } from './operaciones';
 import type { Datos, Id, Movimiento, Periodo, Centavos, Presupuesto } from './tipos';
 
 export const ID_GENERAL = 'general';
@@ -51,10 +52,39 @@ export function estadoDe(p: Presupuesto, datos: Datos, hoy: string): EstadoPresu
   };
 }
 
-/** El general primero y después las categorías, de la más usada a la menos usada. */
-export const estados = (datos: Datos, hoy: string): EstadoPresupuesto[] =>
-  datos.presupuestos.map((p) => estadoDe(p, datos, hoy)).sort((a, b) =>
-    Number(b.presupuesto.categoriaId === null) - Number(a.presupuesto.categoriaId === null) || b.porcentaje - a.porcentaje);
+/** El general primero y después las categorías, de la A a la Z. */
+export function estados(datos: Datos, hoy: string): EstadoPresupuesto[] {
+  const nombres = new Map(datos.categorias.map((c) => [c.id, c]));
+  const de = (e: EstadoPresupuesto) => nombres.get(e.presupuesto.categoriaId ?? '') ?? { nombre: '' };
+  return datos.presupuestos.map((p) => estadoDe(p, datos, hoy)).sort((a, b) =>
+    Number(b.presupuesto.categoriaId === null) - Number(a.presupuesto.categoriaId === null) || porNombre(de(a), de(b)));
+}
+
+export interface ResumenPresupuesto {
+  general: EstadoPresupuesto | null;
+  items: EstadoPresupuesto[];
+  /** Categorías que ya llegaron a lo presupuestado. */
+  ejecutados: number;
+  /** De esas, las que se pasaron. */
+  pasados: number;
+  gastado: Centavos;
+  monto: Centavos;
+  queda: Centavos;
+  porcentaje: number;
+}
+
+/** Todo el presupuesto en una sola barra: la del general o, si no hay, la suma de las categorías. */
+export function resumirPresupuesto(lista: EstadoPresupuesto[]): ResumenPresupuesto {
+  const general = lista.find((e) => e.presupuesto.categoriaId === null) ?? null;
+  const items = lista.filter((e) => e !== general);
+  const base = general ? [general] : items;
+  const gastado = base.reduce((t, e) => t + e.gastado, 0);
+  const monto = base.reduce((t, e) => t + e.presupuesto.monto, 0);
+  return {
+    general, items, gastado, monto, queda: monto - gastado, porcentaje: monto ? Math.floor((gastado * 100) / monto) : 0,
+    ejecutados: items.filter((e) => e.queda <= 0).length, pasados: items.filter((e) => e.queda < 0).length,
+  };
+}
 
 export function nombrePresupuesto(p: Presupuesto, datos: Datos): string {
   if (p.categoriaId === null) return p.periodo === 'semanal' ? 'de la semana' : 'del mes';
@@ -73,7 +103,7 @@ export function avisoAlCruzar(antes: Datos, despues: Datos, hoy: string): string
   // Al crear o cambiar un presupuesto no hay cruce: el nivel se ve en su pantalla.
   if (antes.presupuestos !== despues.presupuestos || antes.ajustes.diaInicioMes !== despues.ajustes.diaInicioMes) return null;
   const cruces = estados(despues, hoy).filter((e) => e.nivel > estadoDe(e.presupuesto, antes, hoy).nivel);
-  const mayor = cruces.sort((a, b) => b.nivel - a.nivel)[0];
+  const mayor = cruces.sort((a, b) => b.nivel - a.nivel || b.porcentaje - a.porcentaje)[0];
   return mayor ? describirNivel(mayor, despues) : null;
 }
 

@@ -309,13 +309,14 @@ describe('bandeja', () => {
     expect(cuentaPara(d, listo)).toMatchObject({ cuenta: { id: 'banco' }, segura: true });
   });
 
-  it('exporta la lista de categorías activas en orden', () => {
+  it('exporta la lista de categorías activas de la A a la Z', () => {
     const datos = datosPrueba();
     datos.categorias = datos.categorias.map((c) => (c.id === 'cat-ropa' ? { ...c, archivada: true } : c));
     const lista = JSON.parse(categoriasParaAtajos(datos));
-    expect(lista.gasto.slice(0, 3)).toEqual(['Después', 'Mercado', 'Comidas']);
+    expect(lista.gasto.slice(0, 3)).toEqual(['Después', 'Comidas', 'Comisiones']);
+    expect(lista.gasto.at(-1)).toBe('4x1000');
     expect(lista.gasto).not.toContain('Ropa');
-    expect(lista.ingreso).toEqual(['Después', 'Salario', 'Ventas', 'Otros ingresos']);
+    expect(lista.ingreso).toEqual(['Después', 'Otros ingresos', 'Salario', 'Ventas']);
   });
 });
 

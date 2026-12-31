@@ -128,6 +128,9 @@ for (const tema of ['light', 'dark'] as const) {
     await cargarFicticios(page, copiaConHistoria());
     await page.goto('/misgastos/#/');
     await foto('40-inicio', true);
+    await page.getByRole('region', { name: 'Presupuesto' }).getByRole('button').click();
+    await page.getByRole('region', { name: 'Presupuesto' }).scrollIntoViewIfNeeded();
+    await foto('40b-presupuesto-abierto', true);
     await page.goto('/misgastos/#/presupuesto');
     await foto('41-presupuesto');
     await page.getByRole('button', { name: 'Cambiar el presupuesto general' }).click();

@@ -3,7 +3,7 @@ import { normalizar } from './calculos';
 import { enBogota } from './fechas';
 import { escritoAMonto, interpretarMonto } from './montos';
 import { conGmf } from './gmf';
-import { guardarMovimiento, porOrden } from './operaciones';
+import { guardarMovimiento, porNombre, porOrden } from './operaciones';
 import { limpiarSms, type Motivo } from './sms';
 import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensaje, estaCompleto } from './bandeja';
 
@@ -13,7 +13,7 @@ export const DESPUES = 'Después';
 /** Contenido del archivo que usa Atajos para preguntar la categoría y la cuenta. */
 export function categoriasParaAtajos(datos: Datos): string {
   const nombres = (tipo: 'gasto' | 'ingreso') => [
-    DESPUES, ...datos.categorias.filter((c) => c.tipo === tipo && !c.archivada).sort(porOrden).map((c) => c.nombre),
+    DESPUES, ...datos.categorias.filter((c) => c.tipo === tipo && !c.archivada).sort(porNombre).map((c) => c.nombre),
   ];
   // El efectivo va primero: es lo que más se registra a mano.
   const cuentas = datos.cuentas.filter((c) => !c.archivada)

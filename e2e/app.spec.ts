@@ -272,7 +272,7 @@ test('ajustar el saldo no crea gasto ni ingreso', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Efectivo \$80\.000/ })).toBeVisible();
 });
 
-test('crear categoría sin perder el registro, ordenar y eliminar moviendo', async ({ page }) => {
+test('crear categoría sin perder el registro, queda en orden alfabético y se elimina moviendo', async ({ page }) => {
   await page.goto('/misgastos/#/nuevo');
   await marcar(page, ['9', '000']);
   await page.getByLabel('Dónde o a quién').fill('Veterinaria Inventada');
@@ -287,8 +287,7 @@ test('crear categoría sin perder el registro, ordenar y eliminar moviendo', asy
   await expect(page.getByText('Gasto guardado.')).toBeVisible();
 
   await page.goto('/misgastos/#/categorias');
-  await page.getByRole('button', { name: 'Subir Comidas' }).click();
-  await expect(page.locator('.fila-orden strong').first()).toHaveText('Comidas');
+  await expect(page.locator('.grupo .fila strong')).toHaveText([/^Com/, /^Com/, /^Edu/, /^Hog/, 'Mascotas', 'Mercado', /^Otr/, 'Ropa', /^Sal/, /^Sal/, /^Ser/, /^Sus/, /^Tra/, /^Viv/, '4x1000']);
   await page.getByRole('button', { name: 'Mascotas', exact: true }).click();
   await page.getByRole('button', { name: 'Eliminar' }).click();
   await expect(page.getByText('Hay 1 movimiento en esta categoría.')).toBeVisible();

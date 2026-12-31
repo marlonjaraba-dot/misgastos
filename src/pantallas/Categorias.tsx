@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-preact';
+import { ChevronRight, Plus } from 'lucide-preact';
 import {
-  eliminarCategoria, mover, nombreRepetido, nuevoId, porOrden, usoCategoria,
+  eliminarCategoria, nombreRepetido, nuevoId, porNombre, usoCategoria,
 } from '../dominio/operaciones';
-import { COLORES, type Cambio, type Categoria, type Color, type TipoCategoria } from '../dominio/tipos';
+import { COLORES, type Categoria, type Color, type TipoCategoria } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { CampoTexto, Encabezado, Hoja, Segmentado, Selector } from '../ui/basicos';
 import { Ficha, Icono, ICONOS } from '../ui/iconos';
@@ -15,14 +15,12 @@ export function Categorias() {
   const datos = useDatos();
   const [tipo, setTipo] = useState(tipoGuardado);
   const [editar, setEditar] = useState<Categoria | 'nueva' | null>(null);
-  const propias = datos.categorias.filter((c) => c.tipo === tipo).sort(porOrden);
+  const propias = datos.categorias.filter((c) => c.tipo === tipo).sort(porNombre);
   const activas = propias.filter((c) => !c.archivada);
   const archivadas = propias.filter((c) => c.archivada);
-  const ordenar = (id: string, paso: -1 | 1) =>
-    aplicar(mover(activas, id, paso).map((c): Cambio => ({ almacen: 'categorias', ...c })));
   const boton = (c: Categoria) => (
-    <button type="button" class="fila" onClick={() => setEditar(c)}>
-      <Ficha icono={c.icono} color={c.color} /><span class="fila-texto"><strong>{c.nombre}</strong></span>
+    <button key={c.id} type="button" class="fila menu" onClick={() => setEditar(c)}>
+      <Ficha icono={c.icono} color={c.color} /><span class="fila-texto"><strong>{c.nombre}</strong></span><ChevronRight size={20} aria-hidden="true" />
     </button>
   );
   return (
@@ -32,19 +30,13 @@ export function Categorias() {
       <Segmentado etiqueta="Tipo de categoría" valor={tipo} onCambio={(t) => { tipoGuardado = t; setTipo(t); }}
         opciones={[{ valor: 'gasto', texto: 'Gastos' }, { valor: 'ingreso', texto: 'Ingresos' }]} />
       <div class="grupo">
-        {activas.map((c, i) => (
-          <div key={c.id} class="fila-orden">
-            {boton(c)}
-            <button type="button" class="icono" aria-label={`Subir ${c.nombre}`} disabled={i === 0} onClick={() => ordenar(c.id, -1)}><ArrowUp size={20} /></button>
-            <button type="button" class="icono" aria-label={`Bajar ${c.nombre}`} disabled={i === activas.length - 1} onClick={() => ordenar(c.id, 1)}><ArrowDown size={20} /></button>
-          </div>
-        ))}
+        {activas.map(boton)}
       </div>
       <button type="button" class="boton ancho" onClick={() => setEditar('nueva')}><Plus size={18} /> Nueva categoría</button>
       {archivadas.length > 0 && (
         <section>
           <div class="seccion"><h2>Archivadas</h2></div>
-          <div class="grupo atenuado">{archivadas.map((c) => <div key={c.id}>{boton(c)}</div>)}</div>
+          <div class="grupo atenuado">{archivadas.map(boton)}</div>
         </section>
       )}
       {editar && (
@@ -100,7 +92,7 @@ export function FormCategoria({ tipo, categoria = null, onCerrar, onGuardada }: 
     const recurrentes = uso.recurrentes.length;
     const enUso = n > 0 || recurrentes > 0 || uso.reservada;
     const conPresupuesto = datos.presupuestos.some((p) => p.categoriaId === categoria.id);
-    const opciones = hermanas.filter((c) => c.id !== categoria.id && !c.archivada).sort(porOrden);
+    const opciones = hermanas.filter((c) => c.id !== categoria.id && !c.archivada).sort(porNombre);
     const eliminar = async () => {
       const nueva = opciones.find((c) => c.id === destino) ?? null;
       if (enUso && !nueva) return setError('Elige a cuál categoría pasarlos.');

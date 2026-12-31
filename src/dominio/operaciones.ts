@@ -4,7 +4,7 @@ import type {
 } from './tipos';
 import { devueltoPorGasto, normalizar } from './calculos';
 import { limpiarEtiquetas } from './etiquetas';
-import { esFechaValida, hoy } from './fechas';
+import { esFechaValida, hoy, sumarDias } from './fechas';
 import { esMontoValido, formatearPesos } from './montos';
 
 export const nuevoId = (): Id => crypto.randomUUID();
@@ -281,6 +281,22 @@ export function eliminarCategoria(categoria: Categoria, destino: Categoria | nul
 type Ordenable = Cuenta | Categoria;
 export const porOrden = (a: Ordenable, b: Ordenable): number =>
   a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es');
+
+const alfabeto = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+/** Categorías de la A a la Z. Las que empiezan por número, como «4x1000», van al final, igual que en Contactos. */
+export const porNombre = (a: { nombre: string }, b: { nombre: string }): number =>
+  Number(/^\d/.test(a.nombre)) - Number(/^\d/.test(b.nombre)) || alfabeto.compare(a.nombre, b.nombre);
+
+/** Las que más has usado en los últimos 90 días, de la A a la Z. Lo que la app anota sola no cuenta. */
+export function masUsadas(categorias: Categoria[], datos: Datos, hoy: string, cuantas: number): Categoria[] {
+  const desde = sumarDias(hoy, -90);
+  const { categoriaGmfId, categoriaComisionId } = datos.ajustes;
+  const usos = new Map<Id, number>();
+  for (const m of datos.movimientos) {
+    if (m.fecha >= desde && m.categoriaId && m.categoriaId !== categoriaGmfId && m.categoriaId !== categoriaComisionId) usos.set(m.categoriaId, (usos.get(m.categoriaId) ?? 0) + 1);
+  }
+  return [...categorias].sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0) || porOrden(a, b)).slice(0, cuantas).sort(porNombre);
+}
 
 /** Sube o baja un elemento dentro de su lista. Devuelve los que cambiaron de orden. */
 export function mover<T extends Ordenable>(lista: T[], id: Id, paso: -1 | 1): Array<{ antes: T; despues: T }> {

@@ -37,8 +37,21 @@ test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos
   };
   await gastar(['1', '5'], 'Tienda Dos', 'Mercado', 'Gasto guardado. Ya usaste el 55 % del presupuesto del mes.');
   await gastar(['2', '6'], 'Fogón Ficticio', 'Comidas', 'Te pasaste por $6.000 del presupuesto de Comidas.');
-  await expect(page.getByRole('link', { name: /Te queda para gastar/ })).toContainText('$19.000');
-  await expect(page.getByRole('link', { name: /Te pasaste.*Comidas/ })).toBeVisible();
+  // En Inicio va una sola barra; el detalle se abre al tocarla.
+  const barra = page.getByRole('region', { name: 'Presupuesto' }).getByRole('button');
+  await expect(barra).toContainText('1 de 1 ítem ejecutado · 1 se pasó');
+  await expect(barra).toContainText('Quedan $19.000');
+  await expect(page.getByRole('link', { name: /Comidas.*Te pasaste/ })).toHaveCount(0);
+  await barra.click();
+  await expect(barra).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(/Gastaste \$81\.000 de \$100\.000\. Puedes gastar .* por día hasta el 30 de abr\./)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Comidas.*Te pasaste.*\$6\.000 de más, de \$20\.000 esta semana/ })).toBeVisible();
+  await page.getByRole('link', { name: /Comidas.*Te pasaste/ }).click();
+  await expect(page.getByText('Fogón Ficticio')).toBeVisible();
+  await expect(page.getByText('Tienda Dos')).toHaveCount(0);
+  await page.goBack();
+  // Al volver sigue abierto.
+  await expect(barra).toHaveAttribute('aria-expanded', 'true');
   await gastar(['2', '0'], 'Tienda Tres', 'Mercado', 'Te pasaste por $1.000 del presupuesto del mes.');
 
   // Al marcarlo como fijo sigue en el total del mes, pero ya no descuenta.
@@ -47,7 +60,7 @@ test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos
   await page.getByRole('switch', { name: /Gasto fijo/ }).check();
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(tiquete(page)).toContainText('$101.000');
-  await expect(page.getByRole('link', { name: /Te queda para gastar/ })).toContainText('$19.000');
+  await expect(barra).toContainText('Quedan $19.000');
 
   // El mes puede empezar el día de pago: el 10 de abril aún es el mes que empezó el 15 de marzo.
   await abrir(page, 'presupuesto');

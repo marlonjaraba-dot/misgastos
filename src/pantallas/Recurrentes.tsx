@@ -3,7 +3,7 @@ import { CalendarClock, Plus } from 'lucide-preact';
 import { diasEntre, fechaCorta, hoy } from '../dominio/fechas';
 import { formatearConSigno, formatearPesos } from '../dominio/montos';
 import { NOMBRE_FRECUENCIA, NOMBRE_MEDIO } from '../dominio/nombres';
-import { porOrden } from '../dominio/operaciones';
+import { porNombre, porOrden } from '../dominio/operaciones';
 import {
   enlazar, guardarRecurrente, nuevoRecurrente, omitir, pausar, porConfirmar, registrar, resumirRecurrentes, siguienteFecha, validarRecurrente,
   vincular, type ErroresRecurrente, type PorConfirmar,
@@ -145,7 +145,7 @@ function FormRecurrente({ previo, base, onCerrar, onListo }: { previo: Recurrent
         <CampoTexto etiqueta="Nombre" placeholder={r.tipo === 'gasto' ? 'Arriendo, internet…' : 'Salario, arriendo…'} maxLength={80} value={r.contraparte} error={errores.contraparte} onCambio={(contraparte) => cambiar({ contraparte })} />
         <CampoMonto etiqueta="Monto" valor={r.monto} error={errores.monto} onCambio={(monto) => cambiar({ monto })} />
         <SelectorCategoria tipo={r.tipo} valor={r.categoriaId || null} error={errores.categoria} onCambio={(categoriaId) => cambiar({ categoriaId })}
-          categorias={datos.categorias.filter((c) => c.tipo === r.tipo && (!c.archivada || c.id === r.categoriaId)).sort(porOrden)} />
+          categorias={datos.categorias.filter((c) => c.tipo === r.tipo && (!c.archivada || c.id === r.categoriaId)).sort(porNombre)} />
         <Selector etiqueta="Cuenta" valor={r.cuentaId || null} error={errores.cuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} opciones={opciones(datos.cuentas, r.cuentaId)} />
         <Selector etiqueta="Medio" vacio="Sin definir" valor={r.medio} onCambio={(medio) => cambiar({ medio: (medio as string) ? medio as Medio : null })}
           opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />

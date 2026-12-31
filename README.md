@@ -79,10 +79,12 @@ Norma: artículo 879 del Estatuto Tributario, numerales 1, 14 y 25 y parágrafo 
 
 ## Presupuesto, recurrentes, etiquetas y estadísticas
 
-**Presupuesto** (Más → Presupuesto): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra cuánto te queda y cuánto es por día. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
+**Presupuesto** (Más → Presupuesto): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra una sola barra con cuánto te queda y cuántas categorías ya se completaron. Tócala para ver el detalle; cada categoría abre sus movimientos. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
 
 - En **Mi mes** eliges el día en que empieza, por ejemplo el día de pago. Eso cambia el presupuesto; el resumen de Inicio y las estadísticas siguen el mes del calendario.
 - Un **gasto fijo** suma al total del mes, pero no descuenta del presupuesto.
+- La barra es la del presupuesto general. Si no tienes uno, suma los de tus categorías.
+- Las **categorías** van de la A a la Z en toda la app, y las que empiezan por número van al final. Al registrar salen primero las que más usas.
 - Lo que esté por clasificar no descuenta hasta que lo clasifiques.
 
 **Recurrentes** (Más → Recurrentes): arriendo, suscripciones, salario y todo lo que se repite. También puedes abrir un movimiento y tocar **Volverlo recurrente**.

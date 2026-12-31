@@ -4,7 +4,7 @@ import { mesDe, sumarDias, hoy } from '../src/dominio/fechas';
 import { conGmf, gmfAutomatico, topeExento, usoExento } from '../src/dominio/gmf';
 import type { Cuenta, Datos } from '../src/dominio/tipos';
 import {
-  ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, mover, usoCategoria, validarBorrador, type Borrador,
+  ajustarSaldo, eliminarCategoria, eliminarMovimiento, guardarMovimiento, invertir, masUsadas, mover, porNombre, usoCategoria, validarBorrador, type Borrador,
 } from '../src/dominio/operaciones';
 import { aplicar, borrador, cuenta, datosPrueba, registrar } from './ayudas';
 
@@ -315,6 +315,26 @@ describe('categorías', () => {
     const de = (id: string) => datos.categorias.find((c) => c.id === id)!;
     const nuevos = aplicar(datos, eliminarCategoria(de('cat-gmf'), de('cat-comisiones'), datos));
     expect(nuevos.ajustes.categoriaGmfId).toBe('cat-comisiones');
+  });
+  it('las categorías van de la A a la Z, sin importar tildes ni mayúsculas, y los números al final', () => {
+    const nombres = ['Zapatos', '4x1000', 'educación', 'Ñoquis', 'Éxito', 'Arriendo', 'Nómina', 'Otros gastos'];
+    expect(nombres.map((nombre) => ({ nombre })).sort(porNombre).map((c) => c.nombre))
+      .toEqual(['Arriendo', 'educación', 'Éxito', 'Nómina', 'Ñoquis', 'Otros gastos', 'Zapatos', '4x1000']);
+  });
+  it('la lista corta trae las que más usas, sin contar lo que la app anota sola ni lo viejo', () => {
+    let datos = datosPrueba();
+    const gastos = datos.categorias.filter((c) => c.tipo === 'gasto');
+    const ids = (d: typeof datos, n = 3) => masUsadas(gastos, d, '2026-03-10', n).map((c) => c.id);
+    // Sin historia, las primeras que trae la app.
+    expect(ids(datos)).toEqual(['cat-restaurantes', 'cat-mercado', 'cat-transporte']);
+    const gastar = (categoriaId: string, fecha: string) => { datos = registrar(datos, { categoriaId, fecha }).datos; };
+    for (let i = 0; i < 3; i++) gastar('cat-gmf', '2026-03-01');
+    for (let i = 0; i < 4; i++) gastar('cat-salud', '2025-10-01');
+    gastar('cat-ropa', '2026-03-01');
+    gastar('cat-hogar', '2026-03-02');
+    gastar('cat-hogar', '2026-03-03');
+    expect(ids(datos)).toEqual(['cat-hogar', 'cat-mercado', 'cat-ropa']);
+    expect(ids(datos, 1)).toEqual(['cat-hogar']);
   });
   it('se ordenan', () => {
     const ingresos = datosPrueba().categorias.filter((c) => c.tipo === 'ingreso');
