@@ -154,8 +154,6 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 .resumen-total .cifra { font-size: clamp(2.25rem, 12vw, 3rem); font-weight: 750; line-height: 1; letter-spacing: -.035em; text-shadow: var(--resplandor); }
 .linea { display: flex; align-items: baseline; gap: 11px; padding: 6px 0; text-align: left; }
 .linea dt { flex: 1; color: var(--tinta-2); }
-.linea.con-nota { align-items: center; }
-.linea dt small { display: block; font-size: .8125rem; line-height: 1.3; }
 .linea dd { font-weight: 600; font-size: 1.0625rem; }
 .linea.entra dd { color: var(--entra); }
 .linea.sale dd { color: var(--sale); }

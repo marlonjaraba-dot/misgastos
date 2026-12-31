@@ -9,7 +9,7 @@ import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
 import { describirNivel, estados } from '../dominio/presupuesto';
 import { porConfirmar, proximas } from '../dominio/recurrentes';
-import { deMisCuentas, PAGO_TARJETA } from '../dominio/tarjetas';
+import { deMisCuentas } from '../dominio/tarjetas';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
 import { datosActuales, useDatos } from '../datos/tienda';
 import { esIphone, instalada } from '../pwa/instalacion';
@@ -22,10 +22,10 @@ import { AvisoNivel, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 import { PanelTarjeta } from './Tarjetas';
 
-function Linea({ nombre, nota, valor, color, lleno, clase, children }: { nombre: string; nota?: string; valor: string; color: Color; lleno?: boolean; clase?: string; children: ComponentChildren }) {
+function Linea({ nombre, valor, color, lleno, clase, children }: { nombre: string; valor: string; color: Color; lleno?: boolean; clase?: string; children: ComponentChildren }) {
   return (
-    <div class={`linea ${clase ?? ''} ${nota ? 'con-nota' : ''}`}>
-      <span class={`punto ${lleno ? 'lleno' : ''}`} style={{ '--c': `var(--c-${color})` }} aria-hidden="true">{children}</span><dt>{nombre}{nota && <small>{nota}</small>}</dt><dd class="cifra">{valor}</dd>
+    <div class={`linea ${clase ?? ''}`}>
+      <span class={`punto ${lleno ? 'lleno' : ''}`} style={{ '--c': `var(--c-${color})` }} aria-hidden="true">{children}</span><dt>{nombre}</dt><dd class="cifra">{valor}</dd>
     </div>
   );
 }
@@ -35,9 +35,8 @@ export function Inicio() {
   const dia = hoy();
   // Lo que sale de tus cuentas. Las compras con tarjeta van en su apartado y aquí cuentan al pagarlas.
   const propios = useMemo(() => deMisCuentas(datos), [datos]);
-  const { mes, pagado, deHoy, semana, saldos, ultimos, devuelto, presupuestos, porResponder, proximos } = useMemo(() => ({
+  const { mes, deHoy, semana, saldos, ultimos, devuelto, presupuestos, porResponder, proximos } = useMemo(() => ({
     mes: resumir(propios, mesDe(dia)),
-    pagado: resumir(propios.filter((m) => m.categoriaId === PAGO_TARJETA && m.monto > 0), mesDe(dia)).gastos,
     deHoy: resumir(propios, { desde: dia, hasta: dia }),
     semana: resumir(propios, semanaDe(dia)),
     saldos: calcularSaldos(datos.cuentas, datos.movimientos),
@@ -93,7 +92,7 @@ export function Inicio() {
         </dl>
         <dl>
           <Linea nombre="Ingresos" valor={formatearPesos(mes.ingresos)} color="verde" lleno clase="entra"><ArrowUp size={15} strokeWidth={2.75} /></Linea>
-          <Linea nombre="Gastos" nota={pagado > 0 ? `Con pago de tarjeta: ${formatearPesos(pagado)}` : undefined} valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
+          <Linea nombre="Gastos" valor={formatearPesos(-mes.gastos)} color="rojo" lleno clase="sale"><ArrowDown size={15} strokeWidth={2.75} /></Linea>
           <Linea nombre="Balance del mes" valor={formatearPesos(mes.balance)} color="cielo" lleno><Scale size={14} strokeWidth={2.5} /></Linea>
         </dl>
         <dl class="en-cuentas">
