@@ -32,7 +32,8 @@ const diccionario = (tipo: string, campos: string) =>
 const AGREGAR = `Agrega el diccionario como línea nueva al final de ${ARCHIVO_MOVIMIENTOS}, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.`;
 /** Va después de escribir en el archivo: si el aviso no sale, no se guardó. */
 const CONFIRMAR = 'Muestra la notificación "Guardado en MisGastos".';
-const ocultar = (donde: string) => `En ${donde}, reemplaza con expresión regular (?<![\\d$.,P]|COP |\\$ )\\d{7,} por ***`;
+/** Oculta cuentas y tarjetas. Deja los montos y el celular de la otra persona, que dice a quién le pagaste. */
+const ocultar = (donde: string) => `En ${donde}, reemplaza con expresión regular (?<![\\d$.,P]|COP |\\$ )(?!(57)?3\\d{9}\\b)\\d{7,} por ***`;
 
 const preguntar = (lista: string[]) => [
   ...lista,

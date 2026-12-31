@@ -58,5 +58,9 @@ describe('textos para crear los atajos', () => {
     const oculto = 'Pagaste $1.250.000 y COP 1250000 desde 12345678901'.replace(new RegExp(fuente, 'g'), '***');
     expect(oculto).toBe('Pagaste $1.250.000 y COP 1250000 desde ***');
     expect(limpiarSms(oculto)).toBe(oculto);
+    // El celular de la otra persona dice a quién le pagaste; una cuenta que empieza por 3 no lo es.
+    const pasar = (t: string) => t.replace(new RegExp(fuente, 'g'), '***');
+    for (const t of ['Enviaste $20.000 a la llave 3001234567 el 10/03/26', 'Enviaste $20.000 al +573001234567.']) expect(pasar(t)).toBe(t);
+    expect(pasar('cuenta 30012345678, tarjeta 4111111111111111, llave 900123456')).toBe('cuenta ***, tarjeta ***, llave ***');
   });
 });

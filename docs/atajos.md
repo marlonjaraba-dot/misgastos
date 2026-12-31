@@ -29,12 +29,12 @@ Crea un atajo llamado **MisGastos SMS**, o abre el de la prueba y agrega lo que 
 
 Las acciones 1 a 4 son las de la prueba, con dos cambios: el número que se oculta y el nombre del archivo.
 
-**Acción 1: «Reemplazar texto».** Oculta los números de cuenta.
+**Acción 1: «Reemplazar texto».** Oculta los números de cuenta y de tarjeta. El celular de la otra persona sí queda, para saber a quién le pagaste.
 
 - Buscar, tal cual:
 
   ```text
-  (?<![\d$.,P]|COP |\$ )\d{7,}
+  (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,}
   ```
 
 - Reemplazar con: `***`
@@ -278,7 +278,7 @@ El atajo hace esto:
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 4. Si la Entrada del atajo es un pago de Apple Pay: con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = applepay; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; monto = la propiedad Importe de la Entrada del atajo; comercio = la propiedad Comercio de la Entrada del atajo; tarjeta = la propiedad Tarjeta o pase de la Entrada del atajo. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Muestra la notificación "Guardado en MisGastos". Después detén el atajo.
 5. Si la Entrada del atajo es un mensaje, crea un texto AVISO con el contenido del mensaje. Si es una notificación, crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación.
-6. En el texto AVISO, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+6. En el texto AVISO, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 7. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto AVISO con los números reemplazados.
 8. Agrega el diccionario como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 9. Muestra la notificación "Guardado en MisGastos".
@@ -310,7 +310,7 @@ No abras ninguna app.
 Crea un solo atajo llamado "MisGastos SMS" con esta automatización:
 - Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
 El atajo hace esto:
-1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+1. En el texto del mensaje, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 4. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el mensaje con los números reemplazados.
@@ -351,7 +351,7 @@ Crea un solo atajo llamado "MisGastos Nequi" con estas automatizaciones, todas e
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
 El atajo hace esto:
 1. Crea un texto con "Nequi: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
-2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
 4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
@@ -375,7 +375,7 @@ Crea un solo atajo llamado "MisGastos BBVA" con estas automatizaciones, todas en
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
 El atajo hace esto:
 1. Crea un texto con "BBVA: ", el título de la notificación, un punto, un espacio y el mensaje de la notificación.
-2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )\d{7,} por ***
+2. En ese texto, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 3. Genera un número aleatorio entre 100000 y 999999.
 4. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 5. Con la acción Diccionario, sin escribir el JSON a mano, crea estos textos: v = 1; tipo = sms; id = el texto ID; fecha = fecha actual en ISO 8601 con hora; texto = el texto con los números reemplazados.
