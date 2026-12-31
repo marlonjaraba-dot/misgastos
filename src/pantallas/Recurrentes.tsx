@@ -14,6 +14,7 @@ import { CampoMonto, CampoTexto, Encabezado, Hoja, Segmentado, Selector, Vacio }
 import { describir } from '../ui/fila';
 import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
+import { SelectorCategoria } from './Categorias';
 
 /** "hoy", "mañana", "en 5 días" o la fecha. */
 export function cuando(fecha: string, dia: string): string {
@@ -143,8 +144,8 @@ function FormRecurrente({ previo, base, onCerrar, onListo }: { previo: Recurrent
       <div class="grupo">
         <CampoTexto etiqueta="Nombre" placeholder={r.tipo === 'gasto' ? 'Arriendo, internet…' : 'Salario, arriendo…'} maxLength={80} value={r.contraparte} error={errores.contraparte} onCambio={(contraparte) => cambiar({ contraparte })} />
         <CampoMonto etiqueta="Monto" valor={r.monto} error={errores.monto} onCambio={(monto) => cambiar({ monto })} />
-        <Selector etiqueta="Categoría" valor={r.categoriaId || null} error={errores.categoria} onCambio={(categoriaId) => cambiar({ categoriaId })}
-          opciones={opciones(datos.categorias.filter((c) => c.tipo === r.tipo), r.categoriaId)} />
+        <SelectorCategoria tipo={r.tipo} valor={r.categoriaId || null} error={errores.categoria} onCambio={(categoriaId) => cambiar({ categoriaId })}
+          categorias={datos.categorias.filter((c) => c.tipo === r.tipo && (!c.archivada || c.id === r.categoriaId)).sort(porOrden)} />
         <Selector etiqueta="Cuenta" valor={r.cuentaId || null} error={errores.cuenta} onCambio={(cuentaId) => cambiar({ cuentaId })} opciones={opciones(datos.cuentas, r.cuentaId)} />
         <Selector etiqueta="Medio" vacio="Sin definir" valor={r.medio} onCambio={(medio) => cambiar({ medio: (medio as string) ? medio as Medio : null })}
           opciones={MEDIOS.map((m) => ({ valor: m, texto: NOMBRE_MEDIO[m] }))} />

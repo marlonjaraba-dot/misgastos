@@ -25,7 +25,7 @@ import { describir, FilaMovimiento } from '../ui/fila';
 import { Ficha } from '../ui/iconos';
 import { ir, volver } from '../ui/ruta';
 import { Teclado } from '../ui/teclado';
-import { FormCategoria } from './Categorias';
+import { FormCategoria, SelectorCategoria } from './Categorias';
 import { FormCuenta } from './Cuentas';
 import { Pregunta, PreguntaPareja, PreguntaParecido, PreguntaPropia } from './Pregunta';
 
@@ -412,8 +412,7 @@ function Editor({ original, datos, consulta, detectado }: {
           <section class="partes" aria-label="Partes">
             {completas.map((p, i) => (
               <div class="grupo" key={i}>
-                <Selector etiqueta={`Parte ${i + 1}`} valor={p.categoriaId} onCambio={(categoriaId) => cambiarParte(i, { categoriaId })}
-                  opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))} />
+                <SelectorCategoria etiqueta={`Parte ${i + 1}`} tipo={b.tipo as Categoria['tipo']} valor={p.categoriaId} categorias={categorias} onCambio={(categoriaId) => cambiarParte(i, { categoriaId })} />
                 {i < completas.length - 1
                   ? <CampoMonto etiqueta="Monto" valor={p.monto} onCambio={(monto) => cambiarParte(i, { monto })} />
                   : <Campo etiqueta="El resto"><span class={`resto cifra ${p.monto > 0 ? '' : 'error'}`}>{formatearPesos(p.monto)}</span></Campo>}

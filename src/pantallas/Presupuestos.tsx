@@ -11,6 +11,7 @@ import type { Periodo, Presupuesto } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { CampoMonto, Encabezado, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
 import { Ficha } from '../ui/iconos';
+import { SelectorCategoria } from './Categorias';
 
 export function Medidor({ e }: { e: EstadoPresupuesto }) {
   return (
@@ -59,7 +60,6 @@ export function Presupuestos() {
   const fijos = gastoFijo(datos.movimientos, rango);
   const porClasificar = pendientes(datos).length;
   const suma = categorias.reduce((t, e) => t + (e.presupuesto.periodo === general?.presupuesto.periodo ? e.presupuesto.monto : 0), 0);
-  const libres = datos.categorias.filter((c) => c.tipo === 'gasto' && !c.archivada && !datos.presupuestos.some((p) => p.categoriaId === c.id));
 
   return (
     <main class="pantalla">
@@ -103,7 +103,7 @@ export function Presupuestos() {
           </div>
         )}
         {general && suma > general.presupuesto.monto && <p class="ayuda">Tus categorías suman {formatearPesos(suma)}, más que el presupuesto general.</p>}
-        {libres.length > 0 && <button type="button" class="boton ancho" onClick={() => setEditar('categoria')}><Plus size={18} /> Agregar categoría</button>}
+        <button type="button" class="boton ancho" onClick={() => setEditar('categoria')}><Plus size={18} /> Agregar categoría</button>
       </section>
 
       <section>
@@ -154,8 +154,7 @@ function FormPresupuesto({ inicial, onCerrar }: { inicial: Presupuesto | 'genera
       <Segmentado etiqueta="Cada cuánto" valor={periodo} onCambio={setPeriodo} opciones={[{ valor: 'mensual', texto: 'Cada mes' }, { valor: 'semanal', texto: 'Cada semana' }]} />
       <div class="grupo">
         {!general && !previo && (
-          <Selector etiqueta="Categoría" valor={categoriaId} error={errores.categoria} onCambio={(v) => { setCategoriaId(v); setErrores({}); }}
-            opciones={libres.map((c) => ({ valor: c.id, texto: c.nombre }))} />
+          <SelectorCategoria tipo="gasto" valor={categoriaId} categorias={libres} error={errores.categoria} onCambio={(v) => { setCategoriaId(v); setErrores({}); }} />
         )}
         <CampoMonto etiqueta="Quiero gastar" valor={monto} error={errores.monto} onCambio={(v) => { setMonto(v); setErrores({}); }} />
       </div>

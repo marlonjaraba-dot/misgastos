@@ -45,14 +45,24 @@ export function Campo({ etiqueta, error, children, para }: {
   );
 }
 
-export function Selector<T extends string>({ etiqueta, valor, opciones, onCambio, error, vacio }: {
+const CREAR = '+crear';
+
+/** `crear`: primera opción de la lista, para agregar lo que falta sin salir de la pantalla. */
+export function Selector<T extends string>({ etiqueta, valor, opciones, onCambio, error, vacio, crear }: {
   etiqueta: string; valor: T | null; opciones: Array<Opcion<T>>; onCambio: (v: T) => void; error?: string; vacio?: string;
+  crear?: { texto: string; alElegir: () => void };
 }) {
   const id = useId();
   return (
     <Campo etiqueta={etiqueta} error={error} para={id}>
-      <select id={id} value={valor ?? ''} onChange={(e) => onCambio(e.currentTarget.value as T)}>
+      <select id={id} value={valor ?? ''} onChange={(e) => {
+        if (e.currentTarget.value !== CREAR) return onCambio(e.currentTarget.value as T);
+        // La lista vuelve a lo que tenía, por si cierras sin crear.
+        e.currentTarget.value = valor ?? '';
+        crear?.alElegir();
+      }}>
         {(vacio !== undefined || valor === null) && <option value="" disabled={vacio === undefined}>{vacio ?? 'Elegir'}</option>}
+        {crear && <><option value={CREAR}>+ {crear.texto}</option><hr /></>}
         {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
       </select>
     </Campo>

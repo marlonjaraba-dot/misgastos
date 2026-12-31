@@ -58,6 +58,51 @@ test('presupuesto: ponerlo, ver cuánto queda, avisos al 50, 80 y 100 % y gastos
   await expect(page.getByText('Gastaste $0 de $100.000')).toBeVisible();
 });
 
+test('se puede crear una categoría desde la lista de un presupuesto, un recurrente o un gasto dividido', async ({ page }) => {
+  await entrar(page);
+  const nueva = page.getByRole('dialog', { name: /Nueva categoría de/ });
+  const crear = async (nombre: string) => {
+    await nueva.getByLabel('Nombre').fill(nombre);
+    await nueva.getByRole('button', { name: 'Crear categoría' }).click();
+    await expect(nueva).toHaveCount(0);
+  };
+  await abrir(page, 'presupuesto');
+  await page.getByRole('button', { name: 'Agregar categoría' }).click();
+  const lista = page.getByLabel('Categoría', { exact: true });
+  // Cerrar sin crear deja la lista como estaba.
+  await lista.selectOption('+ Crear categoría');
+  await nueva.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(lista).toHaveValue('');
+  await page.getByLabel('Quiero gastar').fill('50000');
+  await lista.selectOption('+ Crear categoría');
+  if (process.env.CAPTURAS) for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `capturas/37-crear-en-lista-${colorScheme}.png` });
+  }
+  await crear('Mascotas');
+  await expect(lista.locator('option:checked')).toHaveText('Mascotas');
+  await expect(page.getByLabel('Quiero gastar')).toHaveValue(/50\.000/);
+  await page.getByRole('button', { name: 'Guardar presupuesto' }).click();
+  await expect(page.getByRole('button', { name: /Mascotas/ })).toContainText('Quedan $50.000 de $50.000');
+
+  await abrir(page, 'recurrentes');
+  await page.getByRole('button', { name: 'Agregar recurrente' }).click();
+  await page.getByRole('button', { name: 'Ingreso', exact: true }).click();
+  await lista.selectOption('+ Crear categoría');
+  await expect(nueva).toHaveAccessibleName('Nueva categoría de ingreso');
+  await crear('Clases');
+  await expect(lista.locator('option:checked')).toHaveText('Clases');
+
+  await abrir(page, 'nuevo');
+  for (const t of ['9', '000', 'Listo']) await page.getByRole('button', { name: t, exact: true }).click();
+  await page.getByRole('button', { name: 'Dividir en varias categorías' }).click();
+  await page.getByLabel('Parte 2').selectOption('+ Crear categoría');
+  await crear('Regalos');
+  await expect(page.getByLabel('Parte 2').locator('option:checked')).toHaveText('Regalos');
+  await expect(page.getByLabel('Parte 1').locator('option:checked')).toHaveText('Elegir');
+});
+
 test('recurrente: se registra solo en su fecha, una vez, y se puede eliminar sin que vuelva', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-04-10T09:00:00-05:00'));
   await entrar(page);

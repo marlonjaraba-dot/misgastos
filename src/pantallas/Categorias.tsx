@@ -54,6 +54,21 @@ export function Categorias() {
   );
 }
 
+/** Lista de categorías que también deja crear una y la elige al guardarla. */
+export function SelectorCategoria({ etiqueta = 'Categoría', tipo, valor, categorias, onCambio, error }: {
+  etiqueta?: string; tipo: TipoCategoria; valor: string | null; categorias: Categoria[]; onCambio: (id: string) => void; error?: string;
+}) {
+  const [creando, setCreando] = useState(false);
+  return (
+    <>
+      <Selector etiqueta={etiqueta} valor={valor} error={error} onCambio={onCambio}
+        opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))}
+        crear={{ texto: 'Crear categoría', alElegir: () => setCreando(true) }} />
+      {creando && <FormCategoria tipo={tipo} onCerrar={() => setCreando(false)} onGuardada={(c) => { setCreando(false); onCambio(c.id); }} />}
+    </>
+  );
+}
+
 export function FormCategoria({ tipo, categoria = null, onCerrar, onGuardada }: {
   tipo: TipoCategoria; categoria?: Categoria | null; onCerrar: () => void; onGuardada: (c: Categoria) => void;
 }) {

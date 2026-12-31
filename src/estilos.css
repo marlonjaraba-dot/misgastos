@@ -180,7 +180,7 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 
 /* Listas */
 .grupo { background: var(--papel); border-radius: var(--borde); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
-.grupo > * + * { border-top: 1px solid var(--linea); }
+.grupo > * + *:not(dialog) { border-top: 1px solid var(--linea); }
 .atenuado { opacity: .7; }
 .fila { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left; color: inherit; text-decoration: none; }
 a.fila:active, button.fila:active { background: var(--hundido); }
