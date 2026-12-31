@@ -72,6 +72,19 @@ describe('lectura de SMS', () => {
     expect(leer('Compraste $30.000 en CINE PRUEBA con tu tarjeta de crédito *0000')).toMatchObject({ operacion: 'compra', contraparte: 'CINE PRUEBA' });
   });
 
+  it('lee igual un SMS, una notificación o las dos cosas repetidas en el mismo texto', () => {
+    const aviso = 'Compraste $32.500 en TIENDA FALSA con tu tarjeta *0000';
+    for (const t of [`: . . BBVA: ${aviso}`, `BBVA: Compra exitosa. ${aviso}. `, `BBVA: Compra exitosa. ${aviso}. Compra exitosa\n${aviso}`]) {
+      expect(leerSms(t, []), t).toMatchObject({ operacion: 'compra', monto: 32_500_00, contraparte: 'TIENDA FALSA', fuente: 'BBVA *0000', dudas: [] });
+    }
+    // La persona al final no arrastra la repetición.
+    for (const t of ['Nequi: Listo. Recibiste $5.000 de PERSONA PRUEBA. ', 'Nequi: Listo. Recibiste $5.000 de PERSONA PRUEBA. Listo Recibiste $5.000 de PERSONA PRUEBA', ': . . Recibiste 5000 de PERSONA PRUEBA']) {
+      expect(leerSms(t, []), t).toMatchObject({ operacion: 'recibo', monto: 5_000_00, contraparte: 'PERSONA PRUEBA', dudas: [] });
+    }
+    expect(limpiarSms(': . . Recibiste 5000')).toBe('Recibiste 5000');
+    expect(limpiarSms(': .')).toBe('');
+  });
+
   it('oculta números de cuenta y enlaces, pero no los montos', () => {
     expect(limpiarSms('Cuenta 12345678901, $12345678 y COP 9876543. Ve a https://ejemplo.co/x?y=1 o bit.ly/abc'))
       .toBe('Cuenta ***, $12345678 y COP 9876543. Ve a [enlace] o [enlace]');

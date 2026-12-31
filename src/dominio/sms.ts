@@ -50,6 +50,8 @@ export function limpiarSms(texto: string): string {
       return /(?:[\d$.,'’]|COP|\$ |COP )$/i.test(antes) || (ES_CELULAR.test(numero) && !TRAS_CUENTA.test(antes)) ? numero : '***';
     })
     .slice(0, LARGO_MAXIMO)
+    // Un SMS no trae app, título ni notificación: el atajo deja solo sus separadores, como ": . . ".
+    .replace(/^[\s:.]+/, '')
     .trim();
 }
 

@@ -18,7 +18,7 @@ export function detalleDetectado(d: Detectado): string {
 export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdida: boolean }) {
   const vacio = llegoVacio(d);
   // Sin datos, el texto ya dice que falta el monto.
-  const dudas = vacio || faltaMonto(d) ? d.dudas.filter((x) => x !== 'monto') : d.dudas;
+  const dudas = vacio || faltaMonto(d) ? d.dudas.filter((x) => x !== 'monto' && !(vacio && x === 'interpretacion')) : d.dudas;
   const dudoso = dudas.length > 0;
   return (
     <section class="pregunta" aria-label="Movimiento detectado">
@@ -29,8 +29,13 @@ export function Pregunta({ d, respuestaPerdida }: { d: Detectado; respuestaPerdi
       {d.texto && (dudoso
         ? <blockquote>{d.texto}</blockquote>
         : <details><summary>{vacio ? 'Ver lo que llegó' : 'Ver mensaje'}</summary><blockquote>{d.texto}</blockquote></details>)}
-      {esMensaje(d) && <small>Un {d.origen === 'sms' ? 'SMS' : 'correo'} no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
-      {vacio ? (
+      {esMensaje(d) && !vacio && <small>Un {d.origen === 'sms' ? 'SMS' : 'correo'} no confirma que el dinero se haya movido. Revisa tu saldo en el banco.</small>}
+      {vacio && d.origen !== 'applepay' ? (
+        <>
+          <p>El atajo se ejecutó, pero no guardó el mensaje. Busca ese aviso del banco a la misma hora y completa los datos, o descártalo.</p>
+          <p>Si te pasa siempre, vuelve a agregar el atajo en <a href="#/empezar">Configurar paso a paso</a> y borra el anterior.</p>
+        </>
+      ) : vacio ? (
         <>
           <p>No llegó el monto, el comercio ni la tarjeta. Pasa si ejecutas el atajo a mano: en ese caso, descártalo.</p>
           <p>Si fue un pago real, complétalo aquí y revisa en el atajo que <strong>monto</strong>, <strong>comercio</strong> y <strong>tarjeta</strong> salgan de <strong>Entrada del atajo</strong>.</p>

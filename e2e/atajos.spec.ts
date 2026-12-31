@@ -301,6 +301,19 @@ test('entiende las líneas que el atajo escribió como texto', async ({ page }) 
   await expect(tarjeta(page, 'Recibiste $50.000 de María Ñáñez. ¿A qué ingreso corresponde?')).not.toContainText('Hay datos por revisar');
 });
 
+test('un aviso sin texto se explica, y los que vienen con separadores vacíos se leen bien', async ({ page }) => {
+  await page.goto('/misgastos/#/pendientes');
+  const linea = (id: string, texto: string) => JSON.stringify({ v: '1', tipo: 'sms', id, fecha: new Date().toISOString(), texto });
+  await elegirArchivo(page, [linea('sin-texto', ': .'), linea('con-separadores', ': . . Recibiste 2000 de prueba')].join('\n'));
+  await expect(tarjeta(page, 'Recibiste $2.000 de prueba.')).not.toContainText('Hay datos por revisar');
+  await tarjeta(page, 'Llegó un aviso, pero sin texto.').getByRole('link').first().click();
+  await expect(page.getByText('El atajo se ejecutó, pero no guardó el mensaje.')).toBeVisible();
+  await expect(page.getByText('Ninguna frase conocida')).toHaveCount(0);
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/36-sin-texto.png' });
+  await page.getByRole('button', { name: 'Descartar' }).click();
+  await expect(page.getByText('Llegó un aviso, pero sin texto.')).toHaveCount(0);
+});
+
 test('un pago de Apple Pay sin datos se explica y se puede completar', async ({ page }) => {
   await page.goto('/misgastos/#/pendientes');
   await elegirArchivo(page, JSON.stringify({ v: '1', tipo: 'applepay', id: 'vacio-1', fecha: new Date().toISOString(), monto: '', comercio: '', tarjeta: '' }));

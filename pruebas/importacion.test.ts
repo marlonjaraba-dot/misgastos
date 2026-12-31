@@ -104,6 +104,17 @@ describe('importación', () => {
     expect(previa.nuevos.map((d) => d.respuesta)).toEqual([null, 'Categoría vieja', null]);
   });
 
+  it('un aviso que llegó sin texto se guarda y lo dice claro', () => {
+    const { previa, datos } = importar(datosPrueba(), sms('v1', ': .'));
+    expect(previa.nuevos).toHaveLength(1);
+    const [d] = pendientes(datos);
+    expect(llegoVacio(d!)).toBe(true);
+    expect(describirDetectado(d!)).toBe('Llegó un aviso, pero sin texto.');
+    // Así quedó guardado con la versión 2.9.6.
+    expect(llegoVacio({ ...d!, texto: ': .' })).toBe(true);
+    expect(llegoVacio({ ...d!, texto: 'Hola' })).toBe(false);
+  });
+
   it('un pendiente guardado con iniciales se completa al importar otra vez', () => {
     const linea = sms('c1', 'Banco Ficticio: Transferiste $50.000 a la llave persona.falsa@ejemplo.com desde tu cuenta 12345678901');
     const { datos } = importar(datosPrueba(), linea);

@@ -23,14 +23,15 @@ const TIPO: Record<NonNullable<Detectado['operacion']>, TipoMovimiento> = {
 /** SMS, notificación o correo: el dato viene en un texto que hay que leer. */
 export const esMensaje = (d: Detectado): boolean => d.origen === 'sms' || d.origen === 'correo';
 
-/** El atajo de Apple Pay se ejecutó, pero no recibió nada de Cartera. */
-export const llegoVacio = (d: Detectado): boolean => d.origen === 'applepay' && d.monto === null && !d.contraparte && !d.fuente;
+/** El atajo se ejecutó, pero no recibió nada de Cartera o no guardó el mensaje. */
+export const llegoVacio = (d: Detectado): boolean =>
+  d.monto === null && !d.contraparte && !d.fuente && (d.origen === 'applepay' || (esMensaje(d) && !d.dudas.includes('linea') && !/[\p{L}\d]/u.test(d.texto)));
 
 /** El aviso se entiende, pero no trae el valor, como el de Nequi cuando la plata llega a otro Nequi. */
 export const faltaMonto = (d: Detectado): boolean => d.monto === null && esMensaje(d) && d.operacion !== null && !!d.texto && !buscarMontos(plegar(d.texto)).length;
 
 export function describirDetectado(d: Detectado): string {
-  if (llegoVacio(d)) return 'Apple Pay avisó de un pago, pero sin datos.';
+  if (llegoVacio(d)) return d.origen === 'applepay' ? 'Apple Pay avisó de un pago, pero sin datos.' : 'Llegó un aviso, pero sin texto.';
   if (faltaMonto(d)) return `${describirDetectado({ ...d, texto: '' }).replace('un monto sin leer', 'dinero').slice(0, -1)}, pero el aviso no dice cuánto.`;
   const m = d.monto === null ? 'un monto sin leer' : formatearPesos(d.monto);
   const con = (palabra: string) => (d.contraparte ? ` ${palabra} ${d.contraparte}` : '');

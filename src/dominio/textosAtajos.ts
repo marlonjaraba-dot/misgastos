@@ -99,12 +99,14 @@ export function textoTodo(avisos: Aviso[]): string {
   const pago = avisos.includes('applepay');
   const deMensaje = 'crea un texto AVISO con el contenido del mensaje';
   const deApp = 'crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación';
+  // Sin «Si»: al preguntar de qué tipo era, un SMS terminaba tratado como notificación y llegaba vacío.
+  const deAmbos = 'Sin usar la acción Si, crea un texto AVISO en una sola acción Texto con esta forma, aunque alguna parte quede vacía: [nombre de la app de la notificación]: [título de la notificación]. [mensaje de la notificación]. [la Entrada del atajo completa, sin elegir una propiedad].';
   return escribir(automatizaciones(ATAJO_TODO, avisos), [
     `Si la Entrada del atajo no tiene ningún valor, obtén ${obtener}, cópialo al portapapeles solo en este iPhone y detén el atajo.`,
     ...ID,
     ...(pago ? [`Si la Entrada del atajo es un pago de Apple Pay: ${linea('applepay', PAGO).replace(/^C/, 'c')} ${AGREGAR} ${CONFIRMAR} Después detén el atajo.`] : []),
     ...(sms || app ? [
-      ...(sms && app ? [`Si la Entrada del atajo es un mensaje, ${deMensaje}. Si es una notificación, ${deApp}.`]
+      ...(sms && app ? [deAmbos]
         : [`Con la Entrada del atajo, ${sms ? deMensaje : deApp}.`]),
       ocultar('el texto AVISO'), linea('sms', { texto: 'el texto AVISO con los números reemplazados' }), AGREGAR, CONFIRMAR,
     ] : []),

@@ -277,7 +277,7 @@ El atajo hace esto:
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 4. Si la Entrada del atajo es un pago de Apple Pay: con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"applepay","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[la propiedad Importe de la Entrada del atajo]","comercio":"[la propiedad Comercio de la Entrada del atajo]","tarjeta":"[la propiedad Tarjeta o pase de la Entrada del atajo]"} Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Muestra la notificación "Guardado en MisGastos". Después detén el atajo.
-5. Si la Entrada del atajo es un mensaje, crea un texto AVISO con el contenido del mensaje. Si es una notificación, crea un texto AVISO con el nombre de la app, dos puntos, el título de la notificación, un punto, un espacio y el mensaje de la notificación.
+5. Sin usar la acción Si, crea un texto AVISO en una sola acción Texto con esta forma, aunque alguna parte quede vacía: [nombre de la app de la notificación]: [título de la notificación]. [mensaje de la notificación]. [la Entrada del atajo completa, sin elegir una propiedad].
 6. En el texto AVISO, reemplaza con expresión regular (?<![\d$.,P]|COP |\$ )(?!(57)?3\d{9}\b)\d{7,} por ***
 7. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto AVISO con los números reemplazados]"}
 8. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
@@ -425,6 +425,7 @@ La próxima vez que importes, el gasto entra completo: con su categoría, su cue
 | --- | --- |
 | Llegó el aviso del banco, pero no «Guardado en MisGastos» | La automatización no se ejecutó o falló. Revisa que esté encendida, sin líneas vacías, y que en **ⓘ → Privacidad** se permita con el iPhone bloqueado |
 | «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
+| «Llegó un aviso, pero sin texto» | El atajo trató el SMS como una notificación. En la acción **Texto** que tiene `:` y `.`, agrega al final un punto, un espacio y **Entrada del atajo**. O actualiza la app y vuelve a agregar el atajo |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
 | «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
