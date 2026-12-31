@@ -15,7 +15,7 @@ interface Listo { archivo: File; esCopia: boolean }
 
 export function Copias() {
   const datos = useDatos();
-  const [protegida, setProtegida] = useState(false);
+  const [protegida, setProtegida] = useState(true);
   const [clave, setClave] = useState('');
   const [repetida, setRepetida] = useState('');
   const [error, setError] = useState('');
@@ -81,7 +81,8 @@ export function Copias() {
             </>
           )}
         </div>
-        {protegida && <p class="ayuda alerta">Si olvidas la contraseña, nadie podrá abrir esta copia. No hay forma de recuperarla.</p>}
+        <p class="ayuda alerta">{protegida ? 'Si olvidas la contraseña, nadie podrá abrir esta copia. No hay forma de recuperarla. Guárdala en la app Contraseñas del iPhone.'
+          : 'Sin contraseña, cualquiera que tenga el archivo puede ver tus movimientos y saldos.'}</p>
         <button type="button" class="boton principal ancho" disabled={ocupado} onClick={preparar}>
           {protegida ? <LockKeyhole size={18} /> : <Save size={18} />} {ocupado ? 'Cifrando…' : 'Preparar copia'}
         </button>
@@ -102,7 +103,7 @@ export function Copias() {
           onClick={() => setListo({ archivo: new File([crearCsv(datosActuales())], `misgastos-${enBogota().fecha}.csv`, { type: 'text/csv' }), esCopia: false })}>
           <FileSpreadsheet size={18} /> Preparar CSV
         </button>
-        <p class="ayuda">Se abre en Numbers o Excel. No sirve para restaurar la app.</p>
+        <p class="ayuda">Se abre en Numbers o Excel, y no lleva contraseña. No sirve para restaurar la app.</p>
       </section>
 
       {listo && (

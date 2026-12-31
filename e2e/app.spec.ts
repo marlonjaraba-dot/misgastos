@@ -323,6 +323,10 @@ test('copia cifrada: guardar, equivocarse de contraseña y restaurar en otro iPh
   await registrarGasto(page, ['1', '2', '000'], 'Tienda Ficticia', 'Mercado');
   await page.goto('/misgastos/#/copias');
   await expect(page.getByText('Todavía no tienes copias')).toBeVisible();
+  // Viene con contraseña. Sin ella, avisa que cualquiera puede leer el archivo.
+  await expect(page.getByRole('switch')).toBeChecked();
+  await page.getByRole('switch').uncheck();
+  await expect(page.getByText('Sin contraseña, cualquiera que tenga el archivo puede ver tus movimientos')).toBeVisible();
   await page.getByRole('switch').check();
   await expect(page.getByText('nadie podrá abrir esta copia')).toBeVisible();
   await page.getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
@@ -343,10 +347,10 @@ test('copia cifrada: guardar, equivocarse de contraseña y restaurar en otro iPh
   const nueva = await otro.newPage();
   await nueva.goto('/misgastos/#/copias');
   await nueva.getByLabel('Archivo de copia').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: contenido });
-  await nueva.getByLabel('Contraseña', { exact: true }).fill('equivocada');
+  await nueva.getByRole('dialog').getByLabel('Contraseña', { exact: true }).fill('equivocada');
   await nueva.getByRole('button', { name: 'Abrir copia' }).click();
   await expect(nueva.getByText('La contraseña no es correcta')).toBeVisible();
-  await nueva.getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
+  await nueva.getByRole('dialog').getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
   await nueva.getByRole('button', { name: 'Abrir copia' }).click();
   await expect(nueva.getByText('¿Reemplazar todos los datos?')).toBeVisible();
   await nueva.getByRole('button', { name: 'Reemplazar todo' }).click();

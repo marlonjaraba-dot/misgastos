@@ -67,6 +67,13 @@ function recuperar(texto: string): Objeto | null {
 export function leerLineas(texto: string): Linea[] {
   const lineas = texto.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const eventos: Linea[] = [];
+  // Un archivo muy dañado no debe congelar la app: cada línea se prueba sola una vez, y hay un tope para unirlas.
+  const solas = new Map<number, Objeto | null>();
+  const sola = (n: number): Objeto | null => {
+    if (!solas.has(n)) solas.set(n, comoObjeto(lineas[n]!.trim()) ?? recuperar(lineas[n]!));
+    return solas.get(n)!;
+  };
+  let porUnir = 1_000_000;
   for (let i = 0; i < lineas.length; i++) {
     const linea = lineas[i]!.trim();
     if (!linea) continue;
@@ -89,8 +96,11 @@ export function leerLineas(texto: string): Linea[] {
     if (linea.startsWith('{')) {
       for (let j = i + 1; j < Math.min(lineas.length, i + 40); j++) {
         // Otra línea completa significa que esta quedó cortada.
-        if (comoObjeto(lineas[j]!.trim()) ?? recuperar(lineas[j]!)) break;
+        if (sola(j)) break;
+        if (!lineas[j]!.trimEnd().endsWith('}')) continue;
         const bloque = lineas.slice(i, j + 1);
+        porUnir -= bloque.reduce((s, l) => s + l.length, 0);
+        if (porUnir < 0) break;
         const unido = comoObjeto(bloque.join('\n')) ?? comoObjeto(bloque.map((l) => l.trimEnd()).join('\\n'));
         const objeto = unido ?? recuperar(bloque.join('\n'));
         if (objeto) {

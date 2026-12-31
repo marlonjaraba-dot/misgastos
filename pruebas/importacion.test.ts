@@ -43,6 +43,17 @@ describe('lectura del archivo', () => {
     expect(leerLineas(`${largo}\n${pago('2')}${pago('3')}`).map((l) => l.ok && l.objeto.id)).toEqual(['1', '2', '3']);
   });
 
+  it('un archivo muy dañado no congela la app ni se pierde nada', () => {
+    const buena = '{"v":"1","tipo":"sms","id":"b1","fecha":"2026-03-10T10:00:00-05:00","texto":"Recibiste $50.000 de ANA"}';
+    for (const mala of ['{"a', '{"a}', `{${'x'.repeat(200)}}`]) {
+      const antes = performance.now();
+      const eventos = leerLineas(`${`${mala}\n`.repeat(20_000)}${buena}`);
+      expect(performance.now() - antes, mala.slice(0, 5)).toBeLessThan(3000);
+      expect(eventos).toHaveLength(20_001);
+      expect(eventos.at(-1)).toMatchObject({ ok: true, objeto: { id: 'b1' } });
+    }
+  });
+
   it('una línea cortada no arrastra a las siguientes', () => {
     const lineas = leerLineas(`${pago('1')}\n${pago('2').slice(0, 60)}\n${pago('3')}\ntexto suelto`);
     expect(lineas.map((l) => l.ok)).toEqual([true, false, true, false]);

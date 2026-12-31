@@ -74,7 +74,10 @@ export function Exportar() {
         <FileSpreadsheet size={18} /> {ocupado ? 'Creando…' : 'Crear Excel'}
       </button>
       <p class="ayuda">Es como el extracto de un banco: saldo anterior, entradas, salidas y saldo después de cada movimiento, con su hora, categoría, cuenta y nota. Otra hoja resume ingresos, gastos y saldos.</p>
-      {listo && <Entregar archivo={listo} titulo="Tu Excel está listo" onGuardado={() => avisar('Excel guardado.')} onCerrar={() => setListo(null)} />}
+      {listo && <Entregar archivo={listo} titulo="Tu Excel está listo" onGuardado={() => avisar('Excel guardado.')} onCerrar={() => setListo(null)}>
+        <p>Toca el botón y elige «Guardar en Archivos».</p>
+        <p>No lleva contraseña: compártelo solo con quien deba ver tus movimientos.</p>
+      </Entregar>}
     </main>
   );
 }

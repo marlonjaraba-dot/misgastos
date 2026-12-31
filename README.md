@@ -128,12 +128,23 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 **Guardar:** Más → Copias de seguridad → **Preparar copia** → **Guardar archivo** → **Guardar en Archivos** → iCloud Drive.
 
-- Con **Proteger con contraseña** el archivo se cifra (AES-256). Si olvidas la contraseña, esa copia no se puede recuperar.
+- **Proteger con contraseña** viene activado: el archivo se cifra (AES-256). Si olvidas la contraseña, esa copia no se puede recuperar, así que guárdala en la app Contraseñas del iPhone.
+- Si lo apagas, cualquiera que tenga el archivo puede leerlo. El Excel y el CSV nunca llevan contraseña.
 - La app avisa en Inicio cuando pasan más de 14 días sin copia.
 
 **Restaurar:** Más → Copias de seguridad → **Elegir archivo de copia**. Verás qué hay ahora y qué hay en la copia. Nada cambia hasta que toques **Reemplazar todo**, y puedes deshacerlo durante unos segundos.
 
 **CSV:** se abre en Numbers o Excel. No sirve para restaurar.
+
+## Seguridad
+
+- Los datos no salen del iPhone, y el navegador bloquea cualquier conexión de la app a otro sitio.
+- **La app no tiene bloqueo propio.** Quien use tu iPhone desbloqueado puede verla.
+- De los SMS se quitan los enlaces y se ocultan los correos y los números de cuenta, tarjeta y celular. El texto se borra al clasificar.
+- El archivo de Atajos en iCloud Drive no va cifrado. Vacíalo de vez en cuando, después de importar y hacer una copia.
+- Quien entre a la cuenta de GitHub del repositorio puede publicar otra versión de la app. Activa ahí la verificación en dos pasos.
+- Abre en **Extractos** solo los PDF que descargues de tu banco.
+- Al publicar, las acciones de GitHub van fijas a un commit y los paquetes se instalan sin ejecutar sus scripts.
 
 ## Exportar un extracto a Excel
 

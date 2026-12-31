@@ -4,6 +4,7 @@ import { etiquetaComercio, etiquetasPara } from './etiquetas';
 import type { Extracto, FilaExtracto } from './extractos';
 import { diasEntre, SIN_HORA, sumarDias } from './fechas';
 import { conCambios, nuevoId } from './operaciones';
+import { limpiarSms } from './sms';
 import type { Cambio, Categoria, Centavos, Cuenta, Datos, ExtractoGuardado, Id, Medio, Movimiento, TipoCategoria } from './tipos';
 
 /** Categorías de lo que viene de un extracto y aún no clasificas. Van archivadas: no se ofrecen al registrar. */
@@ -186,7 +187,7 @@ export function guardarExtracto(plan: Plan, sinPareja: Set<Movimiento>, datos: D
 
   const crear = (fila: FilaExtracto): Movimiento => {
     const clase = claseDe(fila);
-    const base = { ...vacio(`ext-${nuevoId()}`, creado), fecha: fila.fecha, hora: fila.hora, monto: Math.abs(fila.monto), cuentaId: cuenta.id, nota: fila.descripcion.slice(0, 200) };
+    const base = { ...vacio(`ext-${nuevoId()}`, creado), fecha: fila.fecha, hora: fila.hora, monto: Math.abs(fila.monto), cuentaId: cuenta.id, nota: limpiarSms(fila.descripcion).slice(0, 200) };
     if (clase === 'retiro' && efectivo) return { ...base, tipo: 'transferencia', cuentaDestinoId: efectivo.id, medio: 'efectivo' };
     if (clase === 'gmf') return { ...base, tipo: 'gasto', categoriaId: datos.ajustes.categoriaGmfId, contraparte: '4x1000' };
     if (clase === 'comision') return { ...base, tipo: 'gasto', categoriaId: datos.ajustes.categoriaComisionId, contraparte: contraparteDe(fila.descripcion) };

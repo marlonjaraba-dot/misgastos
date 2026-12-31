@@ -138,8 +138,6 @@ try {
   });
   await paso('prepara una copia cifrada', async () => {
     await js("location.hash = '#/copias'");
-    const id = await elemento('//input[@role="switch"]');
-    await wd('POST', `/element/${id}/click`, {});
     await escribir('Contraseña', 'clave ficticia');
     await escribir('Repetir', 'clave ficticia');
     await foto('copias');

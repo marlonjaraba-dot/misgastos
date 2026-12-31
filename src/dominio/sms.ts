@@ -13,14 +13,35 @@ export const plegar = (t: string): string =>
 
 const LARGO_MAXIMO = 1000;
 
-/** Quita enlaces y oculta números de 7 o más dígitos que no sean un monto. */
+const NO_MONTO = String.raw`(?<![\d$.,/-]|\$ |COP )`;
+const NO_SIGUE = String.raw`(?![\d-]|[.,/:]\d)`;
+/** Tarjetas, celulares y cuentas escritos con espacios o guiones. */
+const AGRUPADOS = [
+  // 4111 1111 1111 1111 y 3711 111111 11111
+  new RegExp(String.raw`${NO_MONTO}\d{4}[ -](?:\d{4}[ -]\d{4}[ -]\d{1,7}|\d{6}[ -]\d{4,5})${NO_SIGUE}`, 'g'),
+  new RegExp(String.raw`${NO_MONTO}3\d{2}[ -]\d{3}[ -]\d{4}${NO_SIGUE}`, 'g'),
+  // 123-456789-01
+  new RegExp(String.raw`${NO_MONTO}\d{2,}(?:-\d{2,}){1,4}${NO_SIGUE}`, 'g'),
+  // Con espacios podría ser cualquier cosa: solo si antes dice qué es.
+  new RegExp(String.raw`(?<=\b(?:cuenta|cta|ahorros|corriente|tarjeta|celular|llave|numero|número|no)[.:#]{0,2} {0,2})\d{2,}(?: \d{2,}){2,5}${NO_SIGUE}`, 'gi'),
+];
+const ES_FECHA = /^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{2,4})(?!\d)/;
+const ocultarAgrupados = (texto: string): string => AGRUPADOS.reduce((t, patron) =>
+  t.replace(patron, (n) => (n.replace(/\D/g, '').length < 9 || ES_FECHA.test(n) ? n : '***')), texto);
+
+/** Quita enlaces y oculta correos y números de cuenta, tarjeta o celular. Los montos no se tocan. */
 export function limpiarSms(texto: string): string {
-  return texto
+  const sinEnlaces = texto
+    // Lo que sobra no se guarda: recortarlo antes evita trabajar con un texto enorme.
+    .slice(0, LARGO_MAXIMO * 4)
     .normalize('NFC')
     .replace(/[\u00a0\u202f]/g, ' ')
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[enlace]')
     // APPLE.COM/BILL y otros comercios se escriben así, siempre en mayúsculas.
     .replace(/\b[a-z0-9-]+\.(?:ly|co|com|me|link|page|gl)\/\S+/gi, (t) => (t === t.toUpperCase() ? t : '[enlace]'))
+    // Una llave puede ser un correo: quedan dos letras para reconocer a quién fue.
+    .replace(/([\w.+-]{1,2})[\w.+-]*@[\w-]+(?:\.[\w-]+)+/g, '$1***');
+  return ocultarAgrupados(sinEnlaces)
     .replace(/\d{7,}/g, (numero, i: number, todo: string) =>
       /(?:[\d$.,'’]|COP|\$ |COP )$/i.test(todo.slice(Math.max(0, i - 4), i)) ? numero : '***')
     .slice(0, LARGO_MAXIMO)

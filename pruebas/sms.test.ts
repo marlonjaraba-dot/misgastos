@@ -76,6 +76,22 @@ describe('lectura de SMS', () => {
     expect(limpiarSms('Cuenta 12345678901, $12345678 y COP 9876543. Ve a https://ejemplo.co/x?y=1 o bit.ly/abc'))
       .toBe('Cuenta ***, $12345678 y COP 9876543. Ve a [enlace] o [enlace]');
     expect(limpiarSms('Línea 1\nLínea 2')).toBe('Línea 1\nLínea 2');
+    // Escritos con espacios o guiones, y correos usados como llave.
+    for (const [antes, despues] of [
+      ['Compra con tarjeta 4111 1111 1111 1111 por $50.000', 'Compra con tarjeta *** por $50.000'],
+      ['Compra 50000 con 4111-1111-1111-1111.', 'Compra 50000 con ***.'],
+      ['Tarjeta 3711 111111 11111', 'Tarjeta ***'],
+      ['Cuenta 123-456789-01 recibiste $50.000', 'Cuenta *** recibiste $50.000'],
+      ['Cuenta No. 123 456 789 01', 'Cuenta No. ***'],
+      ['Enviaste $20.000 al 300 123 4567', 'Enviaste $20.000 al ***'],
+      ['Enviaste $20.000 a la llave persona.falsa@ejemplo.com desde tu cuenta', 'Enviaste $20.000 a la llave pe*** desde tu cuenta'],
+    ] as const) expect(limpiarSms(antes)).toBe(despues);
+    // Fechas, horas, montos, llaves de banco y los últimos cuatro números siguen igual.
+    for (const igual of [
+      'Pagaste $1.250.000 el 2026-03-10 10:20 con tu tarjeta *1234', 'El 10-03-2026 15:30 pagaste COP 1 250 000 en TIENDA 24 7',
+      'Transferiste $27,800.00 a la llave @bbva*** desde tu cuenta *0000 el 09/03/26 a las 05:36', 'Compra 10-03-26 por 50.000 en la cuenta 1234',
+      'Compra por $ 4111 1111 1111 1111',
+    ]) expect(limpiarSms(igual)).toBe(igual);
   });
 
   it('reconoce el banco nombrado primero', () => {
