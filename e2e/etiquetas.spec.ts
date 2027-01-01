@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { elegirArchivo, guardar } from './ayudas';
 
 const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
-const linea = (id: string, extra: object) => JSON.stringify({ v: '1', id, fecha: new Date(Date.now() - 3_600_000).toISOString(), ...extra });
+const linea = (id: string, extra: object) => JSON.stringify({ v: '1', id, fecha: new Date().toISOString(), ...extra });
 
 test('un pago de Amazon queda con su etiqueta, y desde ella se ven todos', async ({ page }) => {
   await abrir(page, 'pendientes');

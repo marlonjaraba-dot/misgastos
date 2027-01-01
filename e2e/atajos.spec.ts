@@ -204,23 +204,24 @@ test('probar un SMS, enseñar una frase y releer los pendientes', async ({ page 
   await expect(page.getByRole('button', { name: /Banco Inventado/ })).toContainText('Banco Ficticio · 1 frase propia');
 });
 
-test('la lista de categorías para Atajos se entrega y avisa si cambia', async ({ page }) => {
+test('quien arma sus atajos a mano guarda el archivo, y la app dice qué le falta', async ({ page }) => {
   await page.goto('/misgastos/#/atajos');
-  await expect(page.getByText('Todavía no has guardado el archivo')).toBeVisible();
-  await page.getByRole('button', { name: 'Preparar archivo de categorías' }).click();
+  await expect(page.getByText('Atajos todavía no las tiene')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar el archivo a mano' }).click();
   const descarga = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar archivo' }).click();
   const archivo = await descarga;
-  expect(archivo.suggestedFilename()).toBe('misgastos-categorias.json');
+  expect(archivo.suggestedFilename()).toBe('misgastos-listas.txt');
   const lista = JSON.parse(await readFile(await archivo.path(), 'utf8'));
   expect(lista.gasto.slice(0, 2)).toEqual(['Después', 'Comidas']);
-  await expect(page.getByText('La lista está al día')).toBeVisible();
+  await expect(page.getByText('Atajos está al día')).toBeVisible();
   await page.goto('/misgastos/#/categorias');
   await page.getByRole('button', { name: 'Mercado', exact: true }).click();
   await page.getByLabel('Nombre').fill('Víveres');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
-  await page.getByRole('link', { name: 'Actualizarla' }).click();
-  await expect(page.getByText('La lista cambió')).toBeVisible();
+  await expect(page.getByText('A tu atajo le falta: Víveres')).toBeVisible();
+  await page.getByRole('link', { name: 'Ver cómo' }).click();
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
 });
 
 test('quien prefiere copiar y pegar también tiene siempre los mismos pasos', async ({ page, context, browserName }) => {
@@ -503,14 +504,11 @@ test('el atajo del Centro de control se configura en una sola pantalla', async (
   await page.getByRole('button', { name: 'Crear los atajos' }).click();
   await page.getByRole('link', { name: /Nuevo movimiento/ }).click();
   await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
-  // Sin las listas, el atajo no tendría de dónde elegir.
-  await expect(page.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  // Las categorías se le mandan al atajo: antes hay que tenerlo.
+  await expect(page.getByRole('button', { name: 'Mandar' })).toBeDisabled();
   // La barra de abajo no tapa el último botón.
   await page.getByRole('button', { name: 'Ir a Inicio' }).click({ trial: true });
   await foto('76-rapido');
-  await page.getByRole('button', { name: 'Guardar listas' }).click();
-  const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar archivo' }).click()]);
-  expect(descarga.suggestedFilename()).toBe('misgastos-categorias.json');
   const agregar = page.getByRole('link', { name: 'Agregar', exact: true });
   await expect(agregar).toHaveAttribute('href', 'shortcuts://create-shortcut');
   await agregar.click();
@@ -519,6 +517,15 @@ test('el atajo del Centro de control se configura en una sola pantalla', async (
   expect(texto).toContain('Crea un atajo llamado "Nuevo movimiento"');
   expect(texto).toContain('¿Gasto o ingreso?');
   expect(texto).toContain('¿Cómo se llama la categoría nueva?');
+  // Un toque: la dirección lleva las listas, y el atajo las guarda.
+  const listasDe = async (nombre: string) => {
+    const url = new URL((await page.getByRole('link', { name: nombre, exact: true }).getAttribute('href'))!);
+    expect([url.searchParams.get('name'), url.searchParams.get('input')]).toEqual(['Nuevo movimiento', 'text']);
+    return JSON.parse(url.searchParams.get('text')!);
+  };
+  expect((await listasDe('Mandar')).Gasto.slice(0, 3)).toEqual(['Después', '+ Crear categoría de gasto', 'Comidas']);
+  await page.getByRole('link', { name: 'Mandar', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Mandar otra vez' })).toBeVisible();
   await foto('77-rapido-listo');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -529,8 +536,23 @@ test('el atajo del Centro de control se configura en una sola pantalla', async (
   await page.getByRole('button', { name: 'Mercado', exact: true }).click();
   await page.getByLabel('Nombre').fill('Víveres');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  // Lo ofrece al importar, aunque todo entre completo, sin abrir Atajos por su cuenta. Desaparece al tocarlo.
+  await page.goto('/misgastos/#/');
+  const completo = JSON.stringify({ v: '1', tipo: 'manual', id: 'cc-12', fecha: new Date().toISOString(), operacion: 'Gasto', monto: '8000', categoria: 'Comidas', cuenta: 'Efectivo', comercio: 'Panadería Inventada' });
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+  await page.getByLabel('Archivo de movimientos').setInputFiles({ name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(completo) });
+  await expect(page.getByRole('heading', { name: 'Por clasificar' })).toBeVisible();
+  await expect(page.getByText('A tu atajo le falta: Víveres')).toBeVisible();
+  await foto('78-poner-al-dia');
+  expect((await listasDe('Poner al día')).gasto).toContain('Víveres');
+  await page.getByRole('link', { name: 'Poner al día' }).click();
+  await expect(page.getByText('A tu atajo le falta')).toBeHidden();
+  // La que se crea desde el atajo ya quedó en su lista: no pide nada.
+  await elegirArchivo(page, JSON.stringify({ v: '1', tipo: 'manual', id: 'cc-11', fecha: new Date().toISOString(), operacion: 'Gasto', monto: '35000', categoria: '+ Crear categoría de gasto', nueva: 'Mascotas', cuenta: 'Efectivo', comercio: 'Veterinaria Inventada' }));
+  await expect(page.getByText('1 movimiento importado. Categoría nueva: Mascotas.')).toBeVisible();
+  await expect(page.getByText('A tu atajo le falta')).toBeHidden();
   await page.goto('/misgastos/#/rapido');
-  await expect(page.getByText('Tus categorías o cuentas cambiaron. Guárdalas otra vez.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mandar otra vez' })).toBeVisible();
   await page.getByRole('button', { name: 'Ir a Inicio' }).click();
   await expect(page.getByText('Llevas gastado')).toBeVisible();
 });

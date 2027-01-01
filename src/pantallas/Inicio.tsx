@@ -4,6 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circl
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
+import { faltanEnAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
@@ -18,6 +19,7 @@ import { FilaMovimiento } from '../ui/fila';
 import { Burbuja, IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
 import { useImportar } from './Importar';
+import { recibeListas } from './Listas';
 import { PanelPresupuesto, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 import { PanelTarjeta } from './Tarjetas';
@@ -49,7 +51,11 @@ export function Inicio() {
   const porClasificar = pendientes(datos);
   // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
-  const { importar, vista } = useImportar(() => { if (pendientes(datosActuales()).length) ir('pendientes'); });
+  const { importar, vista } = useImportar(() => {
+    const ahora = datosActuales();
+    // Ahí se clasifica, y se pone al día el atajo si le falta una categoría o una cuenta.
+    if (pendientes(ahora).length || (recibeListas(ahora) && faltanEnAtajos(ahora).length)) ir('pendientes');
+  });
   const general = presupuestos.find((e) => e.presupuesto.categoriaId === null);
   const activas = datos.cuentas.filter((c) => !c.archivada).sort(porOrden);
   const cuentas = activas.filter((c) => c.tipo !== 'tarjeta');

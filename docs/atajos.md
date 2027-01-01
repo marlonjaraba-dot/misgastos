@@ -11,15 +11,20 @@ Lo que sigue es para quien prefiere crear los atajos a mano, acción por acción
 - 🍏 Lo dice la guía de Apple. La consulté en extractos, porque desde la sesión de desarrollo no se podía abrir support.apple.com.
 - ⚠️ No lo pude confirmar con Apple. Si en tu iPhone se ve distinto, busca la palabra entre comillas o dímelo.
 
-## 1. Guardar tus categorías y cuentas
+## 1. Mandar tus categorías y cuentas a Atajos
 
-Atajos pregunta con las mismas listas de la app.
+Atajos pregunta con las mismas listas de la app. Están en `misgastos-listas.txt`, en **iCloud Drive → Atajos**, y de ese archivo se encarga el atajo **Nuevo movimiento** de la sección 8:
 
-1. En MisGastos, abre **Más → Configuración → Atajos y SMS → Preparar archivo de categorías**.
-2. Toca **Guardar archivo → Guardar en Archivos**.
-3. Elige **iCloud Drive → Atajos** (o **Shortcuts**) y guarda. No cambies el nombre: `misgastos-categorias.json`.
+- **La primera vez**, toca **Mandar** en **Más → Configuración → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Se abre Atajos, guarda las listas y dice «Categorías al día». Si pide permiso, toca **Permitir siempre** ⚠️.
+- **Las categorías que crees desde el atajo** se agregan solas.
+- **Las categorías y cuentas que crees en la app** salen en un aviso en **Por clasificar**, con el botón **Poner al día**. Es un toque: iOS no deja que una app web escriba en iCloud Drive por su cuenta, pero un atajo sí puede.
+- **Si no lo tocas**, todo sigue funcionando. Solo faltan esas opciones al elegir, y lo que respondas «Después» queda en **Por clasificar**.
 
-**Cuando cambies tus categorías o cuentas**, repite estos pasos y elige **Reemplazar**. La app te avisa si la lista quedó desactualizada. No hay que tocar los atajos.
+El botón abre una dirección que [Apple documenta](https://support.apple.com/guide/shortcuts/apd624386f42/ios) para ejecutar un atajo y entregarle un texto: `shortcuts://run-shortcut?name=…&input=text&text=…`.
+
+**Si no usas «Nuevo movimiento»**, guarda el archivo a mano: **Más → Configuración → Atajos y SMS → Guardar el archivo a mano → Guardar archivo → Guardar en Archivos → iCloud Drive → Atajos** (o **Shortcuts**). No le cambies el nombre y, si ya existe, elige **Reemplazar**.
+
+> Hasta la versión 2.13 el archivo se llamaba `misgastos-categorias.json`. Los atajos anteriores siguen leyendo ese, sin actualizarse: vuelve a agregarlos desde la app y borra los viejos.
 
 ## 2. Atajo para SMS
 
@@ -68,7 +73,7 @@ Aquí el movimiento ya está a salvo. Si no respondes la pregunta, queda pendien
 **Acción 6: «Obtener archivo».** También puede llamarse «Obtener archivo de la carpeta» ⚠️.
 
 - Carpeta: **Atajos**, en iCloud Drive
-- Ruta: `misgastos-categorias.json`
+- Ruta: `misgastos-listas.txt`
 - Si ves **Mostrar selector de documentos**, desactívalo ⚠️
 
 **Acción 7: «Obtener diccionario de la entrada» 🍏.** Entrada: el **Archivo** de la acción 6.
@@ -247,7 +252,7 @@ No es obligatorio, porque importar dos veces no duplica nada. Hazlo cada uno o d
 
 Atajos crea uno nuevo con el siguiente movimiento ⚠️. El anterior queda en **Eliminados** durante 30 días ⚠️.
 
-No borres `misgastos-categorias.json`.
+No borres `misgastos-listas.txt`.
 
 ## 7. Crear los atajos con una descripción
 
@@ -292,18 +297,20 @@ Estos son los textos de los atajos por separado, con la pregunta incluida:
 
 ```text
 Crea un atajo llamado "Nuevo movimiento", sin automatización, para el Centro de control:
-1. Crea una lista con dos elementos, Gasto e Ingreso, con mayúscula inicial. Con la acción Seleccionar de la lista, y no con un menú, pídeme elegir uno con la pregunta "¿Gasto o ingreso?". Esa palabra es el texto CLASE.
-2. Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto fue?".
-3. Lee misgastos-categorias.json de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.
-4. Sin usar la acción Si, obtén del diccionario el valor de la clave que se llama igual que el texto CLASE. Es una lista: pídeme elegir un elemento con la pregunta "¿A qué categoría corresponde?".
-5. Si la categoría que elegí contiene "Crear categoría", pídeme un texto con la pregunta "¿Cómo se llama la categoría nueva?". Ese texto es NUEVA. Termina ahí ese Si: los pasos que siguen van por fuera.
-6. Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿En efectivo o en qué cuenta?".
-7. Pídeme un texto con la pregunta "¿Dónde o con quién? Puedes dejarlo vacío".
-8. Genera un número aleatorio entre 100000 y 999999.
-9. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-10. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"manual","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","operacion":"[el texto CLASE]","monto":"[el número que escribí]","categoria":"[la categoría que elegí]","nueva":"[el texto NUEVA, o nada si no lo pediste]","cuenta":"[la cuenta que elegí]","comercio":"[el texto que escribí]"}
-11. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
-12. Muestra la notificación "Guardado en MisGastos".
+1. Si la Entrada del atajo tiene algún valor, guárdala como texto en el archivo misgastos-listas.txt de la carpeta Atajos de iCloud Drive, sin preguntar dónde guardar y reemplazando el archivo si ya existe; después muestra la notificación "Categorías al día" y detén el atajo. Termina ahí ese Si.
+2. Crea una lista con dos elementos, Gasto e Ingreso, con mayúscula inicial. Con la acción Seleccionar de la lista, y no con un menú, pídeme elegir uno con la pregunta "¿Gasto o ingreso?". Esa palabra es el texto CLASE.
+3. Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto fue?".
+4. Obtén el texto del archivo misgastos-listas.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos. Ese texto es LISTAS. Después conviértelo en diccionario.
+5. Sin usar la acción Si, obtén del diccionario el valor de la clave que se llama igual que el texto CLASE. Es una lista: pídeme elegir un elemento con la pregunta "¿A qué categoría corresponde?".
+6. Si la categoría que elegí contiene "Crear categoría", pídeme un texto con la pregunta "¿Cómo se llama la categoría nueva?". Ese texto es NUEVA. Termina ahí ese Si: los pasos que siguen van por fuera.
+7. Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿En efectivo o en qué cuenta?".
+8. Pídeme un texto con la pregunta "¿Dónde o con quién? Puedes dejarlo vacío".
+9. Genera un número aleatorio entre 100000 y 999999.
+10. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+11. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"manual","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","operacion":"[el texto CLASE]","monto":"[el número que escribí]","categoria":"[la categoría que elegí]","nueva":"[el texto NUEVA, o nada si no lo pediste]","cuenta":"[la cuenta que elegí]","comercio":"[el texto que escribí]"}
+12. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+13. Muestra la notificación "Guardado en MisGastos".
+14. Por último, si la categoría que elegí contiene "Crear categoría": en el texto LISTAS reemplaza, sin expresión regular, la categoría que elegí por este texto, con sus comillas y su coma, cambiando cada parte entre corchetes por su valor: [la categoría que elegí]","[el texto NUEVA]. Guarda el resultado en el mismo archivo misgastos-listas.txt, sin preguntar dónde y reemplazándolo.
 No abras ninguna app.
 ```
 
@@ -319,7 +326,7 @@ El atajo hace esto:
 4. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el mensaje con los números reemplazados]"}
 5. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 6. Muestra la notificación "Guardado en MisGastos".
-7. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+7. Lee misgastos-listas.txt de la misma carpeta y conviértelo en diccionario.
 8. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 9. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 10. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
@@ -337,7 +344,7 @@ El atajo hace esto:
 3. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"applepay","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[la propiedad Importe de la Entrada del atajo]","comercio":"[la propiedad Comercio de la Entrada del atajo]","tarjeta":"[la propiedad Tarjeta o pase de la Entrada del atajo]"}
 4. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 5. Muestra la notificación "Guardado en MisGastos".
-6. Lee misgastos-categorias.json de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
+6. Lee misgastos-listas.txt de la misma carpeta, conviértelo en diccionario y toma la lista de la clave gasto.
 7. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 8. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
 9. Agrega esa línea como otra línea nueva al final de misgastos-movimientos.txt.
@@ -361,7 +368,7 @@ El atajo hace esto:
 5. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto con los números reemplazados]"}
 6. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 7. Muestra la notificación "Guardado en MisGastos".
-8. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+8. Lee misgastos-listas.txt de la misma carpeta y conviértelo en diccionario.
 9. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 10. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 11. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
@@ -385,7 +392,7 @@ El atajo hace esto:
 5. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"sms","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","texto":"[el texto con los números reemplazados]"}
 6. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
 7. Muestra la notificación "Guardado en MisGastos".
-8. Lee misgastos-categorias.json de la misma carpeta y conviértelo en diccionario.
+8. Lee misgastos-listas.txt de la misma carpeta y conviértelo en diccionario.
 9. Si el mensaje contiene "ecibiste", toma la lista de la clave ingreso. Si no, la de la clave gasto.
 10. Pídeme elegir un elemento de esa lista con la pregunta "¿A qué corresponde?".
 11. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"respuesta","id":"[el texto ID]","categoria":"[lo que elegí]"}
@@ -414,13 +421,13 @@ El atajo **Nuevo movimiento** te pregunta, uno por uno, si fue gasto o ingreso, 
 
 **Configurar paso a paso** lo incluye al final. Para agregarlo aparte, abre **Más → Configuración → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Son tres pasos:
 
-1. **Guarda tus listas.** Es el archivo de la sección 1. El efectivo sale de primero entre las cuentas.
-2. **Agrega el atajo.** Se copia el texto: pégalo en Atajos. Ejecútalo una vez y acepta los permisos que pida.
+1. **Agrega el atajo.** Se copia el texto: pégalo en Atajos y envíalo. Debe quedar con el nombre **Nuevo movimiento**.
+2. **Mándale tus categorías.** Un toque abre Atajos, que las guarda y avisa «Categorías al día». Acepta los permisos que pida.
 3. **Ponlo en el Centro de control.** Desliza desde la esquina superior derecha, toca **+** arriba a la izquierda y después **Agregar un control** 🍏. Elige **Atajo**, toca **Elegir** y selecciona **Nuevo movimiento** 🍏.
 
 La próxima vez que importes, el movimiento entra completo: con su categoría y su cuenta. Un gasto lleva además el 4x1000 si esa cuenta lo cobra; un ingreso nunca. Si falta un dato, queda en **Por clasificar**. Si además llega el SMS de ese movimiento, la app te pregunta si son el mismo.
 
-- **Para crear una categoría**, elige **+ Crear categoría** y escribe el nombre. La app la crea al importar, con un ícono genérico que puedes cambiar en **Más → Configuración → Categorías**. Después guarda otra vez tus listas, para que también salga en el atajo.
+- **Para crear una categoría**, elige **+ Crear categoría** y escribe el nombre. La app la crea al importar, con un ícono genérico que puedes cambiar en **Más → Configuración → Categorías**. El atajo la agrega de una vez a su propia lista: la próxima vez ya sale entre las opciones.
 - **Si tenías «Nuevo gasto»**, de una versión anterior a la 2.11, sigue funcionando, pero solo anota gastos. Agrega el nuevo, pruébalo y borra el anterior.
 - Con el iPhone bloqueado puede pedirte Face ID antes de preguntar ⚠️.
 - El mismo atajo sirve en el **botón de acción**, en la pantalla de inicio o con «Oye Siri, Nuevo movimiento» ⚠️.
@@ -437,7 +444,8 @@ La próxima vez que importes, el movimiento entra completo: con su categoría y 
 | **Importar movimientos** abre la app Atajos y se queda ahí | Está elegido copiar y pegar. En **Más → Configuración → Atajos y SMS → Al importar movimientos**, toca **Tocar el archivo** |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
 | «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
-| La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
+| La pregunta de la categoría sale vacía o da error | Falta `misgastos-listas.txt` o se dañó. En **Más → Configuración → Atajos y SMS**, toca **Mandarlas otra vez** |
+| «No se encontró el atajo» al mandar las categorías | En Atajos debe llamarse **Nuevo movimiento**, sin un número al final. Si quedó otro igual, borra el anterior |
 | Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
 | «No entendí este mensaje» | Pega el SMS en **Más → Configuración → Atajos y SMS → Probar un SMS** y ajusta la frase |
 | Una línea no se entiende | El archivo quedó cortado o con otro texto. Actualiza la app e importa otra vez: si ahora la entiende, reemplaza la anterior. Si no, decide tú |

@@ -11,6 +11,7 @@ import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { Encabezado, Vacio } from '../ui/basicos';
 import { Ficha } from '../ui/iconos';
 import { useImportar } from './Importar';
+import { AvisoListas } from './Listas';
 import { detalleDetectado } from './Pregunta';
 
 
@@ -23,6 +24,7 @@ export function Pendientes() {
     <main class="pantalla">
       <Encabezado titulo="Por clasificar" atras="" />
       <button type="button" class="boton principal ancho" onClick={importar}><Download size={18} /> Importar movimientos</button>
+      <AvisoListas />
 
       {lista.length === 0 ? (
         <Vacio>

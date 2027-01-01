@@ -13,7 +13,7 @@ import { avisar, cerrarAviso } from '../ui/avisos';
 import { CampoMonto, Encabezado } from '../ui/basicos';
 import { IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
-import { PasosRapido } from './Rapido';
+import { estadoRapido, PasosRapido } from './Rapido';
 
 type Guia = NonNullable<Ajustes['guia']>;
 /** Todo en un solo cambio: si el iPhone cierra la app, sigue justo donde iba. */
@@ -135,12 +135,12 @@ export function Empezar() {
   }
 
   if (paso === 'rapido') {
-    const hecho = hechos.includes('gasto');
+    const { alDia } = estadoRapido(datos);
     return (
       <Paso n={4} titulo="Anotar sin abrir la app">
         <PasosRapido guiado />
         <div class="guia-pie">
-          <button type="button" class={hecho ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('final')}>{hecho ? 'Ya terminé' : 'Seguir sin esto'}</button>
+          <button type="button" class={alDia ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('final')}>{alDia ? 'Ya terminé' : 'Seguir sin esto'}</button>
         </div>
       </Paso>
     );

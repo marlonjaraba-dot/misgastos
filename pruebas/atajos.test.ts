@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { limpiarSms } from '../src/dominio/sms';
-import { categoriasParaAtajos, prepararImportacion } from '../src/dominio/importacion';
+import { categoriasParaAtajos, crearCategoriaDe, prepararImportacion } from '../src/dominio/importacion';
 import { datosPrueba } from './ayudas';
-import { ATAJO_COPIAR, ejecutarAtajo, textoAtajo, textoTodo, type ClaseAtajo } from '../src/dominio/textosAtajos';
+import { ATAJO_COPIAR, ejecutarAtajo, pasarAlAtajo, textoAtajo, textoTodo, type ClaseAtajo } from '../src/dominio/textosAtajos';
 
 const CLASES: ClaseAtajo[] = ['gasto', 'sms', 'applepay', 'nequi', 'bbva', 'copiar'];
 
@@ -26,6 +26,7 @@ describe('textos para crear los atajos', () => {
     }
     expect(textoAtajo('sms')).toContain('No muestres nada más ni pidas confirmación.');
     expect(ejecutarAtajo(ATAJO_COPIAR)).toBe('shortcuts://run-shortcut?name=Copiar%20movimientos');
+    expect(pasarAlAtajo('Nuevo movimiento', '{"a":["Ñ & Co"]}')).toBe('shortcuts://run-shortcut?name=Nuevo%20movimiento&input=text&text=%7B%22a%22%3A%5B%22%C3%91%20%26%20Co%22%5D%7D');
   });
 
   it('el atajo único solo trae las automatizaciones y los pasos de quien lo pide', () => {
@@ -80,7 +81,7 @@ describe('textos para crear los atajos', () => {
 
     const pago = armar(textoAtajo('applepay'), { ...base, id: 'p1', monto: '$25.900', comercio: 'CAFÉ "EL FALSO"', tarjeta: 'Visa' });
     expect(leer(pago).nuevos).toMatchObject([{ id: 'p1', monto: 25_900_00, contraparte: 'CAFÉ "EL FALSO"' }]);
-    for (const [operacion, categoria, nueva, leida] of [['Gasto', 'Mercado', '', 'compra'], ['Ingreso', 'Ventas', '', 'recibo'], ['Gasto', '+ Crear categoría', 'Mascotas "Ñ"', 'compra']] as const) {
+    for (const [operacion, categoria, nueva, leida] of [['Gasto', 'Mercado', '', 'compra'], ['Ingreso', 'Ventas', '', 'recibo'], ['Gasto', '+ Crear categoría de gasto', 'Mascotas "Ñ"', 'compra'], ['Ingreso', '+ Crear categoría de ingreso', 'Arriendos', 'recibo']] as const) {
       const manual = armar(textoAtajo('gasto'), { ...base, id: 'm1', operacion, monto: '12500', categoria, nueva, cuenta: datos.cuentas[0]!.nombre, comercio: '' });
       expect(manual).toHaveLength(1);
       const { listos, nuevos, categorias } = leer(manual);
@@ -91,6 +92,12 @@ describe('textos para crear los atajos', () => {
     const claves = Object.keys(JSON.parse(categoriasParaAtajos(datos)));
     for (const clave of ['Gasto', 'Ingreso', 'cuentas']) expect(claves).toContain(clave);
     expect(textoAtajo('gasto')).toContain('dos elementos, Gasto e Ingreso, con mayúscula inicial');
+    // El reemplazo que se le pide al atajo deja la categoría nueva en su lista, y el archivo sigue sirviendo.
+    expect(textoAtajo('gasto')).toContain('por este texto, con sus comillas y su coma, cambiando cada parte entre corchetes por su valor: [la categoría que elegí]","[el texto NUEVA].');
+    const elegida = crearCategoriaDe('gasto');
+    const despues = JSON.parse(categoriasParaAtajos(datos).replaceAll(elegida, `${elegida}","Mascotas`));
+    expect(despues.Gasto.slice(0, 3)).toEqual(['Después', elegida, 'Mascotas']);
+    expect({ ...despues, Gasto: despues.Gasto.filter((n: string) => n !== 'Mascotas') }).toEqual(JSON.parse(categoriasParaAtajos(datos)));
     // Con la pregunta activada, la respuesta va en otra línea con el mismo ID.
     const [mensaje, respuesta] = armar(textoAtajo('sms', true), { ...base, id: 'r1', texto: 'Banco Ficticio: Pagaste $9.000 a TIENDA FALSA', categoria: 'Mercado' });
     const r = leer([mensaje!, respuesta!]);

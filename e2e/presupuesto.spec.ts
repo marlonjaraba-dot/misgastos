@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cargar, entrar, guardar, registrarGasto, tiquete } from './ayudas';
+import { hoy, sumarDias } from '../src/dominio/fechas';
 import { copiaConHistoria } from './ficticio';
 
 const abrir = (page: Page, ruta: string) => page.goto(`/misgastos/#/${ruta}`);
@@ -206,6 +207,8 @@ test('estadísticas: cambiar de mes, agrupar y abrir el detalle sin perder dónd
   const esteMes = await total.innerText();
   await page.getByRole('button', { name: 'Mes anterior' }).click();
   await expect(total).not.toHaveText(esteMes);
+  // Dos meses atrás solo hay historia: los primeros días del mes, lo reciente cae en el anterior.
+  await page.getByRole('button', { name: 'Mes anterior' }).click();
   await expect(page.locator('.mes-cambio')).toContainText(/(más|menos) que en/);
   const deCategoria = page.getByRole('link', { name: /^Vivienda/ });
   await expect(deCategoria).toContainText('$1.100.000');
@@ -230,8 +233,10 @@ test('hallazgos: dice en qué se va el dinero y cada uno abre sus movimientos', 
   await expect(page.locator('h1')).toHaveText('Hallazgos');
   await expect(page.getByText(/^Promedios de 5 meses completos/)).toBeVisible();
   const uno = (texto: string | RegExp) => page.locator('.hallazgo').filter({ hasText: texto });
+  // Una de este mes fue hace cinco días: si el mes acaba de empezar, es del anterior.
+  const compras = sumarDias(hoy(), -5).slice(0, 7) === hoy().slice(0, 7) ? 5 : 6;
   await expect(uno(/Vivienda es el \d+\s%/)).toBeVisible();
-  await expect(uno('Donde más compras es Supermercado Ficticio')).toContainText('5 compras');
+  await expect(uno('Donde más compras es Supermercado Ficticio')).toContainText(`${compras} compras`);
   await expect(uno(/Si bajas Mercado un 10\s%/)).toBeVisible();
   await uno('Donde más compras').getByRole('link', { name: 'Ver' }).click();
   await expect(page.locator('main')).toContainText('Supermercado Ficticio');

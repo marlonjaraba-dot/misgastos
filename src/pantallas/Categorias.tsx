@@ -7,7 +7,7 @@ import { COLORES, type Categoria, type Color, type TipoCategoria } from '../domi
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { CampoTexto, Encabezado, Hoja, Segmentado, Selector } from '../ui/basicos';
 import { Ficha, Icono, ICONOS } from '../ui/iconos';
-import { categoriasDesactualizadas } from './Atajos';
+import { AvisoListas } from './Listas';
 
 let tipoGuardado: TipoCategoria = 'gasto';
 
@@ -26,7 +26,7 @@ export function Categorias() {
   return (
     <main class="pantalla">
       <Encabezado titulo="Categorías" atras="configuracion" />
-      {categoriasDesactualizadas(datos) && <p class="ayuda">Atajos todavía usa la lista anterior. <a href="#/atajos">Actualizarla</a></p>}
+      <AvisoListas />
       <Segmentado etiqueta="Tipo de categoría" valor={tipo} onCambio={(t) => { tipoGuardado = t; setTipo(t); }}
         opciones={[{ valor: 'gasto', texto: 'Gastos' }, { valor: 'ingreso', texto: 'Ingresos' }]} />
       <div class="grupo">

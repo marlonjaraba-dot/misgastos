@@ -78,20 +78,20 @@ test('puesta en marcha completa: bancos, saldos, los dos atajos y a usarla', asy
   await foto(page, '74-agregado');
   await page.getByRole('button', { name: 'Ya terminé' }).click();
 
-  // Sigue el segundo atajo, para anotar a mano. Primero las listas: sin ellas no tendría qué preguntar.
+  // Sigue el segundo atajo, para anotar a mano. Después se le mandan las categorías con un toque.
   await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
   await expect(page.getByLabel('Paso 4 de 4')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Mandar' })).toBeDisabled();
   await expect(page.getByText('3. Ponlo en el Centro de control')).toHaveCount(0);
   await foto(page, '74b-rapido');
-  await page.getByRole('button', { name: 'Guardar listas' }).click();
-  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar archivo' }).click()]);
   await agregar.click();
   await expect(page.getByText('3. Ponlo en el Centro de control')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Crea un atajo llamado "Nuevo movimiento"');
   // Si el iPhone cerró la app en Atajos, vuelve a este paso con lo hecho marcado.
   await page.reload();
   await expect(page.getByRole('link', { name: 'Volver a agregarlo' })).toBeVisible();
+  await page.getByRole('link', { name: 'Mandar', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Mandar otra vez' })).toBeVisible();
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/74c-rapido-listo.png', fullPage: true });
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

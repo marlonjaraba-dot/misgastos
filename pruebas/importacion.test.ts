@@ -4,7 +4,7 @@ import {
   borradorDetectado, borradorPareja, clasificar, cuentaPara, cuentaPorCrear, cuentasPropias, describirDetectado, destinoPorCrear, descartar, guardarDividido, llegoVacio, parecePropia, parecidos, parejaPropia, pendientes,
   pregunta, releerPendientes, sonDistintos, sonElMismo,
 } from '../src/dominio/bandeja';
-import { cambiosImportacion, categoriasParaAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
+import { cambiosImportacion, categoriasParaAtajos, faltanEnAtajos, huella, leerLineas, prepararImportacion, resumenImportacion, traeMovimientos } from '../src/dominio/importacion';
 import { calcularSaldos, resumir } from '../src/dominio/calculos';
 import { guardarMovimiento, invertir } from '../src/dominio/operaciones';
 import { aplicar, cuenta, datosPrueba, registrar } from './ayudas';
@@ -318,8 +318,26 @@ describe('bandeja', () => {
     expect(lista.gasto).not.toContain('Ropa');
     expect(lista.ingreso).toEqual(['Después', 'Otros ingresos', 'Salario', 'Ventas']);
     // «Nuevo movimiento» usa las mismas, con la opción de crear una.
-    expect(lista.Ingreso).toEqual(['Después', '+ Crear categoría', 'Otros ingresos', 'Salario', 'Ventas']);
-    expect(lista.Gasto).toEqual(['Después', '+ Crear categoría', ...lista.gasto.slice(1)]);
+    expect(lista.Ingreso).toEqual(['Después', '+ Crear categoría de ingreso', 'Otros ingresos', 'Salario', 'Ventas']);
+    expect(lista.Gasto).toEqual(['Después', '+ Crear categoría de gasto', ...lista.gasto.slice(1)]);
+  });
+
+  it('solo avisa si a Atajos le falta algo que la app sí tiene', () => {
+    const datos = datosPrueba();
+    datos.categorias = datos.categorias.map((c) => (c.id === 'cat-ropa' ? { ...c, archivada: true } : c));
+    // Nunca se le mandaron: no hay nada que poner al día.
+    expect(faltanEnAtajos(datos)).toEqual([]);
+    const mandado = { ...datos, ajustes: { ...datos.ajustes, categoriasEnAtajos: categoriasParaAtajos(datos) } };
+    expect(faltanEnAtajos(mandado)).toEqual([]);
+    const cambiar = (id: string, extra: object) => ({ ...mandado, categorias: mandado.categorias.map((c) => (c.id === id ? { ...c, ...extra } : c)) });
+    expect(faltanEnAtajos(cambiar('cat-ropa', { archivada: false }))).toEqual(['Ropa']);
+    expect(faltanEnAtajos(cambiar('cat-mercado', { nombre: 'Víveres' }))).toEqual(['Víveres']);
+    // Lo que se quita, se reordena o solo cambia de tildes no molesta.
+    expect(faltanEnAtajos(cambiar('cat-mercado', { archivada: true }))).toEqual([]);
+    expect(faltanEnAtajos(cambiar('cat-mercado', { nombre: 'MERCADO', orden: 99 }))).toEqual([]);
+    expect(faltanEnAtajos({ ...mandado, cuentas: [...mandado.cuentas, { ...mandado.cuentas[1]!, id: 'x', nombre: 'Banco Nuevo' }] })).toEqual(['Banco Nuevo']);
+    // Un contenido dañado cuenta como que no tiene nada, sin romper la pantalla.
+    expect(faltanEnAtajos({ ...datos, ajustes: { ...datos.ajustes, categoriasEnAtajos: 'x' } })).toContain('Mercado');
   });
 });
 
@@ -726,6 +744,22 @@ describe('atajo «Nuevo movimiento»', () => {
     // Repetir el archivo no la vuelve a crear, ni siquiera si después la eliminaste.
     const sinElla = { ...listo, categorias: datos.categorias };
     expect(importar(crear('n1', 'Mascotas'), sinElla)).toMatchObject({ categorias: [], listos: [], nuevos: [], repetidos: 1 });
+  });
+
+  it('la que creó el atajo ya está en su lista: no pide ponerlo al día', () => {
+    const base = datosPrueba();
+    const con = (atajos: string[]) => ({ ...base, ajustes: { ...base.ajustes, categoriasEnAtajos: categoriasParaAtajos(base), guia: { paso: 'lista', atajos } } }) as typeof base;
+    const nueva = linea('n1', { operacion: 'Gasto', categoria: '+ Crear categoría de gasto', nueva: 'Mascotas' });
+    const datos = con(['gasto', 'listas']);
+    const cambios = cambiosImportacion(importar(nueva, datos));
+    const listo = aplicar(datos, cambios);
+    expect(listo.categorias.some((c) => c.nombre === 'Mascotas' && c.tipo === 'gasto')).toBe(true);
+    expect(faltanEnAtajos(listo)).toEqual([]);
+    // Al deshacer vuelve a quedar como estaba.
+    expect(aplicar(listo, invertir(cambios)).ajustes).toEqual(datos.ajustes);
+    // El atajo anterior no toca su archivo: ahí sí falta.
+    const anterior = con(['gasto']);
+    expect(faltanEnAtajos(aplicar(anterior, cambiosImportacion(importar(nueva, anterior))))).toEqual(['Mascotas']);
   });
 
   it('si la categoría ya existe la usa, y sin nombre pregunta', () => {

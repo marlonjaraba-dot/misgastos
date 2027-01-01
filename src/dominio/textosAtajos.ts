@@ -4,7 +4,8 @@
  * La guía (docs/atajos.md) trae los mismos textos; una prueba revisa que coincidan.
  */
 export const ARCHIVO_MOVIMIENTOS = 'misgastos-movimientos.txt';
-export const ARCHIVO_CATEGORIAS = 'misgastos-categorias.json';
+/** Lo escribe el propio atajo. Es .txt, como el de movimientos: Atajos puede agregarle esa terminación a un texto. */
+export const ARCHIVO_CATEGORIAS = 'misgastos-listas.txt';
 export const ATAJO_COPIAR = 'Copiar movimientos';
 
 /** Hasta la 2.10 se llamaba «Nuevo gasto» y solo anotaba gastos. */
@@ -14,6 +15,9 @@ export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 /** El atajo que hace todo: guarda cada aviso y, si se ejecuta sin nada, copia lo guardado. */
 export const ATAJO_TODO = 'MisGastos';
 export const ejecutarAtajo = (nombre: string): string => `shortcuts://run-shortcut?name=${encodeURIComponent(nombre)}`;
+
+/** Lo ejecuta y le entrega un texto: es su «Entrada del atajo». */
+export const pasarAlAtajo = (nombre: string, texto: string): string => `${ejecutarAtajo(nombre)}&input=text&text=${encodeURIComponent(texto)}`;
 
 export type ClaseAtajo = 'gasto' | 'sms' | 'applepay' | 'copiar' | 'nequi' | 'bbva';
 
@@ -122,10 +126,12 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
     escribir(titulo, conPregunta ? [...pasos, ...pregunta] : pasos, conPregunta ? undefined : SIN_PREGUNTA);
   switch (clase) {
     case 'gasto': return escribir(`Crea un atajo llamado "${ATAJO_MOVIMIENTO}", sin automatización, para el Centro de control:`, [
+      // La app le pasa aquí sus categorías y cuentas: nadie tiene que guardar ese archivo a mano.
+      `Si la Entrada del atajo tiene algún valor, guárdala como texto en el archivo ${ARCHIVO_CATEGORIAS} de la carpeta Atajos de iCloud Drive, sin preguntar dónde guardar y reemplazando el archivo si ya existe; después muestra la notificación "Categorías al día" y detén el atajo. Termina ahí ese Si.`,
       // Sin menú: con uno, Atajos repite todos los pasos en cada rama y es más fácil que alguno falle.
       'Crea una lista con dos elementos, Gasto e Ingreso, con mayúscula inicial. Con la acción Seleccionar de la lista, y no con un menú, pídeme elegir uno con la pregunta "¿Gasto o ingreso?". Esa palabra es el texto CLASE.',
       'Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto fue?".',
-      `Lee ${ARCHIVO_CATEGORIAS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.`,
+      `Obtén el texto del archivo ${ARCHIVO_CATEGORIAS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos. Ese texto es LISTAS. Después conviértelo en diccionario.`,
       'Sin usar la acción Si, obtén del diccionario el valor de la clave que se llama igual que el texto CLASE. Es una lista: pídeme elegir un elemento con la pregunta "¿A qué categoría corresponde?".',
       'Si la categoría que elegí contiene "Crear categoría", pídeme un texto con la pregunta "¿Cómo se llama la categoría nueva?". Ese texto es NUEVA. Termina ahí ese Si: los pasos que siguen van por fuera.',
       'Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿En efectivo o en qué cuenta?".',
@@ -133,6 +139,8 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
       ...ID,
       linea('manual', { operacion: 'el texto CLASE', monto: 'el número que escribí', categoria: 'la categoría que elegí', nueva: 'el texto NUEVA, o nada si no lo pediste', cuenta: 'la cuenta que elegí', comercio: 'el texto que escribí' }),
       AGREGAR, CONFIRMAR,
+      // Va de último: si esto fallara, el movimiento ya quedó guardado.
+      `Por último, si la categoría que elegí contiene "Crear categoría": en el texto LISTAS reemplaza, sin expresión regular, la categoría que elegí por este texto, con sus comillas y su coma, cambiando cada parte entre corchetes por su valor: [la categoría que elegí]","[el texto NUEVA]. Guarda el resultado en el mismo archivo ${ARCHIVO_CATEGORIAS}, sin preguntar dónde y reemplazándolo.`,
     ], 'No abras ninguna app.');
     case 'sms': return cerrar(
       [ocultar('el texto del mensaje'), ...ID, linea('sms', { texto: 'el mensaje con los números reemplazados' }), AGREGAR, CONFIRMAR], SEGUN_MENSAJE,

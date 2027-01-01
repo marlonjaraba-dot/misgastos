@@ -1,4 +1,4 @@
-import { COLORES, type Cambio, type Categoria, type Datos, type Detectado, type Duda } from './tipos';
+import { COLORES, type Ajustes, type Cambio, type Categoria, type Datos, type Detectado, type Duda } from './tipos';
 import { normalizar } from './calculos';
 import { enBogota } from './fechas';
 import { escritoAMonto, interpretarMonto } from './montos';
@@ -10,9 +10,12 @@ import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensa
 /** Respuesta de Atajos que significa "todavía no". */
 export const DESPUES = 'Después';
 
-/** Opción del atajo «Nuevo movimiento»: pide el nombre y la app crea la categoría al importar. */
-export const CREAR_CATEGORIA = '+ Crear categoría';
-const pideCrear = (elegida: string): boolean => /^\+?\s*crear categoria$/.test(normalizar(elegida));
+/**
+ * Opción del atajo «Nuevo movimiento»: pide el nombre y la app crea la categoría al importar. Cada lista tiene
+ * la suya: el atajo busca ese texto en el archivo y escribe la nueva justo después, sin que nadie lo actualice.
+ */
+export const crearCategoriaDe = (tipo: Categoria['tipo']): string => `+ Crear categoría de ${tipo}`;
+const pideCrear = (elegida: string): boolean => /^\+?\s*crear categoria(?: de (?:gasto|ingreso))?$/.test(normalizar(elegida));
 
 /**
  * Contenido del archivo que usa Atajos para preguntar la categoría y la cuenta. «Gasto» e «Ingreso» son para
@@ -25,9 +28,25 @@ export function categoriasParaAtajos(datos: Datos): string {
   // El efectivo va primero: es lo que más se registra a mano.
   const cuentas = datos.cuentas.filter((c) => !c.archivada)
     .sort((a, b) => Number(b.tipo === 'efectivo') - Number(a.tipo === 'efectivo') || porOrden(a, b)).map((c) => c.nombre);
-  const conCrear = ([despues, ...resto]: string[]) => [despues, CREAR_CATEGORIA, ...resto];
+  const conCrear = (tipo: Categoria['tipo'], [despues, ...resto]: string[]) => [despues, crearCategoriaDe(tipo), ...resto];
   const [gasto, ingreso] = [nombres('gasto'), nombres('ingreso')];
-  return JSON.stringify({ gasto, ingreso, Gasto: conCrear(gasto), Ingreso: conCrear(ingreso), cuentas });
+  return JSON.stringify({ gasto, ingreso, Gasto: conCrear('gasto', gasto), Ingreso: conCrear('ingreso', ingreso), cuentas });
+}
+
+const leerListas = (contenido: string): Record<string, string[]> => {
+  const o = comoObjeto(contenido) ?? {};
+  return Object.fromEntries(['gasto', 'ingreso', 'Gasto', 'Ingreso', 'cuentas'].map((k) => [k, Array.isArray(o[k]) ? o[k].map(texto) : []]));
+};
+
+/** Categorías y cuentas de la app que Atajos todavía no puede ofrecer. Vacío si nunca se le han mandado. */
+export function faltanEnAtajos(datos: Datos): string[] {
+  const { categoriasEnAtajos } = datos.ajustes;
+  if (categoriasEnAtajos === null) return [];
+  const [tiene, hay] = [leerListas(categoriasEnAtajos), leerListas(categoriasParaAtajos(datos))];
+  return ['gasto', 'ingreso', 'cuentas'].flatMap((k) => {
+    const conocidos = new Set(tiene[k]!.map(normalizar));
+    return hay[k]!.filter((n) => !conocidos.has(normalizar(n)));
+  });
 }
 
 type Objeto = Record<string, unknown>;
@@ -229,6 +248,8 @@ export interface Previa {
   completados: Array<{ antes: Detectado; despues: Detectado }>;
   /** Líneas que antes no se entendían y ahora sí: las reemplaza su movimiento. */
   arreglados: Detectado[];
+  /** El atajo ya agregó a su archivo las categorías que creó: la app lo anota para no pedir que se actualice. */
+  listas?: { antes: Ajustes; despues: Ajustes };
 }
 
 const ocultos = (t: string): number => t.split('***').length;
@@ -319,6 +340,12 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 
   const todos = [...leidos.values()];
   for (const { detectado: d, crear } of todos) if (crear && d.respuesta) crearCategoria(d.respuesta, d.operacion === 'recibo' ? 'ingreso' : 'gasto');
+  const { ajustes } = datos;
+  if (previa.categorias.length && ajustes.categoriasEnAtajos !== null && ajustes.guia?.atajos.includes('listas')) {
+    const listas = leerListas(ajustes.categoriasEnAtajos);
+    for (const { despues: c } of previa.categorias) listas[c.tipo]!.push(c.nombre);
+    previa.listas = { antes: ajustes, despues: { ...ajustes, categoriasEnAtajos: JSON.stringify(listas) } };
+  }
   const conNuevos: Datos = { ...datos, detectados: [...datos.detectados, ...todos.filter((x) => !x.ignorar).map((x) => x.detectado)] };
   /** Los de esta misma importación también gastan el tope exento de 4x1000. */
   const movimientos = [...datos.movimientos];
@@ -362,6 +389,7 @@ export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<strin
   const crear = (despues: Detectado): Cambio => ({ almacen: 'detectados', antes: null, despues });
   return [
     ...previa.categorias.map((c): Cambio => ({ almacen: 'categorias', ...c })),
+    ...(previa.listas ? [{ almacen: 'ajustes', ...previa.listas } as Cambio] : []),
     ...previa.listos.flatMap((l) => l.cambios),
     ...previa.nuevos.map(crear),
     // De un código o una publicidad no se guarda el texto, solo que ya se revisó.

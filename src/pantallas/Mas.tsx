@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ChevronRight, Search, ShieldCheck } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { esSinClasificar } from '../dominio/conciliar';
+import { faltanEnAtajos } from '../dominio/importacion';
 import type { Datos } from '../dominio/tipos';
 import { useDatos } from '../datos/tienda';
 import { diasSinCopia } from '../datos/respaldo';
@@ -10,7 +11,6 @@ import { buscarActualizacion } from '../pwa/actualizacion';
 import { avisar } from '../ui/avisos';
 import { Encabezado, Vacio } from '../ui/basicos';
 import { Burbuja } from '../ui/iconos';
-import { categoriasDesactualizadas } from './Atajos';
 import { buscarOpciones, OPCIONES, type Opcion } from './opciones';
 
 const ACCIONES = {
@@ -30,7 +30,7 @@ function estadoDe({ titulo }: Opcion, datos: Datos): { texto: string; marca?: bo
   switch (titulo) {
     case 'Por clasificar': return plural(pendientes(datos).length, 'pendiente', 'pendientes');
     case 'Extractos': return plural(datos.movimientos.filter((m) => esSinClasificar(m.categoriaId)).length, 'sin clasificar', 'sin clasificar');
-    case 'Configuración': case 'Atajos y SMS': return categoriasDesactualizadas(datos) ? { texto: 'Actualiza la lista de categorías', marca: true } : null;
+    case 'Configuración': case 'Atajos y SMS': return faltanEnAtajos(datos).length ? { texto: 'Hay categorías o cuentas por mandar', marca: true } : null;
     case 'Copias de seguridad': {
       const dias = diasSinCopia(datos.ajustes);
       return { texto: !datos.ajustes.ultimaCopia ? 'Ninguna todavía' : dias === 0 ? 'Última copia hoy' : `Última copia hace ${dias} ${dias === 1 ? 'día' : 'días'}` };

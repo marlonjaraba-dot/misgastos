@@ -2,42 +2,22 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { ArrowDownToLine, ChevronRight, CirclePlus, ClipboardPaste, ExternalLink, FlaskConical, ListChecks, MessageSquareText, Nfc, Plus, Smartphone, Tags, Trash2, WandSparkles } from 'lucide-preact';
 import { releerPendientes } from '../dominio/bandeja';
 import { etiquetaDia, horaCorta } from '../dominio/fechas';
-import { categoriasParaAtajos } from '../dominio/importacion';
+import { faltanEnAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA, NOMBRE_OPERACION } from '../dominio/nombres';
 import { nombreRepetido, nuevoId, porOrden } from '../dominio/operaciones';
-import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, ATAJO_MOVIMIENTO, ENLACES, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
+import { ARCHIVO_MOVIMIENTOS, ATAJO_MOVIMIENTO, ENLACES, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
 import { compilarFrase, EJEMPLOS_FICTICIOS, leerSms, NOMBRE_MOTIVO_IGNORAR, proponerFrase, reglaPara, type Lectura } from '../dominio/sms';
-import { OPERACIONES, type Cambio, type Datos, type Frase, type ReglaBanco } from '../dominio/tipos';
+import { OPERACIONES, type Cambio, type Frase, type ReglaBanco } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { abrirAtajo } from '../ui/abrirAtajo';
 import { avisar } from '../ui/avisos';
 import { CampoTexto, Encabezado, Hoja, Segmentado, Selector } from '../ui/basicos';
-import { Entregar } from '../ui/entregar';
 import { ir } from '../ui/ruta';
 import { recordarModo } from './Importar';
+import { AvisoListas, GuardarCategorias, MandarListas, recibeListas } from './Listas';
 
 const GUIA = 'https://github.com/marlonjaraba-dot/misgastos/blob/main/docs/atajos.md';
-/** Las categorías cambiaron desde la última vez que se guardó el archivo para Atajos. */
-export const categoriasDesactualizadas = (datos: Datos): boolean =>
-  datos.ajustes.categoriasEnAtajos !== null && datos.ajustes.categoriasEnAtajos !== categoriasParaAtajos(datos);
-
-/** Entrega el archivo con las categorías y cuentas que usan los atajos para preguntar. */
-export function GuardarCategorias({ onCerrar }: { onCerrar: () => void }) {
-  const [contenido] = useState(() => categoriasParaAtajos(datosActuales()));
-  const [archivo] = useState(() => new File([contenido], ARCHIVO_CATEGORIAS, { type: 'application/json' }));
-  return (
-    <Entregar archivo={archivo} titulo="Categorías para Atajos" onCerrar={onCerrar}
-      onGuardado={async () => {
-        const { ajustes } = datosActuales();
-        await aplicar([{ almacen: 'ajustes', antes: ajustes, despues: { ...ajustes, categoriasEnAtajos: contenido } }]);
-        avisar('Archivo guardado.');
-      }}>
-      <p>Toca el botón, elige «Guardar en Archivos» y guárdalo en <strong>iCloud Drive → Atajos</strong>. Si ya existe, elige <strong>Reemplazar</strong> y no cambies el nombre.</p>
-    </Entregar>
-  );
-}
-
 const guardarRegla = (antes: ReglaBanco | null, despues: ReglaBanco | null, mensaje: string): Promise<boolean> => {
   const datos = datosActuales();
   const id = (despues ?? antes)!.id;
@@ -52,7 +32,8 @@ export function Atajos() {
   const [creando, setCreando] = useState(false);
   const reglas = [...datos.reglas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const { categoriasEnAtajos } = datos.ajustes;
-  const cambio = categoriasDesactualizadas(datos);
+  const falta = faltanEnAtajos(datos).length > 0;
+  const directo = recibeListas(datos);
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="configuracion" />
@@ -86,11 +67,15 @@ export function Atajos() {
 
       <section>
         <div class="seccion"><h2>Categorías y cuentas para Atajos</h2></div>
-        <p class={`estado ${cambio ? 'alerta' : ''}`}>
-          <strong>{categoriasEnAtajos === null ? 'Todavía no has guardado el archivo' : cambio ? 'La lista cambió' : 'La lista está al día'}</strong>
-          <span>{categoriasEnAtajos === null ? 'Atajos lo necesita para preguntarte la categoría y la cuenta.' : cambio ? 'Vuelve a guardar el archivo para que Atajos use tus categorías y cuentas actuales.' : 'Atajos pregunta con las mismas categorías y cuentas de la app.'}</span>
-        </p>
-        <button type="button" class="boton ancho" onClick={() => setGuardando(true)}><Tags size={18} /> Preparar archivo de categorías</button>
+        {falta ? <AvisoListas /> : (
+          <p class="estado">
+            <strong>{categoriasEnAtajos === null ? 'Atajos todavía no las tiene' : 'Atajos está al día'}</strong>
+            <span>{directo ? 'Las categorías que crees desde «Nuevo movimiento» se agregan solas.' : 'Las necesita para preguntarte la categoría y la cuenta.'}</span>
+          </p>
+        )}
+        {directo
+          ? !falta && <MandarListas clase="boton ancho"><Tags size={18} /> Mandarlas otra vez</MandarListas>
+          : <button type="button" class="boton ancho" onClick={() => setGuardando(true)}><Tags size={18} /> Guardar el archivo a mano</button>}
       </section>
 
       <section>
@@ -164,7 +149,7 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
           </a>
         ))}
         <label class="interruptor">
-          <span><strong>Preguntar la categoría</strong><small>{sinCategorias ? 'Antes, guarda el archivo de categorías' : 'Atajos la pide al llegar cada aviso'}</small></span>
+          <span><strong>Preguntar la categoría</strong><small>{sinCategorias ? 'Antes, manda tus categorías a Atajos' : 'Atajos la pide al llegar cada aviso'}</small></span>
           <input type="checkbox" role="switch" checked={preguntar} disabled={sinCategorias} onChange={(e) => setPreguntar(e.currentTarget.checked)} />
         </label>
       </div>
