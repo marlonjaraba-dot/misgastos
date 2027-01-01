@@ -50,7 +50,7 @@ export function Exportar() {
 
   return (
     <main class="pantalla">
-      <Encabezado titulo="Exportar a Excel" atras="mas" />
+      <Encabezado titulo="Exportar a Excel" atras="" />
       <div class="grupo">
         <Selector etiqueta="Período" valor={periodo} onCambio={elegir} opciones={(Object.keys(PERIODOS) as Periodo[]).map((valor) => ({ valor, texto: PERIODOS[valor] }))} />
         <CampoTexto etiqueta="Desde" type="date" value={rango.desde} onCambio={(desde) => fecha({ desde })} />

@@ -80,7 +80,7 @@ export function Recurrentes({ desde }: { desde: string | null }) {
   );
   return (
     <main class="pantalla">
-      <Encabezado titulo="Recurrentes" atras="mas" />
+      <Encabezado titulo="Recurrentes" atras="presupuesto" />
       {porResponder.map((p) => <ConfirmarRecurrente key={`${p.recurrente.id}${p.recurrente.proxima}`} p={p} datos={datos} />)}
       {activos.length > 0 && (
         <dl class="totales">

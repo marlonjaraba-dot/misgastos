@@ -130,7 +130,7 @@ export function Extractos() {
 
   return (
     <main class="pantalla">
-      <Encabezado titulo="Extractos" atras="mas" />
+      <Encabezado titulo="Extractos" atras="" />
       <input ref={entrada} type="file" accept=".pdf,application/pdf" multiple hidden aria-label="Extractos en PDF"
         onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) void leer(f); }} />
 

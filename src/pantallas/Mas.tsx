@@ -53,7 +53,7 @@ function Fila({ opcion, datos }: { opcion: Opcion; datos: Datos }) {
 }
 
 const disponibles = () => OPCIONES.filter((o) => o.ruta !== 'instalar' || !instalada());
-const Grupo = ({ de, etiqueta, datos }: { de: Opcion['grupo']; etiqueta: string; datos: Datos }) => (
+export const Grupo = ({ de, etiqueta, datos }: { de: Opcion['grupo']; etiqueta: string; datos: Datos }) => (
   <nav class="grupo" aria-label={etiqueta}>{disponibles().filter((o) => o.grupo === de).map((o) => <Fila key={o.titulo} opcion={o} datos={datos} />)}</nav>
 );
 
@@ -84,7 +84,6 @@ export function Mas() {
         </>
       ) : (
         <>
-          <Grupo de="uso" etiqueta="Opciones" datos={datos} />
           <Grupo de="ayuda" etiqueta="Configuración y ayuda" datos={datos} />
           <p class="version">MisGastos {__VERSION__} <button type="button" class="enlace" onClick={ACCIONES.actualizar}>Buscar actualización</button></p>
           <p class="firma">Powered by Marlon Jaraba</p>

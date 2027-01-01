@@ -1,6 +1,6 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Gauge, Inbox, Scale, Smartphone, Wallet, WandSparkles } from 'lucide-preact';
+import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Ellipsis, Gauge, Inbox, Scale, Smartphone, Wallet, WandSparkles } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
@@ -16,12 +16,13 @@ import { deMisCuentas } from '../dominio/tarjetas';
 import { debeAvisarCopia, diasSinCopia } from '../datos/respaldo';
 import { datosActuales, useDatos } from '../datos/tienda';
 import { esIphone, instalada } from '../pwa/instalacion';
-import { Vacio } from '../ui/basicos';
+import { Hoja, Vacio } from '../ui/basicos';
 import { FilaMovimiento } from '../ui/fila';
 import { Burbuja, IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
 import { useImportar } from './Importar';
 import { recibeListas } from './Listas';
+import { Grupo } from './Mas';
 import { PanelPresupuesto, QuedaParaGastar } from './Presupuestos';
 import { ConfirmarRecurrente, cuando, FilaRecurrente } from './Recurrentes';
 import { PanelTarjeta } from './Tarjetas';
@@ -52,6 +53,7 @@ export function Inicio() {
   }), [datos, dia]);
   const porClasificar = pendientes(datos);
   const [viejo] = atajosViejos(datos);
+  const [verMas, setVerMas] = useState(false);
   // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
   const { importar, vista } = useImportar(() => {
@@ -104,6 +106,7 @@ export function Inicio() {
 
       <section class="resumen" aria-label={`Resumen de ${nombreMes(dia)}`}>
         <p class="resumen-mes"><CalendarDays size={16} aria-hidden="true" />{nombreMes(dia)}</p>
+        <button type="button" class="icono resumen-mas" aria-label="Más opciones" aria-haspopup="dialog" onClick={() => setVerMas(true)}><Ellipsis size={24} /></button>
         <p class="resumen-total"><small>Llevas gastado</small><span class="cifra">{formatearPesos(mes.gastos)}</span></p>
         <dl>
           <Linea nombre="Hoy" valor={formatearPesos(deHoy.gastos)} color="azul"><Circle size={13} strokeWidth={3} /></Linea>
@@ -122,10 +125,10 @@ export function Inicio() {
 
       {presupuestos.some((e) => e !== general) ? <PanelPresupuesto lista={presupuestos} /> : general ? (
         <a class="tarjeta-queda" href="#/presupuesto"><QuedaParaGastar e={general} /></a>
-      ) : !nueva && (
+      ) : (
         <a class="bandeja" href="#/presupuesto">
           <Burbuja tono="coral"><Gauge size={19} /></Burbuja>
-          <span><strong>Presupuesto</strong><small>Pon un límite y mira cuánto te queda</small></span>
+          <span><strong>Presupuesto</strong><small>Pon un límite y tus gastos fijos</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>
       )}
@@ -188,6 +191,7 @@ export function Inicio() {
         )}
       </section>
       {vista}
+      {verMas && <Hoja titulo="Más de tus gastos" onCerrar={() => setVerMas(false)}><Grupo de="resumen" etiqueta="Más de tus gastos" datos={datos} /></Hoja>}
     </main>
   );
 }

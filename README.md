@@ -79,7 +79,7 @@ Norma: artículo 879 del Estatuto Tributario, numerales 1, 14 y 25 y parágrafo 
 
 ## Presupuesto, recurrentes, etiquetas y estadísticas
 
-**Presupuesto** (Más → Presupuesto): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra una sola barra con cuánto te queda y cuántas categorías ya se completaron. Tócala para ver el detalle; cada categoría abre sus movimientos. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
+**Presupuesto** (en Inicio): uno general y los que quieras por categoría, cada mes o cada semana. Inicio muestra una sola barra con cuánto te queda y cuántas categorías ya se completaron. Tócala para ver el detalle; cada categoría abre sus movimientos. Al guardar un gasto, la app avisa si pasaste del 50 %, el 80 % o el 100 %.
 
 - En **Mi mes** eliges el día en que empieza, por ejemplo el día de pago. Eso cambia el presupuesto; el resumen de Inicio y las estadísticas siguen el mes del calendario.
 - Un **gasto fijo** suma al total del mes, pero no descuenta del presupuesto.
@@ -87,20 +87,20 @@ Norma: artículo 879 del Estatuto Tributario, numerales 1, 14 y 25 y parágrafo 
 - Las **categorías** van de la A a la Z en toda la app, y las que empiezan por número van al final. Al registrar salen primero las que más usas.
 - Lo que esté por clasificar no descuenta hasta que lo clasifiques.
 
-**Recurrentes** (Más → Recurrentes): arriendo, suscripciones, salario y todo lo que se repite. También puedes abrir un movimiento y tocar **Volverlo recurrente**.
+**Recurrentes** (Inicio → Presupuesto → Recurrentes): arriendo, suscripciones, salario y todo lo que se repite. También puedes abrir un movimiento y tocar **Volverlo recurrente**.
 
 - Con **Registrarlo solo**, la app lo registra al abrirla en esa fecha o después, con la fecha que tocaba. Sin eso, te pregunta.
 - Cada fecha se registra una sola vez, aunque abras la app muchas veces o elimines el movimiento.
 - Si ya anotaste uno parecido con hasta 5 días de diferencia, pregunta si es el mismo. Si después llega el aviso del banco, también pregunta.
 - Si toca el 31 y el mes es más corto, usa el último día.
 
-**Etiquetas** (Más → Etiquetas): cada compra de Apple Pay o de un SMS queda con la etiqueta de su comercio, como Amazon, aunque el banco escriba el nombre de varias formas. Puedes quitarla, agregar las tuyas (un viaje, un proyecto), renombrarlas o unirlas. Toca una para ver todos sus movimientos y cuánto suman.
+**Etiquetas** (Estadísticas → Etiqueta → Ver y editar mis etiquetas): cada compra de Apple Pay o de un SMS queda con la etiqueta de su comercio, como Amazon, aunque el banco escriba el nombre de varias formas. Puedes quitarla, agregar las tuyas (un viaje, un proyecto), renombrarlas o unirlas. Toca una para ver todos sus movimientos y cuánto suman.
 
-**Estadísticas** (Más → Estadísticas): por categoría, comercio, etiqueta y mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
+**Estadísticas** (Inicio → •••, arriba a la derecha del resumen): por categoría, comercio, etiqueta y mes. El mes en curso se compara con los mismos días del mes anterior. Toca una fila para ver sus movimientos.
 
 ## Extractos en PDF
 
-Más → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios bancos a la vez.
+Inicio → **•••**, arriba a la derecha del resumen → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios bancos a la vez.
 
 1. Descarga el extracto **en PDF** desde la app o la página del banco y guárdalo en Archivos. Una foto o una captura no sirve.
 2. Si tiene clave, la app la pide. Casi siempre es tu número de documento. Solo se usa para abrir el PDF: no se guarda.
@@ -160,7 +160,7 @@ Los atajos son distintos: iOS no deja que una app los cambie ni los borre. Si un
 
 ## Exportar un extracto a Excel
 
-**Más → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas) y una cuenta o todas. Toca **Crear Excel** y guárdalo o compártelo.
+**Inicio → •••, arriba a la derecha del resumen → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas) y una cuenta o todas. Toca **Crear Excel** y guárdalo o compártelo.
 
 - **Hoja Extracto:** como la de un banco. Empieza con el saldo anterior y sigue con cada ingreso, gasto, transferencia, devolución, préstamo o ajuste, en orden, con su entrada o salida y el saldo de esa cuenta después. También trae hora, descripción, categoría, tipo, medio de pago, etiquetas, cuotas, gasto fijo, nota y cómo se registró. La comisión y el 4x1000 van en su propia fila. Tiene filtros, y los totales suman solo lo que se vea.
 - **Hoja Resumen:** ingresos, gastos y balance; saldo anterior, entradas, salidas y saldo final de cada cuenta, y totales por categoría y por mes.

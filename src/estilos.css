@@ -149,6 +149,7 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 }
 .pantalla .resumen { gap: 0; margin-top: 0; justify-items: stretch; }
 .resumen-mes { justify-self: center; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--hilo); background: var(--relieve); color: var(--tinta-2); font-size: .9375rem; font-weight: 500; }
+.resumen-mas { position: absolute; top: 12px; right: 12px; z-index: 1; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--hilo); background: var(--relieve); color: var(--tinta); }
 .resumen-total { display: grid; justify-items: center; gap: 4px; padding: 16px 0 14px; }
 .resumen-total small { font-size: .9375rem; }
 .resumen-total .cifra { font-size: clamp(2.25rem, 12vw, 3rem); font-weight: 750; line-height: 1; letter-spacing: -.035em; text-shadow: var(--resplandor); }

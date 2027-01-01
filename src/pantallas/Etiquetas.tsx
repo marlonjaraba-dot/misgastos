@@ -17,7 +17,7 @@ export function Etiquetas() {
   const lista = todas.filter((e) => normalizar(e.nombre).includes(normalizar(texto)));
   return (
     <main class="pantalla">
-      <Encabezado titulo="Etiquetas" atras="mas" />
+      <Encabezado titulo="Etiquetas" atras="estadisticas" />
       {todas.length === 0 ? (
         <Vacio>
           <p>Al clasificar una compra de Apple Pay o de un SMS, la app le pone la etiqueta del comercio, como Amazon. También puedes agregar las tuyas al registrar un movimiento.</p>

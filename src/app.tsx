@@ -64,10 +64,10 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
 }
 
 const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size?: number }>; secciones: Array<string | undefined> }> = [
-  { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas', 'hallazgos'] },
+  { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'recurrentes', 'estadisticas', 'hallazgos', 'etiquetas', 'extractos', 'exportar'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta', 'tarjetas'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'configuracion', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'automatico', 'reportar', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'configuracion', 'categorias', 'copias', 'atajos', 'rapido', 'automatico', 'reportar', 'probar-sms'] },
 ];
 
 /** Aquí no se escribe nada que se pierda al recargar. En las demás, la versión nueva espera. */

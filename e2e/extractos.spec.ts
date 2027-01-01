@@ -152,7 +152,8 @@ test('lee extractos sin conexión', async ({ page, context, request, browserName
   await request.post(`/__version?app=${app}&carpeta=caida`);
   if (browserName === 'chromium') await context.setOffline(true);
   await page.reload();
-  await page.getByRole('link', { name: 'Más', exact: true }).click();
+  await page.getByRole('link', { name: 'Inicio', exact: true }).click();
+  await page.getByRole('button', { name: 'Más opciones' }).click();
   await page.getByRole('link', { name: /^Extractos/ }).click();
   await elegirPdf(page, 'bancolombia-octubre');
   await expect(page.getByText('Cuadra: terminó en $2.185.046,87')).toBeVisible();

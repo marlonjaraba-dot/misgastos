@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-preact';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Tag } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { esSinClasificar } from '../dominio/conciliar';
 import { resumir } from '../dominio/calculos';
@@ -127,6 +127,7 @@ export function Estadisticas() {
         </div>
       )}
       {grupos.length > lista.length && <button type="button" class="boton ancho" onClick={() => setTodos(true)}>Ver los {grupos.length}</button>}
+      {vista === 'etiqueta' && <a class="boton ancho" href="#/etiquetas"><Tag size={18} /> Ver y editar mis etiquetas</a>}
       <p class="ayuda">
         {vista === 'etiqueta' && 'Lo que tiene varias etiquetas cuenta en cada una. '}{tipo === 'tarjeta' ? 'No bajan tus cuentas hasta que pagas la tarjeta. Las devoluciones ya están restadas.' : <>{tipo === 'gasto' && tarjetas.length > 0 && 'Lo que compras con tarjeta está en Tarjeta, y aquí cuenta cuando la pagas. '}Las devoluciones ya están restadas. Las transferencias entre tus cuentas y los préstamos no cuentan.</>}
         {porClasificar > 0 && <> Falta contar {porClasificar === 1 ? '1 movimiento' : `${porClasificar} movimientos`} <a href="#/pendientes">por clasificar</a>.</>}

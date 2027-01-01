@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'preact/hooks';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Gauge, Plus, TriangleAlert } from 'lucide-preact';
+import { CalendarClock, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Gauge, Plus, TriangleAlert } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { fechaCorta, hoy } from '../dominio/fechas';
 import { esMontoValido, formatearPesos } from '../dominio/montos';
@@ -7,6 +7,7 @@ import { porNombre } from '../dominio/operaciones';
 import {
   estados, gastoFijo, ID_GENERAL, promedioVariable, rangoPeriodo, resumirPresupuesto, type EstadoPresupuesto,
 } from '../dominio/presupuesto';
+import { resumirRecurrentes } from '../dominio/recurrentes';
 import type { Periodo, Presupuesto } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { CampoMonto, Encabezado, Hoja, Segmentado, Selector, Vacio } from '../ui/basicos';
@@ -125,6 +126,7 @@ export function Presupuestos() {
   const rango = general?.rango ?? mes;
   const fijos = gastoFijo(datos.movimientos, rango);
   const porClasificar = pendientes(datos).length;
+  const recurrentes = datos.recurrentes.filter((r) => !r.pausado).length;
   const suma = categorias.reduce((t, e) => t + (e.presupuesto.periodo === general?.presupuesto.periodo ? e.presupuesto.monto : 0), 0);
 
   return (
@@ -157,6 +159,20 @@ export function Presupuestos() {
         )}
         {general && suma > general.presupuesto.monto && <p class="ayuda">Tus categorías suman {formatearPesos(suma)}, más que el presupuesto general.</p>}
         <button type="button" class="boton ancho" onClick={() => setEditar('categoria')}><Plus size={18} /> Agregar categoría</button>
+      </section>
+
+      <section>
+        <div class="seccion"><h2>Lo que se repite</h2></div>
+        <div class="grupo">
+          <a class="fila menu" href="#/recurrentes">
+            <Burbuja tono="violeta"><CalendarClock size={19} /></Burbuja>
+            <span class="fila-texto">
+              <strong>Recurrentes</strong>
+              <small>{recurrentes ? `${recurrentes === 1 ? '1 activo' : `${recurrentes} activos`} · ${formatearPesos(resumirRecurrentes(datos.recurrentes, dia).alMes)} al mes` : 'Gastos fijos, suscripciones y salario'}</small>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </a>
+        </div>
       </section>
 
       <section>

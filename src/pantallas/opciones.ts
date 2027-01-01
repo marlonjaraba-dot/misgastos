@@ -6,8 +6,8 @@ import {
 import { normalizar } from '../dominio/calculos';
 import type { Tono } from '../ui/iconos';
 
-/** Dónde se dibuja en el menú. Las que no tienen grupo viven dentro de otra pantalla: solo salen al buscar. */
-type Grupo = 'uso' | 'ayuda' | 'configuracion';
+/** Dónde se dibuja: en los ••• del resumen de Inicio, en Más o en Configuración. Las que no tienen grupo viven dentro de otra pantalla: solo salen al buscar. */
+type Grupo = 'resumen' | 'ayuda' | 'configuracion';
 export interface Opcion {
   titulo: string;
   detalle: string;
@@ -22,13 +22,9 @@ export interface Opcion {
 }
 
 export const OPCIONES: Opcion[] = [
-  { grupo: 'uso', titulo: 'Presupuesto', detalle: 'General y por categoría', icono: Gauge, tono: 'coral', ruta: 'presupuesto', claves: 'limite tope meta aviso semanal mensual' },
-  { grupo: 'uso', titulo: 'Recurrentes', detalle: 'Gastos fijos, suscripciones y salario', icono: CalendarClock, tono: 'violeta', ruta: 'recurrentes', claves: 'arriendo nomina automatico cada mes repetir programar' },
-  { grupo: 'uso', titulo: 'Estadísticas', detalle: 'Por categoría, comercio y mes', icono: ChartColumn, tono: 'cielo', ruta: 'estadisticas', claves: 'grafica comparar mes anterior resumen' },
-  { grupo: 'uso', titulo: 'Etiquetas', detalle: 'Por tienda, viaje o proyecto', icono: Tag, tono: 'rosa', ruta: 'etiquetas' },
-  { grupo: 'uso', titulo: 'Por clasificar', detalle: 'Importar pagos y SMS', icono: Inbox, tono: 'azul', ruta: 'pendientes', claves: 'pendientes bandeja movimientos archivo' },
-  { grupo: 'uso', titulo: 'Extractos', detalle: 'Sube los PDF de meses anteriores', icono: FileText, tono: 'coral', ruta: 'extractos', claves: 'banco cuadrar' },
-  { grupo: 'uso', titulo: 'Exportar a Excel', detalle: 'Ingresos, gastos y saldos', icono: FileSpreadsheet, tono: 'verde', ruta: 'exportar', claves: 'extracto descargar informe reporte hoja de calculo' },
+  { grupo: 'resumen', titulo: 'Estadísticas', detalle: 'Por categoría, comercio y mes', icono: ChartColumn, tono: 'cielo', ruta: 'estadisticas', claves: 'grafica comparar mes anterior resumen' },
+  { grupo: 'resumen', titulo: 'Extractos', detalle: 'Sube los PDF de meses anteriores', icono: FileText, tono: 'coral', ruta: 'extractos', claves: 'banco cuadrar' },
+  { grupo: 'resumen', titulo: 'Exportar a Excel', detalle: 'Ingresos, gastos y saldos', icono: FileSpreadsheet, tono: 'verde', ruta: 'exportar', claves: 'extracto descargar informe reporte hoja de calculo' },
 
   { grupo: 'ayuda', titulo: 'Configuración', detalle: 'Atajos, categorías y copias', icono: Settings, tono: 'gris', ruta: 'configuracion', claves: 'ajustes opciones' },
   { grupo: 'ayuda', titulo: 'Reportar un problema o idea', detalle: 'Lo mandas por WhatsApp o Mensajes', icono: MessageCircleQuestionMark, tono: 'ambar', ruta: 'reportar', claves: 'error falla ayuda sugerencia mejora contacto' },
@@ -40,6 +36,10 @@ export const OPCIONES: Opcion[] = [
   { grupo: 'configuracion', titulo: 'Copias de seguridad', detalle: 'Guardar y restaurar tus datos', icono: Database, tono: 'gris', ruta: 'copias', claves: 'respaldo backup recuperar cambiar de celular iphone nuevo' },
   { grupo: 'configuracion', titulo: 'Instalar en el iPhone', detalle: 'Para abrirla como cualquier app', icono: Smartphone, tono: 'azul', ruta: 'instalar', claves: 'pantalla de inicio icono' },
 
+  { titulo: 'Presupuesto', detalle: 'General y por categoría', icono: Gauge, tono: 'coral', ruta: 'presupuesto', claves: 'limite tope meta aviso semanal mensual' },
+  { titulo: 'Recurrentes', detalle: 'Gastos fijos, suscripciones y salario', icono: CalendarClock, tono: 'violeta', ruta: 'recurrentes', claves: 'arriendo nomina automatico cada mes repetir programar' },
+  { titulo: 'Etiquetas', detalle: 'Por tienda, viaje o proyecto', icono: Tag, tono: 'rosa', ruta: 'etiquetas' },
+  { titulo: 'Por clasificar', detalle: 'Importar pagos y SMS', icono: Inbox, tono: 'azul', ruta: 'pendientes', claves: 'pendientes bandeja movimientos archivo' },
   { titulo: 'Cuentas', detalle: 'Agregar, editar o ajustar un saldo', icono: CreditCard, tono: 'azul', ruta: 'cuentas', claves: 'banco billetera efectivo corregir dinero plata prestamos archivadas' },
   { titulo: 'Tarjetas de crédito', detalle: 'En Cuentas', icono: CreditCard, tono: 'violeta', ruta: 'tarjetas', claves: 'cupo deuda cuotas pagar' },
   { titulo: 'Exenta de 4x1000', detalle: 'Abre la cuenta en Cuentas y toca Editar', icono: CreditCard, tono: 'azul', ruta: 'cuentas', claves: 'gmf impuesto 4 por mil cuatro exencion marcar tope' },

@@ -8,8 +8,10 @@ import { archivoFicticio, copiaConHistoria, copiaFicticia } from './ficticio';
 
 test('exportar un extracto a Excel en las fechas y la cuenta elegidas', async ({ page }) => {
   await cargar(page, copiaFicticia());
-  await page.goto('/misgastos/#/mas');
-  await page.getByRole('link', { name: /Exportar a Excel/ }).click();
+  await page.goto('/misgastos/#/');
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  if (process.env.CAPTURAS) { await page.waitForTimeout(400); await page.screenshot({ path: 'capturas/69-mas-del-resumen.png' }); }
+  await page.getByRole('dialog').getByRole('link', { name: /Exportar a Excel/ }).click();
   await expect(page.getByText(/^\d+ movimientos?$/)).toBeVisible();
   await expect(page.getByText(/^Ingresos \$/)).toBeVisible();
   await page.getByLabel('Período').selectOption('Todo');
@@ -456,7 +458,7 @@ test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
 });
 
 const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
-  ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']], ['tarjetas', 'Cuentas', ['Agregar tarjeta']],
+  ['', 'MisGastos', ['Más opciones']], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']], ['tarjetas', 'Cuentas', ['Agregar tarjeta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['configuracion', 'Configuración'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
@@ -527,6 +529,49 @@ test('la hora se guarda, se corrige y ordena los movimientos del día', async ({
   const orden = (await filas.allInnerTexts()).filter((t) => /Tienda Ficticia|Café Ficticio/.test(t));
   expect(orden[0]).toContain('Café Ficticio');
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/35-lista-hora.png' });
+});
+
+test('cada cosa está en un solo lugar: en el resumen, en Presupuesto, en Estadísticas o en Más', async ({ page }) => {
+  await cargar(page);
+  const menu = page.getByRole('navigation', { name: 'Configuración y ayuda' });
+  await page.goto('/misgastos/#/mas');
+  await expect(menu.getByRole('link')).toHaveText([/^Configuración/, /^Reportar/]);
+  await expect(menu.getByRole('button')).toHaveText([/^Compartir/]);
+  await expect(page.getByRole('navigation')).toHaveCount(2);
+
+  await page.goto('/misgastos/#/');
+  const abrir = () => page.getByRole('button', { name: 'Más opciones' }).click();
+  await abrir();
+  await expect(page.getByRole('dialog').getByRole('link')).toHaveText([/^Estadísticas/, /^Extractos/, /^Exportar a Excel/]);
+  await page.getByRole('link', { name: /^Extractos/ }).click();
+  await expect(page.locator('h1')).toHaveText('Extractos');
+  await expect(page.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Las etiquetas son otra forma de ver en qué se fue.
+  await abrir();
+  await page.getByRole('link', { name: /^Estadísticas/ }).click();
+  await page.getByRole('button', { name: 'Etiqueta', exact: true }).click();
+  if (process.env.CAPTURAS) { await page.getByRole('link', { name: 'Ver y editar mis etiquetas' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: 'capturas/80-etiquetas-en-estadisticas.png' }); }
+  await page.getByRole('link', { name: 'Ver y editar mis etiquetas' }).click();
+  await expect(page.locator('h1')).toHaveText('Etiquetas');
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('h1')).toHaveText('Estadísticas');
+
+  await page.goto('/misgastos/#/');
+  await page.getByRole('link', { name: /^Presupuesto/ }).click();
+  await page.getByRole('link', { name: /^Recurrentes/ }).click();
+  await expect(page.locator('h1')).toHaveText('Recurrentes');
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('h1')).toHaveText('Presupuesto');
+});
+
+test('quien empieza también llega a Presupuesto desde Inicio', async ({ page }) => {
+  await entrar(page);
+  await expect(page.getByRole('link', { name: /^Presupuesto/ })).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/81-inicio-nuevo.png', fullPage: true });
 });
 
 test('Más: lo de configurar está aparte y el buscador encuentra cualquier opción', async ({ page }) => {
