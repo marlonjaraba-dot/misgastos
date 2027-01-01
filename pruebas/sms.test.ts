@@ -148,6 +148,8 @@ describe('formatos de bancos colombianos', () => {
     ['NEQUI: Reversamos 3.000,00 de tu compra en TIENDA FALSA a tu Tarjeta', ['devolucion', 3_000_00, 'TIENDA FALSA', 'Nequi', '']],
     ['Nequi: Envío. PERSONA PRUEBA te envió 120000, ¡lo mejor!', ['recibo', 120_000_00, 'PERSONA PRUEBA', 'Nequi', '']],
     ['Nequi: Te enviaron plata por Bre-B. Te enviaron $5.000. Entra a tu app y revisa tu saldo.', ['recibo', 5_000_00, '', 'Nequi', '']],
+    ['Nequi: Envío. PERSONA PRUEBA te envió 100, ¡lo mejor!. ', ['recibo', 100_00, 'PERSONA PRUEBA', 'Nequi', '']],
+    ['Nequi: Envío. PERSONA PRUEBA te envió 50.000, ¡lo mejor!', ['recibo', 50_000_00, 'PERSONA PRUEBA', 'Nequi', '']],
     ['Nequi: Te contamos que el envío de plata por $4.000 fue exitoso.', ['envio', 4_000_00, '', 'Nequi', '']],
     ['Nu: Recibiste 2.500,00 en tu cuenta. Te llegó dinero de PERSONA PRUEBA con tu llave.', ['recibo', 2_500_00, 'PERSONA PRUEBA', 'Nu', '']],
     ['Nu: Pago aprobado por $41.565,60. Pagaste en TIENDA FALSA con tu cuenta de ahorros.', ['pago', 41_565_60, 'TIENDA FALSA', 'Nu', '']],

@@ -130,7 +130,7 @@ Nequi, Nu y otras apps pueden avisar con una notificación en vez de un SMS. Des
 4. Deja `tipo` en `sms`: la app lo lee igual.
 5. Espera un aviso real e importa el archivo.
 
-Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a quién. Para ese caso usa la palabra `envío de plata`. Si la plata va a otro Nequi, el aviso dice «Envío exitoso» y **tampoco trae el valor**: usa `Envío exitoso`, y al importar la app te pregunta cuánto fue. Si pasas dinero de Nequi a un banco que te manda SMS, la app junta los dos avisos y te pregunta si fue entre tus cuentas.
+Nequi avisa los envíos con el título «Envío de plata exitoso», sin decir a quién. Para ese caso usa la palabra `envío de plata`. Si la plata va a otro Nequi, el aviso dice «Envío exitoso» y **tampoco trae el valor**: usa `Envío exitoso`, y al importar la app te pregunta cuánto fue. Cuando **te llega** plata de otro Nequi, el aviso dice «ANA te envió 100»: usa `te envió`. Si pasas dinero de Nequi a un banco que te manda SMS, la app junta los dos avisos y te pregunta si fue entre tus cuentas.
 
 Si la app está protegida con Face ID desde la pantalla de inicio, es posible que Atajos no reciba sus avisos ⚠️. No quites esa protección solo por esto. Tampoco lo actives para un banco que ya te manda SMS, o cada movimiento llegará dos veces.
 
@@ -264,6 +264,7 @@ Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el m
 - Cuando reciba un mensaje que contenga "recibiste", "transferiste", "pagaste", "compraste", "retiraste" o "transferencia exitosa".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "Envío exitoso".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "te envió".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
 - Cuando reciba una notificación de la app BBVA, con un solo filtro: Título contiene "exitosa".
@@ -348,6 +349,7 @@ El atajo hace esto:
 Crea un solo atajo llamado "MisGastos Nequi" con estas automatizaciones, todas en el mismo atajo:
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "envío de plata".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "Envío exitoso".
+- Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "te envió".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "recibiste".
 - Cuando reciba una notificación de la app Nequi, con un solo filtro: Mensaje contiene "pagaste".
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
@@ -428,6 +430,7 @@ La próxima vez que importes, el movimiento entra completo: con su categoría y 
 | Qué ves | Qué revisar |
 | --- | --- |
 | Llegó el aviso del banco, pero no «Guardado en MisGastos» | La automatización no se ejecutó o falló. Revisa que esté encendida, sin líneas vacías, y que en **ⓘ → Privacidad** se permita con el iPhone bloqueado |
+| Te llegó plata de otro Nequi y no se ejecutó | Al atajo le falta el texto `te envió`. Lo trae desde la versión 2.11.2: actualiza la app, vuelve a agregar el atajo y borra el anterior |
 | «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
 | «Llegó un aviso, pero sin texto» | El atajo trató el SMS como una notificación. En la acción **Texto** que tiene `:` y `.`, agrega al final un punto, un espacio y **Entrada del atajo**. O actualiza la app y vuelve a agregar el atajo |
 | «El archivo no existe» al importar | Todavía no se ha guardado ningún movimiento: el archivo se crea con el primero. Toca **OK** y espera al próximo aviso. Desde la versión 2.11.1, el atajo nuevo ya no muestra ese error |

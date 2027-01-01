@@ -30,7 +30,7 @@ describe('textos para crear los atajos', () => {
 
   it('el atajo único solo trae las automatizaciones y los pasos de quien lo pide', () => {
     const completo = textoTodo(['sms', 'nequi', 'bbva', 'applepay']);
-    expect(completo.match(/^- Cuando /gm)).toHaveLength(10);
+    expect(completo.match(/^- Cuando /gm)).toHaveLength(11);
     expect(completo).toContain('Crea un solo atajo llamado "MisGastos"');
     expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
     // Quien lo estrena todavía no tiene el archivo: no debe ver «El archivo no existe».
@@ -97,6 +97,15 @@ describe('textos para crear los atajos', () => {
     expect([...r.listos.map((l) => l.detectado), ...r.nuevos]).toMatchObject([{ id: 'r1', respuesta: 'Mercado' }]);
     // La acción que hacía fallar el atajo no se pide para armar ninguna línea.
     for (const c of ['gasto', 'sms', 'applepay', 'nequi', 'bbva'] as const) expect(textoAtajo(c, true)).not.toMatch(/acción Diccionario|crea otro diccionario/i);
+  });
+
+  it('cada aviso conocido de Nequi activa una sola automatización', () => {
+    const filtros = [...textoAtajo('nequi').matchAll(/Mensaje contiene "([^"]+)"/g)].map((m) => m[1]!.toLowerCase());
+    for (const mensaje of [
+      'PERSONA PRUEBA te envió 100, ¡lo mejor!', 'Te contamos que el envío de plata por $4.000 fue exitoso.',
+      'Envío exitoso, la plata ya está en el Nequi destino.✈️ Recuerda que no se puede cancelar. Avísale a tu amigo que ya le llegó. ✨',
+      'Recibiste $200.000 de PERSONA PRUEBA', 'Pagaste $9.000 en TIENDA FALSA',
+    ]) expect(filtros.filter((f) => mensaje.toLowerCase().includes(f)), mensaje).toHaveLength(1);
   });
 
   it('la expresión del texto oculta cuentas y respeta montos', () => {
