@@ -33,6 +33,8 @@ describe('textos para crear los atajos', () => {
     expect(completo.match(/^- Cuando /gm)).toHaveLength(10);
     expect(completo).toContain('Crea un solo atajo llamado "MisGastos"');
     expect(completo).toContain('Si la Entrada del atajo no tiene ningún valor');
+    // Quien lo estrena todavía no tiene el archivo: no debe ver «El archivo no existe».
+    for (const t of [completo, textoAtajo('copiar')]) expect(t).toContain('mostrar un error si no se encuentra desactivada');
     const deSms = textoTodo(['sms']);
     expect(deSms).toContain('con esta automatización:');
     expect(deSms).not.toMatch(/una notificación|Apple Pay|BBVA|Nequi/);

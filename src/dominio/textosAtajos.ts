@@ -91,7 +91,9 @@ const automatizaciones = (nombre: string, avisos: Aviso[]): string => {
 const PAGO = {
   monto: 'la propiedad Importe de la Entrada del atajo', comercio: 'la propiedad Comercio de la Entrada del atajo', tarjeta: 'la propiedad Tarjeta o pase de la Entrada del atajo',
 };
-const obtener = `el texto del archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos`;
+/** El archivo nace con el primer aviso: sin esa opción apagada, quien estrena el atajo ve «El archivo no existe». */
+const SIN_ERROR = 'sin mostrar el selector de archivos y con la opción de mostrar un error si no se encuentra desactivada';
+const obtener = `el texto del archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, ${SIN_ERROR}`;
 
 /** Un solo atajo con todas las automatizaciones que esa persona necesita: iOS 27 permite varias en el mismo. */
 export function textoTodo(avisos: Aviso[]): string {
@@ -142,7 +144,7 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
     case 'bbva': return cerrar(avisoDe('BBVA'), SEGUN_MENSAJE,
       automatizaciones('MisGastos BBVA', ['bbva']));
     case 'copiar': return escribir(`Crea un atajo llamado "${ATAJO_COPIAR}":`, [
-      `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.`,
+      `Obtén el archivo ${ARCHIVO_MOVIMIENTOS} de la carpeta Atajos de iCloud Drive, ${SIN_ERROR}.`,
       'Obtén el texto de ese archivo.',
       'Copia el texto al portapapeles, solo en este iPhone.',
     ], 'No cambies ni borres el archivo, y no muestres nada.');

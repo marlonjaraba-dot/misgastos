@@ -83,6 +83,8 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('/misgastos/#/pendientes');
     await foto('20-bandeja-vacia');
     await page.getByRole('button', { name: 'Importar movimientos' }).click();
+    await foto('20a-primera-vez');
+    await page.getByRole('button', { name: 'Ya la vi, importar' }).click();
     await foto('20b-toca-tu-archivo');
     await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
     await elegirArchivo(page, archivoFicticio());

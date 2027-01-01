@@ -25,7 +25,7 @@ export function useImportar(alTerminar?: () => void) {
   const { ajustes } = useDatos();
   const atajo = ajustes.guia?.atajos.includes('todo') ? ATAJO_TODO : ATAJO_COPIAR;
   const [ignorados, setIgnorados] = useState<Previa['ignorados'] | null>(null);
-  const [hoja, setHoja] = useState<'archivo' | 'pegar' | null>(null);
+  const [hoja, setHoja] = useState<'primera' | 'archivo' | 'pegar' | null>(null);
   const [error, setError] = useState('');
   const entrada = useRef<HTMLInputElement>(null);
   const ocupado = useRef(false);
@@ -72,21 +72,37 @@ export function useImportar(alTerminar?: () => void) {
   const pegar = () => unaVez(async () => {
     let texto: string;
     try { texto = await navigator.clipboard.readText(); } catch { return setError('No se pudo leer. Toca otra vez el botón y después el globo «Pegar».'); }
-    if (!traeMovimientos(texto)) return setError(`Lo copiado no son movimientos. Ejecuta otra vez el atajo ${atajo} y espera a que termine.`);
+    if (!traeMovimientos(texto)) return setError(datosActuales().detectados.length
+      ? `Lo copiado no son movimientos. Ejecuta otra vez el atajo ${atajo} y espera a que termine.`
+      : 'Todavía no hay movimientos guardados. Espera a tu próximo pago o aviso del banco e intenta de nuevo.');
     await guardar(texto);
   });
 
-  const importar = () => {
+  const seguir = () => {
     if (ajustes.importar === 'archivo') abrirArchivos();
     else if (ajustes.importar === 'atajo') copiarConAtajo();
     else setHoja('archivo');
   };
+  /** El archivo nace con el primer aviso. Antes de eso, buscarlo solo mostraría un error del iPhone. */
+  const importar = () => (datosActuales().detectados.length ? seguir() : setHoja('primera'));
 
   const vista = (
     <>
       <input ref={entrada} type="file" accept=".txt,text/plain" hidden aria-label="Archivo de movimientos"
         onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void leerArchivo(f); }} />
       {ignorados && <Revisar ignorados={ignorados} onCerrar={() => { setIgnorados(null); alTerminar?.(); }} />}
+      {hoja === 'primera' && (
+        <Hoja titulo="¿Ya guardó algún pago?" onCerrar={() => setHoja(null)}>
+          <div class="texto">
+            <p>Cuando tu iPhone guarda un pago, sale la notificación <strong>«Guardado en MisGastos»</strong>.</p>
+            <p>Si todavía no la has visto, no hay nada que importar. Espera a tu próximo pago o aviso del banco.</p>
+          </div>
+          <div class="acciones">
+            <button type="button" class="boton principal" onClick={() => { setHoja(null); seguir(); }}>Ya la vi, importar</button>
+            <button type="button" class="boton" onClick={() => setHoja(null)}>Todavía no</button>
+          </div>
+        </Hoja>
+      )}
       {hoja === 'archivo' && (
         <Hoja titulo="Toca tu archivo" onCerrar={() => setHoja(null)}>
           <ol class="pasos">

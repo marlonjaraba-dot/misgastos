@@ -273,7 +273,7 @@ Crea un solo atajo llamado "MisGastos" con estas automatizaciones, todas en el m
 - Cuando haga un pago con mis tarjetas de Apple Pay.
 Cada automatización de notificación lleva solo el filtro que digo. Elimina los demás: no dejes Título, Subtítulo ni Mensaje vacíos.
 El atajo hace esto:
-1. Si la Entrada del atajo no tiene ningún valor, obtén el texto del archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, cópialo al portapapeles solo en este iPhone y detén el atajo.
+1. Si la Entrada del atajo no tiene ningún valor, obtén el texto del archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos y con la opción de mostrar un error si no se encuentra desactivada, cópialo al portapapeles solo en este iPhone y detén el atajo.
 2. Genera un número aleatorio entre 100000 y 999999.
 3. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
 4. Si la Entrada del atajo es un pago de Apple Pay: con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"applepay","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[la propiedad Importe de la Entrada del atajo]","comercio":"[la propiedad Comercio de la Entrada del atajo]","tarjeta":"[la propiedad Tarjeta o pase de la Entrada del atajo]"} Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga. Muestra la notificación "Guardado en MisGastos". Después detén el atajo.
@@ -394,7 +394,7 @@ El atajo hace esto:
 
 ```text
 Crea un atajo llamado "Copiar movimientos":
-1. Obtén el archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos.
+1. Obtén el archivo misgastos-movimientos.txt de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos y con la opción de mostrar un error si no se encuentra desactivada.
 2. Obtén el texto de ese archivo.
 3. Copia el texto al portapapeles, solo en este iPhone.
 No cambies ni borres el archivo, y no muestres nada.
@@ -430,6 +430,7 @@ La próxima vez que importes, el movimiento entra completo: con su categoría y 
 | Llegó el aviso del banco, pero no «Guardado en MisGastos» | La automatización no se ejecutó o falló. Revisa que esté encendida, sin líneas vacías, y que en **ⓘ → Privacidad** se permita con el iPhone bloqueado |
 | «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
 | «Llegó un aviso, pero sin texto» | El atajo trató el SMS como una notificación. En la acción **Texto** que tiene `:` y `.`, agrega al final un punto, un espacio y **Entrada del atajo**. O actualiza la app y vuelve a agregar el atajo |
+| «El archivo no existe» al importar | Todavía no se ha guardado ningún movimiento: el archivo se crea con el primero. Toca **OK** y espera al próximo aviso. Desde la versión 2.11.1, el atajo nuevo ya no muestra ese error |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
 | «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |

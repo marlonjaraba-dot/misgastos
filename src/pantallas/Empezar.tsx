@@ -138,7 +138,7 @@ export function Empezar() {
         {hechos.length > 0 && (
           <>
             <li><BellRing size={28} aria-hidden="true" /><span>Cuando el iPhone anote un pago, avisa <strong>«Guardado en MisGastos»</strong>.</span></li>
-            <li><Download size={28} aria-hidden="true" /><span>Para traer lo del banco, toca <strong>Importar movimientos</strong> en Inicio.</span></li>
+            <li><Download size={28} aria-hidden="true" /><span>Después de ese aviso, toca <strong>Importar movimientos</strong> en Inicio para traerlo.</span></li>
             <li><ShieldCheck size={28} aria-hidden="true" /><span>Si el iPhone pide permiso para Atajos, toca <strong>Permitir siempre</strong>.</span></li>
           </>
         )}

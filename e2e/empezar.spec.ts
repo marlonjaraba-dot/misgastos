@@ -87,8 +87,10 @@ test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', asyn
 
   await expect(page.getByRole('region', { name: /^Resumen de/ })).toContainText('$170.000');
   await expect(page.getByRole('link', { name: /Nequi/ })).toBeVisible();
-  // El botón ya está en Inicio y explica dónde está el archivo.
+  // El botón ya está en Inicio y explica dónde está el archivo, que solo existe después del primer aviso.
   await page.getByRole('button', { name: 'Importar movimientos' }).click();
+  await expect(page.getByRole('dialog')).toContainText('«Guardado en MisGastos»');
+  await page.getByRole('button', { name: 'Ya la vi, importar' }).click();
   await expect(page.getByRole('dialog')).toContainText('misgastos-movimientos.txt');
   await page.reload();
   await expect(page.getByText('Llevas gastado')).toBeVisible();

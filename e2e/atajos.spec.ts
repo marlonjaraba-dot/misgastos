@@ -59,6 +59,7 @@ test('el botón de importar abre siempre lo mismo: la primera vez explica dónde
   const importar = page.locator('main').getByRole('button', { name: 'Importar movimientos' });
   const hoja = page.getByRole('dialog');
   await importar.click();
+  await hoja.getByRole('button', { name: 'Ya la vi, importar' }).click();
   await expect(hoja).toContainText('misgastos-movimientos.txt');
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/34-archivo.png' }); }
   const archivo = { name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) };
@@ -226,6 +227,7 @@ test('quien prefiere copiar y pegar también tiene siempre los mismos pasos', as
   const importar = page.locator('main').getByRole('button', { name: 'Importar movimientos' });
   const hoja = page.getByRole('dialog');
   const pegar = hoja.getByRole('button', { name: 'Pegar movimientos' });
+  const yaGuardo = hoja.getByRole('button', { name: 'Ya la vi, importar' });
   await page.goto('/misgastos/#/atajos');
   await page.getByRole('button', { name: 'Copiar y pegar' }).click();
   await expect(page.getByText('El iPhone pide permiso con un globo que dice Pegar.')).toBeVisible();
@@ -234,11 +236,18 @@ test('quien prefiere copiar y pegar también tiene siempre los mismos pasos', as
   // Si lo copiado es otra cosa, no se importa nada y se explica qué hacer.
   await page.goto('/misgastos/#/pendientes');
   await copiar('Lista de compras: pan, leche');
+  // La primera vez el archivo puede no existir: se explica antes de que el iPhone muestre un error.
   await importar.click();
+  await expect(hoja).toContainText('Si todavía no la has visto, no hay nada que importar.');
+  if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/36-primera.png' }); }
+  await hoja.getByRole('button', { name: 'Todavía no' }).click();
+  await expect(hoja).toBeHidden();
+  await importar.click();
+  await yaGuardo.click();
   await expect(hoja).toContainText('el atajo Copiar movimientos termine');
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/33-pegar.png' }); }
   await pegar.click();
-  await expect(hoja.getByRole('alert')).toContainText('Lo copiado no son movimientos');
+  await expect(hoja.getByRole('alert')).toContainText('Todavía no hay movimientos guardados.');
   await expect(page.locator('.tarjeta')).toHaveCount(0);
 
   // Al volver de Atajos se importa de una vez; solo se muestra lo que no parece un movimiento.
@@ -254,6 +263,12 @@ test('quien prefiere copiar y pegar también tiene siempre los mismos pasos', as
   await pegar.click();
   await expect(page.locator('.tarjeta')).toHaveCount(7);
   await expect(hoja).toBeHidden();
+
+  // Con algo ya importado no vuelve a preguntar, y el mensaje habla de lo copiado.
+  await copiar('Otra cosa');
+  await importar.click();
+  await pegar.click();
+  await expect(hoja.getByRole('alert')).toContainText('Lo copiado no son movimientos');
 
   // Desde Inicio lleva a las preguntas, también si no había nada nuevo.
   await page.goto('/misgastos/#/');
