@@ -138,7 +138,7 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 
 /* Resumen del mes: la firma visual de la app */
 .resumen {
-  position: relative; padding: 18px 18px 14px; border-radius: 30px; text-align: center;
+  position: relative; padding: 18px; border-radius: 30px; text-align: center;
   background:
     radial-gradient(62% 34% at 20% 15%, var(--luz-1), transparent), radial-gradient(56% 34% at 79% 25%, var(--luz-2), transparent),
     radial-gradient(56% 32% at 17% 72%, var(--luz-3), transparent), radial-gradient(64% 34% at 80% 72%, var(--luz-4), transparent), var(--luz-0);
@@ -166,7 +166,6 @@ small { font-size: .8125rem; color: var(--tinta-2); }
 .linea.fuerte svg { flex: none; color: var(--tinta-2); }
 .punto { flex: none; align-self: center; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 24%, transparent); }
 .punto.lleno { color: #fff; background: color-mix(in srgb, var(--c) 78%, var(--mezcla)); }
-.resumen-enlace { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 14px; padding: 0 20px; border-radius: 22px; border: 1px solid var(--hilo); background: var(--relieve); font-weight: 600; text-decoration: none; }
 
 /* Cuentas en Inicio */
 .carril { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }

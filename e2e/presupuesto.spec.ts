@@ -202,7 +202,8 @@ test('recurrente que pregunta: registrar con otro monto, omitir, pausar y no dup
 test('estadísticas: cambiar de mes, agrupar y abrir el detalle sin perder dónde estabas', async ({ page }) => {
   await cargar(page, 'misgastos', copiaConHistoria());
   await abrir(page, '');
-  await page.getByRole('link', { name: 'Ver en qué se fue' }).click();
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  await page.getByRole('link', { name: /^Estadísticas/ }).click();
   const total = page.locator('.mes-total');
   const esteMes = await total.innerText();
   await page.getByRole('button', { name: 'Mes anterior' }).click();

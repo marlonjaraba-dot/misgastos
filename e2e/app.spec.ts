@@ -153,7 +153,8 @@ test('cuentas, tarjeta con cuotas, pago, comisión y devolución', async ({ page
   await expect(tiquete(page)).toContainText('Gastos−$303.700');
   await expect(page.getByRole('link', { name: /^Pago de Tarjeta Ejemplo/ })).toContainText('−$300.000');
   // Las estadísticas suman lo mismo que Inicio, y en qué compraste está en Tarjeta.
-  await page.getByRole('link', { name: 'Ver en qué se fue' }).click();
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  await page.getByRole('link', { name: /^Estadísticas/ }).click();
   await expect(page.locator('.mes-total')).toHaveText('$303.700');
   await expect(page.getByRole('link', { name: /^Pago de tarjeta/ })).toContainText('$300.000');
   await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();

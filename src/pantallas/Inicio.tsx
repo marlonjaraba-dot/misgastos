@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Ellipsis, Gauge, Inbox, Scale, Smartphone, Wallet, WandSparkles } from 'lucide-preact';
+import { ArrowDown, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Ellipsis, Gauge, Inbox, Scale, Smartphone, Wallet, WandSparkles } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
@@ -120,7 +120,6 @@ export function Inicio() {
         <dl class="en-cuentas">
           <div class="linea fuerte"><dt>En tus cuentas</dt><Wallet size={20} aria-hidden="true" /><dd class="cifra">{formatearPesos(dinero.disponible)}</dd></div>
         </dl>
-        {!nueva && <a class="resumen-enlace" href="#/estadisticas">Ver en qué se fue <ArrowRight size={18} aria-hidden="true" /></a>}
       </section>
 
       {presupuestos.some((e) => e !== general) ? <PanelPresupuesto lista={presupuestos} /> : general ? (
