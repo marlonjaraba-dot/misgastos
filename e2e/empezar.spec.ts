@@ -79,7 +79,11 @@ test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', asyn
   await page.getByRole('button', { name: 'Ya terminé' }).click();
   await expect(page.getByRole('heading', { name: '¡Listo!' })).toBeVisible();
   await foto(page, '75-listo');
-  await page.getByRole('button', { name: 'Empezar' }).click();
+  // Quien quiera, sigue con el atajo del Centro de control; la puesta en marcha ya no vuelve a salir.
+  await page.getByRole('button', { name: 'Anotar sin abrir la app' }).click();
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
+  await page.goto('/misgastos/#/');
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
 
   await expect(page.getByRole('region', { name: /^Resumen de/ })).toContainText('$170.000');
   await expect(page.getByRole('link', { name: /Nequi/ })).toBeVisible();

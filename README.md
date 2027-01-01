@@ -28,7 +28,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas un atajo para que los pagos se anoten solos. Todo se puede saltar, y vuelve a abrirse en **Más → Configurar paso a paso**.
 
-**Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto.
+**Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto. Al final de la configuración, **Anotar sin abrir la app** le deja listo el atajo **Nuevo movimiento**, para registrar gastos e ingresos, también en efectivo, y crear categorías desde el Centro de control.
 
 Después:
 
@@ -159,7 +159,7 @@ Los saldos se calculan hacia atrás desde el de hoy con lo anotado en la app. En
 
 ## Automatizaciones de Atajos
 
-Lo más corto es **Más → Configurar paso a paso**, que usa un solo atajo. La guía completa está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto desde el Centro de control.
+Lo más corto es **Más → Configurar paso a paso**, que usa un solo atajo. La guía completa está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto o un ingreso desde el Centro de control.
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 

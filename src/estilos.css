@@ -417,9 +417,13 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 
 /* Puesta en marcha: letra y botones más grandes, una sola cosa por pantalla */
 .guia { gap: 18px; padding-bottom: calc(var(--abajo) + 24px); font-size: 1.1875rem; line-height: 1.4; }
+.guia.con-barra { padding-bottom: calc(var(--abajo) + 110px); }
 .guia h1 { font: 750 2rem/1.15 var(--cifras); letter-spacing: -.02em; }
 .guia h2 { font: 700 1.25rem/1.2 var(--cifras); margin-top: 4px; }
-.guia .guia-ayuda, .guia > .ayuda { padding: 0; }
+.guia section { display: grid; gap: 10px; }
+.guia-titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.guia-titulo .bien { display: inline-flex; align-items: center; gap: 4px; font: 600 1rem var(--texto); }
+.guia .guia-ayuda, .guia > .ayuda, .guia section > .ayuda { padding: 0; }
 .guia .guia-ayuda { color: var(--tinta-2); }
 .guia .guia-ayuda strong { color: var(--tinta); }
 .guia .boton { min-height: 58px; border-radius: 29px; font-size: 1.1875rem; }

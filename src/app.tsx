@@ -17,6 +17,7 @@ import { Exportar } from './pantallas/Exportar';
 import { Empezar, Instalar } from './pantallas/Empezar';
 import { Mas } from './pantallas/Mas';
 import { Presupuestos } from './pantallas/Presupuestos';
+import { Rapido } from './pantallas/Rapido';
 import { Recurrentes } from './pantallas/Recurrentes';
 import { Estadisticas } from './pantallas/Estadisticas';
 import { Etiquetas } from './pantallas/Etiquetas';
@@ -46,6 +47,7 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
     case 'pendientes': return <Pendientes />;
     case 'pendiente': return <Clasificar key={id} id={id ?? ''} />;
     case 'atajos': return <Atajos />;
+    case 'rapido': return <Rapido />;
     case 'probar-sms': return <ProbarSms />;
     case 'mas': return <Mas />;
     case 'instalar': return <Instalar />;
@@ -60,7 +62,7 @@ const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size
   { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas', 'hallazgos'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta', 'tarjetas'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'probar-sms'] },
 ];
 
 export function App() {

@@ -287,20 +287,22 @@ No muestres nada más ni pidas confirmación.
 
 Estos son los textos de los atajos por separado, con la pregunta incluida:
 
-**Nuevo gasto, para el Centro de control** (los pasos están en la sección 8)
+**Nuevo movimiento, para el Centro de control** (los pasos están en la sección 8)
 
 ```text
-Crea un atajo llamado "Nuevo gasto", sin automatización, para el Centro de control:
-1. Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto gastaste?".
-2. Lee misgastos-categorias.json de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.
-3. Pídeme elegir un elemento de la lista de la clave gasto con la pregunta "¿A qué categoría corresponde?".
-4. Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿De dónde salió la plata?".
-5. Pídeme un texto con la pregunta "¿Dónde o a quién? Puedes dejarlo vacío".
-6. Genera un número aleatorio entre 100000 y 999999.
-7. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
-8. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"manual","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","monto":"[el número que escribí]","categoria":"[la categoría que elegí]","cuenta":"[la cuenta que elegí]","comercio":"[el texto que escribí]"}
-9. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
-10. Muestra la notificación "Gasto guardado".
+Crea un atajo llamado "Nuevo movimiento", sin automatización, para el Centro de control:
+1. Crea una lista con dos elementos, Gasto e Ingreso, con mayúscula inicial. Con la acción Seleccionar de la lista, y no con un menú, pídeme elegir uno con la pregunta "¿Gasto o ingreso?". Esa palabra es el texto CLASE.
+2. Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto fue?".
+3. Lee misgastos-categorias.json de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.
+4. Sin usar la acción Si, obtén del diccionario el valor de la clave que se llama igual que el texto CLASE. Es una lista: pídeme elegir un elemento con la pregunta "¿A qué categoría corresponde?".
+5. Si la categoría que elegí contiene "Crear categoría", pídeme un texto con la pregunta "¿Cómo se llama la categoría nueva?". Ese texto es NUEVA. Termina ahí ese Si: los pasos que siguen van por fuera.
+6. Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿En efectivo o en qué cuenta?".
+7. Pídeme un texto con la pregunta "¿Dónde o con quién? Puedes dejarlo vacío".
+8. Genera un número aleatorio entre 100000 y 999999.
+9. Crea un texto ID con la fecha actual en formato yyyyMMddHHmmssSSS, un guion y el número aleatorio.
+10. Con una sola acción Texto, y sin usar acciones de diccionario, escribe tal cual esta línea y cambia cada parte entre corchetes por su valor: {"v":"1","tipo":"manual","id":"[el texto ID]","fecha":"[fecha actual en formato ISO 8601 con hora]","operacion":"[el texto CLASE]","monto":"[el número que escribí]","categoria":"[la categoría que elegí]","nueva":"[el texto NUEVA, o nada si no lo pediste]","cuenta":"[la cuenta que elegí]","comercio":"[el texto que escribí]"}
+11. Agrega esa línea como línea nueva al final de misgastos-movimientos.txt, en la carpeta Atajos de iCloud Drive, sin borrar lo que ya tenga.
+12. Muestra la notificación "Guardado en MisGastos".
 No abras ninguna app.
 ```
 
@@ -404,20 +406,22 @@ Desde iOS 27, un atajo compartido lleva sus automatizaciones, y llegan **desacti
 
 Si el enlace se pone en la app, en `ENLACES` de `src/dominio/textosAtajos.ts`, **Configurar paso a paso** lo abre directamente: ya no hay que pegar ningún texto ni tener Apple Intelligence.
 
-## 8. Anotar un gasto desde el Centro de control
+## 8. Anotar un gasto o un ingreso desde el Centro de control
 
-El atajo **Nuevo gasto** te pregunta, uno por uno, cuánto gastaste, la categoría, de dónde salió la plata y dónde fue. No abre MisGastos: guarda la respuesta en el mismo archivo, con la fecha y la hora de ese momento.
+El atajo **Nuevo movimiento** te pregunta, uno por uno, si fue gasto o ingreso, cuánto, la categoría, si fue en efectivo o en qué cuenta, y dónde o con quién. No abre MisGastos: guarda la respuesta en el mismo archivo, con la fecha y la hora de ese momento.
 
-1. Guarda el archivo de la sección 1. Desde la versión 1.9 también lleva tus cuentas; si lo guardaste antes, repítelo y elige **Reemplazar**.
-2. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Nuevo gasto** y pega el texto en Atajos.
-3. Ejecútalo una vez desde Atajos y acepta los permisos que pida.
-4. Abre el Centro de control: desliza desde la esquina superior derecha. Toca **+** arriba a la izquierda y después **Agregar un control** 🍏.
-5. Elige **Atajo**, toca **Elegir** y selecciona **Nuevo gasto** 🍏.
+En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Esa pantalla tiene los tres pasos:
 
-La próxima vez que importes, el gasto entra completo: con su categoría, su cuenta y el 4x1000 si esa cuenta lo cobra. Si falta un dato, queda en **Por clasificar**. Si además llega el SMS de esa compra, la app te pregunta si son el mismo.
+1. **Guarda tus listas.** Es el archivo de la sección 1. El efectivo sale de primero entre las cuentas.
+2. **Agrega el atajo.** Se copia el texto: pégalo en Atajos. Ejecútalo una vez y acepta los permisos que pida.
+3. **Ponlo en el Centro de control.** Desliza desde la esquina superior derecha, toca **+** arriba a la izquierda y después **Agregar un control** 🍏. Elige **Atajo**, toca **Elegir** y selecciona **Nuevo movimiento** 🍏.
 
+La próxima vez que importes, el movimiento entra completo: con su categoría y su cuenta. Un gasto lleva además el 4x1000 si esa cuenta lo cobra; un ingreso nunca. Si falta un dato, queda en **Por clasificar**. Si además llega el SMS de ese movimiento, la app te pregunta si son el mismo.
+
+- **Para crear una categoría**, elige **+ Crear categoría** y escribe el nombre. La app la crea al importar, con un ícono genérico que puedes cambiar en **Más → Categorías**. Después guarda otra vez tus listas, para que también salga en el atajo.
+- **Si tenías «Nuevo gasto»**, de una versión anterior a la 2.11, sigue funcionando, pero solo anota gastos. Agrega el nuevo, pruébalo y borra el anterior.
 - Con el iPhone bloqueado puede pedirte Face ID antes de preguntar ⚠️.
-- El mismo atajo sirve en el **botón de acción**, en la pantalla de inicio o con «Oye Siri, Nuevo gasto» ⚠️.
+- El mismo atajo sirve en el **botón de acción**, en la pantalla de inicio o con «Oye Siri, Nuevo movimiento» ⚠️.
 
 ## Si algo falla
 

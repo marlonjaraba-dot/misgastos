@@ -7,7 +7,8 @@ export const ARCHIVO_MOVIMIENTOS = 'misgastos-movimientos.txt';
 export const ARCHIVO_CATEGORIAS = 'misgastos-categorias.json';
 export const ATAJO_COPIAR = 'Copiar movimientos';
 
-export const ATAJO_GASTO = 'Nuevo gasto';
+/** Hasta la 2.10 se llamaba «Nuevo gasto» y solo anotaba gastos. */
+export const ATAJO_MOVIMIENTO = 'Nuevo movimiento';
 
 export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 /** El atajo que hace todo: guarda cada aviso y, si se ejecuta sin nada, copia lo guardado. */
@@ -117,15 +118,18 @@ export function textoAtajo(clase: ClaseAtajo, conPregunta = false): string {
   const cerrar = (pasos: string[], pregunta: string[], titulo: string) =>
     escribir(titulo, conPregunta ? [...pasos, ...pregunta] : pasos, conPregunta ? undefined : SIN_PREGUNTA);
   switch (clase) {
-    case 'gasto': return escribir(`Crea un atajo llamado "${ATAJO_GASTO}", sin automatización, para el Centro de control:`, [
-      'Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto gastaste?".',
+    case 'gasto': return escribir(`Crea un atajo llamado "${ATAJO_MOVIMIENTO}", sin automatización, para el Centro de control:`, [
+      // Sin menú: con uno, Atajos repite todos los pasos en cada rama y es más fácil que alguno falle.
+      'Crea una lista con dos elementos, Gasto e Ingreso, con mayúscula inicial. Con la acción Seleccionar de la lista, y no con un menú, pídeme elegir uno con la pregunta "¿Gasto o ingreso?". Esa palabra es el texto CLASE.',
+      'Pídeme un número, con decimales permitidos, con la pregunta "¿Cuánto fue?".',
       `Lee ${ARCHIVO_CATEGORIAS} de la carpeta Atajos de iCloud Drive, sin mostrar el selector de archivos, y conviértelo en diccionario.`,
-      'Pídeme elegir un elemento de la lista de la clave gasto con la pregunta "¿A qué categoría corresponde?".',
-      'Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿De dónde salió la plata?".',
-      'Pídeme un texto con la pregunta "¿Dónde o a quién? Puedes dejarlo vacío".',
+      'Sin usar la acción Si, obtén del diccionario el valor de la clave que se llama igual que el texto CLASE. Es una lista: pídeme elegir un elemento con la pregunta "¿A qué categoría corresponde?".',
+      'Si la categoría que elegí contiene "Crear categoría", pídeme un texto con la pregunta "¿Cómo se llama la categoría nueva?". Ese texto es NUEVA. Termina ahí ese Si: los pasos que siguen van por fuera.',
+      'Pídeme elegir un elemento de la lista de la clave cuentas con la pregunta "¿En efectivo o en qué cuenta?".',
+      'Pídeme un texto con la pregunta "¿Dónde o con quién? Puedes dejarlo vacío".',
       ...ID,
-      linea('manual', { monto: 'el número que escribí', categoria: 'la categoría que elegí', cuenta: 'la cuenta que elegí', comercio: 'el texto que escribí' }),
-      AGREGAR, 'Muestra la notificación "Gasto guardado".',
+      linea('manual', { operacion: 'el texto CLASE', monto: 'el número que escribí', categoria: 'la categoría que elegí', nueva: 'el texto NUEVA, o nada si no lo pediste', cuenta: 'la cuenta que elegí', comercio: 'el texto que escribí' }),
+      AGREGAR, CONFIRMAR,
     ], 'No abras ninguna app.');
     case 'sms': return cerrar(
       [ocultar('el texto del mensaje'), ...ID, linea('sms', { texto: 'el mensaje con los números reemplazados' }), AGREGAR, CONFIRMAR], SEGUN_MENSAJE,

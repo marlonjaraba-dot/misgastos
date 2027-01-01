@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { limpiarSms } from '../src/dominio/sms';
-import { prepararImportacion } from '../src/dominio/importacion';
+import { categoriasParaAtajos, prepararImportacion } from '../src/dominio/importacion';
 import { datosPrueba } from './ayudas';
 import { ATAJO_COPIAR, ejecutarAtajo, textoAtajo, textoTodo, type ClaseAtajo } from '../src/dominio/textosAtajos';
 
@@ -78,9 +78,17 @@ describe('textos para crear los atajos', () => {
 
     const pago = armar(textoAtajo('applepay'), { ...base, id: 'p1', monto: '$25.900', comercio: 'CAFÉ "EL FALSO"', tarjeta: 'Visa' });
     expect(leer(pago).nuevos).toMatchObject([{ id: 'p1', monto: 25_900_00, contraparte: 'CAFÉ "EL FALSO"' }]);
-    const manual = armar(textoAtajo('gasto'), { ...base, id: 'm1', monto: '12500', categoria: 'Mercado', cuenta: datos.cuentas[0]!.nombre, comercio: '' });
-    const { listos, nuevos } = leer(manual);
-    expect([...listos.map((l) => l.detectado), ...nuevos]).toMatchObject([{ id: 'm1', monto: 12_500_00 }]);
+    for (const [operacion, categoria, nueva, leida] of [['Gasto', 'Mercado', '', 'compra'], ['Ingreso', 'Ventas', '', 'recibo'], ['Gasto', '+ Crear categoría', 'Mascotas "Ñ"', 'compra']] as const) {
+      const manual = armar(textoAtajo('gasto'), { ...base, id: 'm1', operacion, monto: '12500', categoria, nueva, cuenta: datos.cuentas[0]!.nombre, comercio: '' });
+      expect(manual).toHaveLength(1);
+      const { listos, nuevos, categorias } = leer(manual);
+      expect(categorias.map((c) => c.despues.nombre)).toEqual(nueva ? [nueva] : []);
+      expect([...listos.map((l) => l.detectado), ...nuevos]).toMatchObject([{ id: 'm1', monto: 12_500_00, operacion: leida }]);
+    }
+    // Las palabras que pide elegir son las mismas claves del archivo de categorías.
+    const claves = Object.keys(JSON.parse(categoriasParaAtajos(datos)));
+    for (const clave of ['Gasto', 'Ingreso', 'cuentas']) expect(claves).toContain(clave);
+    expect(textoAtajo('gasto')).toContain('dos elementos, Gasto e Ingreso, con mayúscula inicial');
     // Con la pregunta activada, la respuesta va en otra línea con el mismo ID.
     const [mensaje, respuesta] = armar(textoAtajo('sms', true), { ...base, id: 'r1', texto: 'Banco Ficticio: Pagaste $9.000 a TIENDA FALSA', categoria: 'Mercado' });
     const r = leer([mensaje!, respuesta!]);

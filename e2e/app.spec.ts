@@ -426,7 +426,7 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
-  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
+  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['rapido', 'Anotar sin abrir la app'], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
   ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Tarjeta', 'Ingresos']],

@@ -143,7 +143,10 @@ export function Empezar() {
           </>
         )}
       </ul>
-      <div class="guia-pie"><button type="button" class="boton principal ancho" onClick={terminar}>Empezar</button></div>
+      <div class="guia-pie">
+        <button type="button" class="boton principal ancho" onClick={terminar}>Empezar</button>
+        <button type="button" class="enlace" onClick={async () => { if (await guardarGuia('lista', hechos)) ir('rapido'); }}>Anotar sin abrir la app</button>
+      </div>
     </Paso>
   );
 }
@@ -152,7 +155,7 @@ export function Empezar() {
 export function Instalar({ inicial }: { inicial?: boolean }) {
   const otraApp = enNavegadorDeOtraApp();
   return (
-    <main class="pantalla guia">
+    <main class={`pantalla guia ${inicial ? '' : 'con-barra'}`}>
       {inicial ? <h1>Instala MisGastos</h1> : <Encabezado titulo="Instalar en el iPhone" atras="" />}
       {otraApp ? (
         <>

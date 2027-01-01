@@ -6,7 +6,7 @@ import { categoriasParaAtajos } from '../dominio/importacion';
 import { formatearPesos } from '../dominio/montos';
 import { NOMBRE_DUDA, NOMBRE_OPERACION } from '../dominio/nombres';
 import { nombreRepetido, nuevoId, porOrden } from '../dominio/operaciones';
-import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, CREAR_ATAJO, ENLACES, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
+import { ARCHIVO_CATEGORIAS, ARCHIVO_MOVIMIENTOS, ATAJO_MOVIMIENTO, ENLACES, textoAtajo, type ClaseAtajo } from '../dominio/textosAtajos';
 import { compilarFrase, EJEMPLOS_FICTICIOS, leerSms, NOMBRE_MOTIVO_IGNORAR, proponerFrase, reglaPara, type Lectura } from '../dominio/sms';
 import { OPERACIONES, type Cambio, type Datos, type Frase, type ReglaBanco } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
@@ -22,6 +22,22 @@ const GUIA = 'https://github.com/marlonjaraba-dot/misgastos/blob/main/docs/atajo
 export const categoriasDesactualizadas = (datos: Datos): boolean =>
   datos.ajustes.categoriasEnAtajos !== null && datos.ajustes.categoriasEnAtajos !== categoriasParaAtajos(datos);
 
+/** Entrega el archivo con las categorías y cuentas que usan los atajos para preguntar. */
+export function GuardarCategorias({ onCerrar }: { onCerrar: () => void }) {
+  const [contenido] = useState(() => categoriasParaAtajos(datosActuales()));
+  const [archivo] = useState(() => new File([contenido], ARCHIVO_CATEGORIAS, { type: 'application/json' }));
+  return (
+    <Entregar archivo={archivo} titulo="Categorías para Atajos" onCerrar={onCerrar}
+      onGuardado={async () => {
+        const { ajustes } = datosActuales();
+        await aplicar([{ almacen: 'ajustes', antes: ajustes, despues: { ...ajustes, categoriasEnAtajos: contenido } }]);
+        avisar('Archivo guardado.');
+      }}>
+      <p>Toca el botón, elige «Guardar en Archivos» y guárdalo en <strong>iCloud Drive → Atajos</strong>. Si ya existe, elige <strong>Reemplazar</strong> y no cambies el nombre.</p>
+    </Entregar>
+  );
+}
+
 const guardarRegla = (antes: ReglaBanco | null, despues: ReglaBanco | null, mensaje: string): Promise<boolean> => {
   const datos = datosActuales();
   const id = (despues ?? antes)!.id;
@@ -31,16 +47,12 @@ const guardarRegla = (antes: ReglaBanco | null, despues: ReglaBanco | null, mens
 
 export function Atajos() {
   const datos = useDatos();
-  const [archivo, setArchivo] = useState<{ archivo: File; contenido: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
   const [regla, setRegla] = useState<ReglaBanco | 'nueva' | null>(null);
   const [creando, setCreando] = useState(false);
   const reglas = [...datos.reglas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const { categoriasEnAtajos } = datos.ajustes;
   const cambio = categoriasDesactualizadas(datos);
-  const preparar = () => {
-    const contenido = categoriasParaAtajos(datosActuales());
-    setArchivo({ archivo: new File([contenido], ARCHIVO_CATEGORIAS, { type: 'application/json' }), contenido });
-  };
   return (
     <main class="pantalla">
       <Encabezado titulo="Atajos y SMS" atras="mas" />
@@ -78,7 +90,7 @@ export function Atajos() {
           <strong>{categoriasEnAtajos === null ? 'Todavía no has guardado el archivo' : cambio ? 'La lista cambió' : 'La lista está al día'}</strong>
           <span>{categoriasEnAtajos === null ? 'Atajos lo necesita para preguntarte la categoría y la cuenta.' : cambio ? 'Vuelve a guardar el archivo para que Atajos use tus categorías y cuentas actuales.' : 'Atajos pregunta con las mismas categorías y cuentas de la app.'}</span>
         </p>
-        <button type="button" class="boton ancho" onClick={preparar}><Tags size={18} /> Preparar archivo de categorías</button>
+        <button type="button" class="boton ancho" onClick={() => setGuardando(true)}><Tags size={18} /> Preparar archivo de categorías</button>
       </section>
 
       <section>
@@ -115,16 +127,7 @@ export function Atajos() {
         <p class="ayuda">Atajos crea uno nuevo con el siguiente movimiento.</p>
       </section>
 
-      {archivo && (
-        <Entregar archivo={archivo.archivo} titulo="Categorías para Atajos" onCerrar={() => setArchivo(null)}
-          onGuardado={async () => {
-            const { ajustes } = datosActuales();
-            await aplicar([{ almacen: 'ajustes', antes: ajustes, despues: { ...ajustes, categoriasEnAtajos: archivo.contenido } }]);
-            avisar('Archivo guardado.');
-          }}>
-          <p>Toca el botón, elige «Guardar en Archivos» y guárdalo en <strong>iCloud Drive → Atajos</strong>. Si ya existe, elige <strong>Reemplazar</strong> y no cambies el nombre.</p>
-        </Entregar>
-      )}
+      {guardando && <GuardarCategorias onCerrar={() => setGuardando(false)} />}
       {creando && <CrearAtajos sinCategorias={categoriasEnAtajos === null} onCerrar={() => setCreando(false)} />}
       {regla && <FormRegla regla={regla === 'nueva' ? null : regla} onCerrar={() => setRegla(null)} />}
     </main>
@@ -132,7 +135,6 @@ export function Atajos() {
 }
 
 const ATAJOS: Array<{ clase: ClaseAtajo; nombre: string; detalle: string; Icono: typeof Nfc }> = [
-  { clase: 'gasto', nombre: 'Nuevo gasto', detalle: 'Para el Centro de control', Icono: CirclePlus },
   { clase: 'sms', nombre: 'SMS del banco', detalle: 'Recibiste, transferiste, pagaste…', Icono: MessageSquareText },
   { clase: 'applepay', nombre: 'Apple Pay', detalle: 'Monto, comercio y tarjeta', Icono: Nfc },
   { clase: 'copiar', nombre: 'Copiar movimientos', detalle: 'Para importar sin elegir el archivo', Icono: ArrowDownToLine },
@@ -149,10 +151,13 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
         ? 'El iPhone no deja que una app instale automatizaciones. Al tocar uno se abre Atajos: si no aparece «Agregar atajo», pega el texto que quedó copiado. Eso necesita iOS 27 con Apple Intelligence.'
         : 'Toca uno, elige «Agregar atajo» y enciende su automatización.'}</p>
       <div class="grupo">
+        <a class="fila menu" href="#/rapido">
+          <CirclePlus size={22} aria-hidden="true" />
+          <span class="fila-texto"><strong>{ATAJO_MOVIMIENTO}</strong><small>Gasto o ingreso, desde el Centro de control</small></span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </a>
         {ATAJOS.map(({ clase, nombre, detalle, Icono }) => (
-          <a key={clase} class="fila menu" {...(clase === 'gasto' && sinCategorias
-            ? { href: CREAR_ATAJO, onClick: (e: Event) => { e.preventDefault(); avisar('Primero toca «Preparar archivo de categorías».', { tono: 'error' }); } }
-            : abrirAtajo(preguntar ? null : clase, textoAtajo(clase, preguntar)))}>
+          <a key={clase} class="fila menu" {...abrirAtajo(preguntar ? null : clase, textoAtajo(clase, preguntar))}>
             <Icono size={22} aria-hidden="true" />
             <span class="fila-texto"><strong>{nombre}</strong><small>{detalle}</small></span>
             <ExternalLink size={20} aria-hidden="true" />
@@ -167,7 +172,6 @@ function CrearAtajos({ sinCategorias, onCerrar }: { sinCategorias: boolean; onCe
       <ol class="pasos">
         <li><span>Pega el texto donde te pide describir el atajo. Si no ves dónde, toca <strong>+</strong>.</span></li>
         <li><span>Revisa que cada automatización quede <strong>activada</strong>. Si dice <strong>Configura «Título»</strong> o <strong>«Subtítulo»</strong>, no funciona: quita cada línea vacía con el botón <strong>−</strong>. Si la vacía no lo tiene, toca la palabra <strong>Título</strong>, cámbiala por <strong>Mensaje</strong> y pon ahí el texto.</span></li>
-        <li><span>Para <strong>Nuevo gasto</strong>, abre el Centro de control y toca <strong>+ → Agregar control → Atajo</strong>.</span></li>
         <li><span>En <strong>ⓘ → Privacidad</strong>, permite ejecutarlo con el dispositivo bloqueado.</span></li>
         <li><span>Si ya tenías uno igual, prueba el nuevo y borra el anterior. Con los dos, cada aviso llega dos veces.</span></li>
       </ol>

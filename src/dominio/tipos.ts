@@ -99,7 +99,7 @@ export interface Movimiento {
 export const OPERACIONES = ['compra', 'pago', 'envio', 'recibo', 'devolucion', 'retiro', 'pago_tarjeta'] as const;
 export type Operacion = (typeof OPERACIONES)[number];
 
-/** manual: lo escribiste en el atajo «Nuevo gasto». */
+/** manual: lo escribiste en el atajo «Nuevo movimiento», desde el Centro de control. */
 export const ORIGENES = ['applepay', 'sms', 'correo', 'manual', 'otro'] as const;
 export type Origen = (typeof ORIGENES)[number];
 

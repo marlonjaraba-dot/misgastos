@@ -1,16 +1,23 @@
-import type { Cambio, Datos, Detectado, Duda } from './tipos';
+import { COLORES, type Cambio, type Categoria, type Datos, type Detectado, type Duda } from './tipos';
 import { normalizar } from './calculos';
 import { enBogota } from './fechas';
 import { escritoAMonto, interpretarMonto } from './montos';
 import { conGmf } from './gmf';
-import { guardarMovimiento, porNombre, porOrden } from './operaciones';
+import { guardarMovimiento, nuevoId, porNombre, porOrden } from './operaciones';
 import { limpiarSms, type Motivo } from './sms';
 import { borradorDetectado, categoriaRespondida, clasificar, datosDeSms, esMensaje, estaCompleto } from './bandeja';
 
 /** Respuesta de Atajos que significa "todavía no". */
 export const DESPUES = 'Después';
 
-/** Contenido del archivo que usa Atajos para preguntar la categoría y la cuenta. */
+/** Opción del atajo «Nuevo movimiento»: pide el nombre y la app crea la categoría al importar. */
+export const CREAR_CATEGORIA = '+ Crear categoría';
+const pideCrear = (elegida: string): boolean => /^\+?\s*crear categoria$/.test(normalizar(elegida));
+
+/**
+ * Contenido del archivo que usa Atajos para preguntar la categoría y la cuenta. «Gasto» e «Ingreso» son para
+ * «Nuevo movimiento», que puede crear una categoría; los avisos del banco usan las mismas listas sin esa opción.
+ */
 export function categoriasParaAtajos(datos: Datos): string {
   const nombres = (tipo: 'gasto' | 'ingreso') => [
     DESPUES, ...datos.categorias.filter((c) => c.tipo === tipo && !c.archivada).sort(porNombre).map((c) => c.nombre),
@@ -18,7 +25,9 @@ export function categoriasParaAtajos(datos: Datos): string {
   // El efectivo va primero: es lo que más se registra a mano.
   const cuentas = datos.cuentas.filter((c) => !c.archivada)
     .sort((a, b) => Number(b.tipo === 'efectivo') - Number(a.tipo === 'efectivo') || porOrden(a, b)).map((c) => c.nombre);
-  return JSON.stringify({ gasto: nombres('gasto'), ingreso: nombres('ingreso'), cuentas });
+  const conCrear = ([despues, ...resto]: string[]) => [despues, CREAR_CATEGORIA, ...resto];
+  const [gasto, ingreso] = [nombres('gasto'), nombres('ingreso')];
+  return JSON.stringify({ gasto, ingreso, Gasto: conCrear(gasto), Ingreso: conCrear(ingreso), cuentas });
 }
 
 type Objeto = Record<string, unknown>;
@@ -34,7 +43,7 @@ function comoObjeto(texto: string): Objeto | null {
   }
 }
 
-const CLAVE = /(?:^|,)\s*["“”](v|tipo|id|fecha|texto|monto|comercio|tarjeta|categoria|cuenta)["“”]\s*:\s*/g;
+const CLAVE = /(?:^|,)\s*["“”](v|tipo|id|fecha|operacion|texto|monto|comercio|tarjeta|categoria|nueva|cuenta)["“”]\s*:\s*/g;
 
 /** El valor tal como venía escrito, sin sus comillas de los extremos. */
 function valorEscrito(t: string): string {
@@ -165,14 +174,18 @@ function crearDetectado(linea: Linea, ahora: Date): Detectado {
   if (conocido && (tipo === 'sms' || tipo === 'correo')) {
     base.origen = tipo;
   } else if (conocido && tipo === 'manual') {
-    // Lo escribiste tú en el atajo «Nuevo gasto»: un solo decimal no es una duda.
+    // Lo escribiste tú en el atajo «Nuevo movimiento»: un solo decimal no es una duda.
+    // El atajo anterior, «Nuevo gasto», no decía la clase: todo era gasto.
+    const clase = normalizar(dato(o.operacion));
+    if (clase && clase !== 'gasto' && clase !== 'ingreso') dudas.add('linea');
+    const elegida = dato(o.categoria);
     const monto = dato(o.monto);
     const leido = interpretarMonto(monto);
     const escrito = /^\d+[.,]\d{1,2}$/.test(monto) ? escritoAMonto(monto.replace('.', ',')) : leido.estado === 'seguro' ? leido.valor : null;
     if (!escrito) dudas.add('monto');
     base = {
-      ...base, origen: 'manual', operacion: 'compra', monto: escrito || leido.valor, contraparte: dato(o.comercio), fuente: dato(o.cuenta),
-      respuesta: dato(o.categoria) || null, texto: escrito ? '' : `Monto recibido: ${monto || 'vacío'}`,
+      ...base, origen: 'manual', operacion: clase === 'ingreso' ? 'recibo' : 'compra', monto: escrito || leido.valor, contraparte: dato(o.comercio), fuente: dato(o.cuenta),
+      respuesta: (pideCrear(elegida) ? dato(o.nueva).slice(0, 30).trim() : elegida) || null, texto: escrito ? '' : `Monto recibido: ${monto || 'vacío'}`,
     };
     if (normalizar(base.respuesta ?? '') === normalizar(DESPUES)) base.respuesta = null;
   } else if (conocido) {
@@ -206,6 +219,8 @@ export interface Previa {
   listos: Array<{ detectado: Detectado; categoria: string; cambios: Cambio[] }>;
   /** Quedan en "Por clasificar". */
   nuevos: Detectado[];
+  /** Categorías que pediste crear desde el atajo. */
+  categorias: Array<{ antes: Categoria | null; despues: Categoria }>;
   ignorados: Array<{ detectado: Detectado; motivo: Motivo }>;
   /** Pendientes que ya estaban en la app y ahora traen respuesta. */
   respondidos: Array<{ antes: Detectado; despues: Detectado }>;
@@ -219,9 +234,21 @@ export interface Previa {
 const ocultos = (t: string): number => t.split('***').length;
 
 export function prepararImportacion(contenido: string, datos: Datos, ahora: Date = new Date()): Previa {
-  const previa: Previa = { listos: [], nuevos: [], ignorados: [], respondidos: [], completados: [], repetidos: 0, arreglados: [] };
+  const previa: Previa = { listos: [], nuevos: [], categorias: [], ignorados: [], respondidos: [], completados: [], repetidos: 0, arreglados: [] };
   const guardados = new Map(datos.detectados.map((d) => [d.id, d]));
-  const leidos = new Map<string, { detectado: Detectado; ignorar: Motivo | null; original: string }>();
+  /** La que ya tenga ese nombre se usa tal cual; si estaba archivada, vuelve a la lista. */
+  const crearCategoria = (nombre: string, tipo: Categoria['tipo']) => {
+    const hermanas = datos.categorias.filter((c) => c.tipo === tipo);
+    const antes = hermanas.find((c) => normalizar(c.nombre) === normalizar(nombre)) ?? null;
+    if (antes && !antes.archivada) return;
+    const despues: Categoria = antes ? { ...antes, archivada: false } : {
+      id: nuevoId(), tipo, nombre, icono: 'puntos', color: COLORES[hermanas.length % COLORES.length]!,
+      orden: Math.max(-1, ...hermanas.map((c) => c.orden)) + 1, archivada: false, creado: ahora.toISOString(),
+    };
+    previa.categorias.push({ antes, despues });
+    datos = { ...datos, categorias: [...datos.categorias.filter((c) => c !== antes), despues] };
+  };
+  const leidos = new Map<string, { detectado: Detectado; ignorar: Motivo | null; original: string; crear?: boolean }>();
   const respuestas = new Map<string, { categoria: string; linea: Linea }>();
 
   for (const linea of leerLineas(contenido)) {
@@ -267,11 +294,12 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
         continue;
       }
     }
-    leidos.set(final.id, { detectado: final, ignorar, original: linea.original });
+    const crear = linea.ok && final.origen === 'manual' && !final.dudas.includes('linea') && pideCrear(dato(linea.objeto.categoria));
+    leidos.set(final.id, { detectado: final, ignorar, original: linea.original, crear });
   }
 
   for (const [id, { categoria, linea }] of respuestas) {
-    const respondida = normalizar(categoria) !== normalizar(DESPUES) && categoria ? categoria : null;
+    const respondida = normalizar(categoria) !== normalizar(DESPUES) && !pideCrear(categoria) && categoria ? categoria : null;
     const nuevo = leidos.get(id);
     const guardado = guardados.get(id);
     if (nuevo) {
@@ -290,6 +318,7 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
   }
 
   const todos = [...leidos.values()];
+  for (const { detectado: d, crear } of todos) if (crear && d.respuesta) crearCategoria(d.respuesta, d.operacion === 'recibo' ? 'ingreso' : 'gasto');
   const conNuevos: Datos = { ...datos, detectados: [...datos.detectados, ...todos.filter((x) => !x.ignorar).map((x) => x.detectado)] };
   /** Los de esta misma importación también gastan el tope exento de 4x1000. */
   const movimientos = [...datos.movimientos];
@@ -319,9 +348,11 @@ export function prepararImportacion(contenido: string, datos: Datos, ahora: Date
 export const traeMovimientos = (contenido: string): boolean =>
   leerLineas(contenido).some((l) => l.ok && /^(sms|correo|applepay|manual|respuesta)$/i.test(texto(l.objeto.tipo)));
 
-export function resumenImportacion({ listos, nuevos, respondidos, completados }: Previa): string {
+export function resumenImportacion({ listos, nuevos, categorias, respondidos, completados }: Previa): string {
   const total = listos.length + nuevos.length;
-  if (total) return `${total === 1 ? '1 movimiento importado' : `${total} movimientos importados`}${nuevos.length ? `, ${nuevos.length} por clasificar` : ''}.`;
+  const nombres = categorias.map((c) => c.despues.nombre).join(', ');
+  const creadas = nombres && ` ${categorias.length === 1 ? 'Categoría nueva' : 'Categorías nuevas'}: ${nombres}.`;
+  if (total) return `${total === 1 ? '1 movimiento importado' : `${total} movimientos importados`}${nuevos.length ? `, ${nuevos.length} por clasificar` : ''}.${creadas}`;
   if (completados.length) return 'Los pendientes ya muestran a quién fue.';
   return respondidos.length ? 'Tus respuestas de Atajos ya están en los pendientes.' : 'No hay movimientos nuevos.';
 }
@@ -330,6 +361,7 @@ export function resumenImportacion({ listos, nuevos, respondidos, completados }:
 export function cambiosImportacion(previa: Previa, rescatados: ReadonlySet<string> = new Set()): Cambio[] {
   const crear = (despues: Detectado): Cambio => ({ almacen: 'detectados', antes: null, despues });
   return [
+    ...previa.categorias.map((c): Cambio => ({ almacen: 'categorias', ...c })),
     ...previa.listos.flatMap((l) => l.cambios),
     ...previa.nuevos.map(crear),
     // De un código o una publicidad no se guarda el texto, solo que ya se revisó.

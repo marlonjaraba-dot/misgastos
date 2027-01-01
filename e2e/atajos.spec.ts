@@ -283,8 +283,7 @@ test('crear los atajos: copia la descripción y abre Atajos', async ({ page, con
   await page.goto('/misgastos/#/atajos');
   await page.getByRole('button', { name: 'Crear los atajos' }).click();
   await expect(hoja.getByRole('switch')).toBeDisabled();
-  // Sin el archivo de categorías y cuentas, «Nuevo gasto» no tendría de dónde elegir.
-  await expect(hoja.getByRole('link', { name: 'Nuevo gasto' })).toBeVisible();
+  await expect(hoja.getByRole('link', { name: /Nuevo movimiento/ })).toHaveAttribute('href', '#/rapido');
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/32-crear-atajos.png' }); }
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await hoja.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -472,6 +471,66 @@ test('dinero entre bancos propios: dos avisos, una transferencia, y repetir un g
   await guardar(page, 'Guardar gasto');
   await page.goto('/misgastos/#/movimientos');
   await expect(page.getByRole('link', { name: /Café de Prueba/ })).toHaveCount(2);
+});
+
+test('el atajo del Centro de control se configura en una sola pantalla', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Solo Chromium permite dar permiso al portapapeles en la prueba');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const foto = async (n: string) => { if (process.env.CAPTURAS) { await page.waitForTimeout(400); await page.screenshot({ path: `capturas/${n}.png`, fullPage: true }); } };
+  await page.goto('/misgastos/#/atajos');
+  await page.getByRole('button', { name: 'Crear los atajos' }).click();
+  await page.getByRole('link', { name: /Nuevo movimiento/ }).click();
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
+  // Sin las listas, el atajo no tendría de dónde elegir.
+  await expect(page.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  // La barra de abajo no tapa el último botón.
+  await page.getByRole('button', { name: 'Ir a Inicio' }).click({ trial: true });
+  await foto('76-rapido');
+  await page.getByRole('button', { name: 'Guardar listas' }).click();
+  const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar archivo' }).click()]);
+  expect(descarga.suggestedFilename()).toBe('misgastos-categorias.json');
+  const agregar = page.getByRole('link', { name: 'Agregar', exact: true });
+  await expect(agregar).toHaveAttribute('href', 'shortcuts://create-shortcut');
+  await agregar.click();
+  await expect(page.getByRole('link', { name: 'Volver a agregarlo' })).toBeVisible();
+  const texto = await page.evaluate(() => navigator.clipboard.readText());
+  expect(texto).toContain('Crea un atajo llamado "Nuevo movimiento"');
+  expect(texto).toContain('¿Gasto o ingreso?');
+  expect(texto).toContain('¿Cómo se llama la categoría nueva?');
+  await foto('77-rapido-listo');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  // El iPhone puede cerrar la app al ir a Atajos: al volver recuerda lo hecho, y si cambia una lista lo dice.
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Volver a agregarlo' })).toBeVisible();
+  await page.goto('/misgastos/#/categorias');
+  await page.getByRole('button', { name: 'Mercado', exact: true }).click();
+  await page.getByLabel('Nombre').fill('Víveres');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await page.goto('/misgastos/#/rapido');
+  await expect(page.getByText('Tus categorías o cuentas cambiaron. Guárdalas otra vez.')).toBeVisible();
+  await page.getByRole('button', { name: 'Ir a Inicio' }).click();
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+});
+
+test('un ingreso en efectivo del Centro de control entra completo', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, JSON.stringify({ v: '1', tipo: 'manual', id: 'cc-9', fecha: new Date().toISOString(), operacion: 'ingreso', monto: '200000', categoria: 'Ventas', cuenta: 'Efectivo', comercio: 'Cliente Ejemplo' }));
+  await page.goto('/misgastos/#/movimientos');
+  const fila = page.getByRole('link', { name: /Cliente Ejemplo/ });
+  await expect(fila).toContainText('+$200.000');
+  await expect(fila).toContainText('Ventas · Efectivo');
+  await expect(fila).not.toContainText('4x1000');
+
+  // Una categoría nueva, creada desde el mismo atajo.
+  await page.goto('/misgastos/#/pendientes');
+  await elegirArchivo(page, JSON.stringify({ v: '1', tipo: 'manual', id: 'cc-10', fecha: new Date().toISOString(), operacion: 'Gasto', monto: '35000', categoria: '+ Crear categoría', nueva: 'Mascotas', cuenta: 'Efectivo', comercio: 'Veterinaria Inventada' }));
+  await expect(page.getByText('1 movimiento importado. Categoría nueva: Mascotas.')).toBeVisible();
+  await page.goto('/misgastos/#/movimientos');
+  await expect(page.getByRole('link', { name: /Veterinaria Inventada/ })).toContainText('Mascotas · Efectivo');
+  await page.goto('/misgastos/#/categorias');
+  await expect(page.getByRole('button', { name: 'Mascotas', exact: true })).toBeVisible();
 });
 
 test('un gasto del Centro de control entra completo, con su cuenta y su 4x1000', async ({ page }) => {

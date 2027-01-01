@@ -12,7 +12,7 @@ const pesos = (centavos: Centavos, estilo: Estilo = 'dinero'): Celda => ({ valor
 const texto = (valor: string): Celda => (valor ? { valor, estilo: 'texto' } : null);
 const fechaExcel = (fecha: string): Celda => ({ valor: diasEntre('1899-12-30', fecha), estilo: 'fecha' });
 
-const ORIGEN: Record<Origen, string> = { applepay: 'Apple Pay', sms: 'SMS o aviso del banco', correo: 'Correo del banco', manual: 'Atajo «Nuevo gasto»', otro: 'Archivo de Atajos' };
+const ORIGEN: Record<Origen, string> = { applepay: 'Apple Pay', sms: 'SMS o aviso del banco', correo: 'Correo del banco', manual: 'Atajo «Nuevo movimiento»', otro: 'Archivo de Atajos' };
 
 /** Lo que un movimiento hizo en una cuenta. Una transferencia propia tiene dos: sale de una y entra a otra. */
 export interface Linea { m: Movimiento; cuentaId: Id; efecto: Centavos; saldo: Centavos }

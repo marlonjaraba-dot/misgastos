@@ -317,6 +317,9 @@ describe('bandeja', () => {
     expect(lista.gasto.at(-1)).toBe('4x1000');
     expect(lista.gasto).not.toContain('Ropa');
     expect(lista.ingreso).toEqual(['Después', 'Otros ingresos', 'Salario', 'Ventas']);
+    // «Nuevo movimiento» usa las mismas, con la opción de crear una.
+    expect(lista.Ingreso).toEqual(['Después', '+ Crear categoría', 'Otros ingresos', 'Salario', 'Ventas']);
+    expect(lista.Gasto).toEqual(['Después', '+ Crear categoría', ...lista.gasto.slice(1)]);
   });
 });
 
@@ -425,7 +428,7 @@ describe('importar de una vez lo copiado', () => {
   });
   it('resume lo que pasó', () => {
     const previa = (listos: number, nuevos: number, respondidos = 0) =>
-      resumenImportacion({ listos: Array(listos), nuevos: Array(nuevos), respondidos: Array(respondidos), completados: [], ignorados: [], repetidos: 0, arreglados: [] });
+      resumenImportacion({ listos: Array(listos), nuevos: Array(nuevos), categorias: [], respondidos: Array(respondidos), completados: [], ignorados: [], repetidos: 0, arreglados: [] });
     expect([previa(0, 1), previa(2, 1), previa(1, 0), previa(0, 0, 1), previa(0, 0)]).toEqual([
       '1 movimiento importado, 1 por clasificar.', '3 movimientos importados, 1 por clasificar.', '1 movimiento importado.',
       'Tus respuestas de Atajos ya están en los pendientes.', 'No hay movimientos nuevos.',
@@ -659,7 +662,7 @@ describe('correos del banco', () => {
   });
 });
 
-describe('atajo «Nuevo gasto»', () => {
+describe('atajo «Nuevo movimiento»', () => {
   const linea = (id: string, extra: object = {}) =>
     JSON.stringify({ v: '1', tipo: 'manual', id, fecha: '2026-03-10T18:45:00-05:00', monto: '12500', categoria: 'Mercado', cuenta: 'Efectivo', comercio: 'Tienda Ejemplo', ...extra });
   const importar = (contenido: string, datos = datosPrueba()) => prepararImportacion(contenido, datos, AHORA);
@@ -675,6 +678,72 @@ describe('atajo «Nuevo gasto»', () => {
     // La segunda vez no se repite.
     const listo = aplicar(datos, cambiosImportacion(importar(linea('m1'), datos)));
     expect(importar(linea('m1'), listo)).toMatchObject({ listos: [], nuevos: [], repetidos: 1 });
+  });
+
+  it('un ingreso en efectivo sube el efectivo, sin 4x1000 ni pasar por la bandeja', () => {
+    const ingreso = (id: string, extra: object = {}) => linea(id, { operacion: 'ingreso', categoria: 'Ventas', monto: '200000', comercio: 'Cliente Ejemplo', ...extra });
+    const datos = datosPrueba();
+    const previa = importar(ingreso('i1'), datos);
+    expect(previa.nuevos).toEqual([]);
+    const listo = aplicar(datos, cambiosImportacion(previa));
+    expect(listo.movimientos).toHaveLength(1);
+    expect(listo.movimientos[0]).toMatchObject({ tipo: 'ingreso', monto: 200_000_00, categoriaId: 'cat-ventas', cuentaId: 'cta-efectivo', medio: 'efectivo', hora: '18:45', contraparte: 'Cliente Ejemplo', etiquetas: [] });
+    const saldo = (d: typeof datos) => calcularSaldos(d.cuentas, d.movimientos).get('cta-efectivo')!;
+    expect(saldo(listo) - saldo(datos)).toBe(200_000_00);
+    // A una cuenta que cobra 4x1000 tampoco se le descuenta por recibir.
+    expect(guardados(ingreso('i2', { cuenta: 'banco' }), datos).map((m) => [m.tipo, m.cargo])).toEqual([['ingreso', null]]);
+    // «Ingreso» con mayúscula es lo mismo. Sin categoría, pregunta como un ingreso.
+    expect(importar(ingreso('i3', { operacion: ' Ingreso ' }), datos).listos).toHaveLength(1);
+    const [pendiente] = importar(ingreso('i4', { categoria: 'Después' }), datos).nuevos;
+    expect(`${describirDetectado(pendiente!)} ${pregunta(pendiente!)}`.replace(/\u00a0/g, ' ')).toBe('Recibiste $200.000 de Cliente Ejemplo. ¿A qué ingreso corresponde?');
+  });
+
+  it('una categoría de ingreso no se guarda como gasto, y una clase rara queda señalada', () => {
+    // Las líneas del atajo anterior no dicen la clase: siguen siendo gastos.
+    expect(importar(linea('m1')).listos[0]?.detectado.operacion).toBe('compra');
+    expect(importar(linea('m1', { operacion: 'gasto' })).listos).toHaveLength(1);
+    expect(importar(linea('m1', { operacion: 'gasto', categoria: 'Salario' }))).toMatchObject({ listos: [], nuevos: [{ operacion: 'compra' }] });
+    expect(importar(linea('m1', { operacion: '[el texto CLASE]' }))).toMatchObject({ listos: [], nuevos: [{ dudas: ['linea'] }] });
+    // Escrita como texto, con comillas sin proteger, cada dato queda en su lugar.
+    const suelta = '{"v":"1","tipo":"manual","id":"i9","fecha":"2026-03-10T18:45:00-05:00","operacion":"ingreso","monto":"30000","categoria":"Ventas","cuenta":"Efectivo","comercio":"Doña "Ejemplo""}';
+    expect(importar(suelta).listos[0]?.detectado).toMatchObject({ operacion: 'recibo', monto: 30_000_00, contraparte: 'Doña "Ejemplo"' });
+  });
+
+  it('crea la categoría que escribiste, una sola vez, y la usa', () => {
+    const crear = (id: string, nueva: string, extra: object = {}) => linea(id, { operacion: 'gasto', categoria: '+ Crear categoría', nueva, ...extra });
+    const datos = datosPrueba();
+    const previa = importar([crear('n1', 'Mascotas'), crear('n2', 'mascotas ', { monto: '9000', comercio: 'Otra Tienda' }), crear('n3', 'Arriendos', { operacion: 'ingreso' })].join('\n'), datos);
+    expect(previa.nuevos).toEqual([]);
+    expect(resumenImportacion(previa)).toBe('3 movimientos importados. Categorías nuevas: Mascotas, Arriendos.');
+    const cambios = cambiosImportacion(previa);
+    const listo = aplicar(datos, cambios);
+    const nuevas = listo.categorias.filter((c) => !datos.categorias.includes(c));
+    expect(nuevas.map((c) => [c.nombre, c.tipo, c.archivada])).toEqual([['Mascotas', 'gasto', false], ['Arriendos', 'ingreso', false]]);
+    expect(listo.movimientos.filter((m) => !m.cargo).map((m) => m.categoriaId)).toEqual([nuevas[0]!.id, nuevas[0]!.id, nuevas[1]!.id]);
+    // Deshacer la quita junto con sus movimientos, y el archivo de Atajos queda por actualizar.
+    expect(aplicar(listo, invertir(cambios))).toMatchObject({ categorias: datos.categorias, movimientos: [] });
+    expect(categoriasParaAtajos(listo)).not.toBe(categoriasParaAtajos(datos));
+    // Repetir el archivo no la vuelve a crear, ni siquiera si después la eliminaste.
+    const sinElla = { ...listo, categorias: datos.categorias };
+    expect(importar(crear('n1', 'Mascotas'), sinElla)).toMatchObject({ categorias: [], listos: [], nuevos: [], repetidos: 1 });
+  });
+
+  it('si la categoría ya existe la usa, y sin nombre pregunta', () => {
+    const crear = (nueva: string, extra: object = {}) => linea('n1', { operacion: 'gasto', categoria: '+ Crear categoría', nueva, ...extra });
+    const datos = datosPrueba();
+    expect(importar(crear('MERCADO'), datos)).toMatchObject({ categorias: [], listos: [{ categoria: 'Mercado' }] });
+    datos.categorias = datos.categorias.map((c) => (c.id === 'cat-ropa' ? { ...c, archivada: true } : c));
+    const previa = importar(crear('Ropa'), datos);
+    expect(previa.categorias.map((c) => [c.antes?.id, c.despues.archivada])).toEqual([['cat-ropa', false]]);
+    expect(previa.listos).toHaveLength(1);
+    for (const nueva of ['', 'Después']) expect(importar(crear(nueva), datos)).toMatchObject({ categorias: [], listos: [], nuevos: [{ respuesta: null }] });
+    // Elegiste una que ya existe: lo demás no cuenta.
+    expect(importar(linea('n1', { nueva: 'Otra cosa' }), datos).categorias).toEqual([]);
+    // Si no se sabe si fue gasto o ingreso, no crea nada a ciegas.
+    expect(importar(crear('Mascotas', { operacion: 'x' }), datos)).toMatchObject({ categorias: [], nuevos: [{ respuesta: 'Mascotas' }] });
+    // Un aviso del banco no pregunta el nombre: queda pendiente, como «Después».
+    const aviso = importar([sms('s1', 'Banco Ficticio: Pagaste $9.000 a TIENDA FALSA'), respuesta('s1', '+ Crear categoría')].join('\n'), datos);
+    expect(aviso).toMatchObject({ categorias: [], listos: [], nuevos: [{ respuesta: null }] });
   });
 
   it('entiende el número como lo escriba el iPhone', () => {
