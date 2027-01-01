@@ -249,10 +249,6 @@ a.fila:active, button.fila:active { background: var(--hundido); }
 .barra a[aria-current] { color: var(--activo); font-weight: 600; }
 .barra .registrar { width: 60px; height: 60px; margin: -20px 10px 0; border-radius: 50%; background: linear-gradient(165deg, #ffd152, #f9b417); color: var(--sobre-amarillo); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 4px 22px rgb(250 184 40 / .34); }
 .registrar:active { transform: scale(.95); }
-.nueva-version { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(var(--arriba) + 6px) 16px 6px; background: var(--barra); border-bottom: 1px solid var(--hilo); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.nueva-version span { flex: 1; font-size: .9375rem; }
-/* Se ve de 36 px, pero se puede tocar en 44. */
-.nueva-version button { min-height: 44px; padding: 0 16px; border: 4px solid transparent; border-radius: 22px; background: var(--accion) padding-box; color: var(--sobre-azul); font-weight: 600; }
 .avisos { position: fixed; inset: auto 12px calc(var(--abajo) + 88px); z-index: 30; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; pointer-events: none; }
 .avisos.arriba { inset: calc(var(--arriba) + 52px) 12px auto; }
 .aviso { pointer-events: auto; max-width: 32rem; margin: 0 auto; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px 4px 20px; border-radius: 26px; background: var(--aviso); color: var(--sobre-aviso); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
@@ -542,7 +538,7 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .tabla thead th { color: var(--tinta-2); font-size: .8125rem; font-weight: 400; }
 .tabla tr > :first-child { padding-left: 0; text-align: left; font-weight: 500; }
 
-@media (prefers-reduced-transparency: reduce) { .barra, .nueva-version { background: var(--papel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .barra { background: var(--papel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

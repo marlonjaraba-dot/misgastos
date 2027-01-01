@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { hoy } from '../src/dominio/fechas';
 import { topeExento } from '../src/dominio/gmf';
 import { formatearPesos } from '../src/dominio/montos';
@@ -395,21 +395,55 @@ test('funciona sin conexión después de la primera carga', async ({ page, conte
   expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px 'Dancing Script'"); })).toBe(true);
 });
 
-test('una versión nueva avisa, se instala y conserva los datos', async ({ page, request }, info) => {
+/** Publica otra versión en una copia propia del sitio, con datos ya guardados por la anterior. */
+async function conVersionVieja(page: Page, request: APIRequestContext, info: TestInfo) {
   const app = `app-${info.project.name}-${info.workerIndex}-${Date.now()}`;
   await request.post(`/__version?app=${app}&carpeta=dist`);
   await cargar(page, app);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.goto(`/${app}/#/`);
+  return { app, publicar: () => request.post(`/__version?app=${app}&carpeta=dist-nueva`), volverALaApp: () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }) };
+}
+
+test('una versión nueva se instala sola al volver a la app y conserva los datos', async ({ page, request }, info) => {
+  const { app, publicar, volverALaApp } = await conVersionVieja(page, request, info);
   const antes = await tiquete(page).innerText();
-  await request.post(`/__version?app=${app}&carpeta=dist-nueva`);
+  await publicar();
+  await volverALaApp();
+  // Sin tocar nada: la baja, la instala y lo cuenta después.
+  await expect(page.getByText('MisGastos se actualizó.')).toBeVisible({ timeout: 10_000 });
+  expect(await tiquete(page).innerText()).toBe(antes);
   await page.goto(`/${app}/#/mas`);
+  await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible();
+  // Lo dice una vez, no cada vez que se abre.
+  await page.reload();
+  await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible();
+  await expect(page.getByText('MisGastos se actualizó.')).toBeHidden();
+});
+
+test('la versión nueva espera si hay algo a medias, y también se puede pedir', async ({ page, request }, info) => {
+  const { app, publicar, volverALaApp } = await conVersionVieja(page, request, info);
+  await page.goto(`/${app}/#/nuevo`);
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByLabel('Dónde o a quién').fill('Tienda a medias');
+  // Ni siquiera sin el teclado abierto: lo que importa es lo que se perdería.
+  await page.getByLabel('Dónde o a quién').blur();
+  await publicar();
+  await volverALaApp();
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), { timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(1_200);
+  await expect(page.getByLabel('Dónde o a quién')).toHaveValue('Tienda a medias');
+  // Al llegar a Inicio ya no interrumpe.
+  await page.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(page.getByText('MisGastos se actualizó.')).toBeVisible({ timeout: 10_000 });
+
+  // Desde Más se pide y no hay que tocar nada más.
+  const otra = await conVersionVieja(page, request, info);
+  await otra.publicar();
+  await page.goto(`/${otra.app}/#/mas`);
   await expect(page.getByText(/^MisGastos (?!99)\d/)).toBeVisible();
   await page.getByRole('button', { name: 'Buscar actualización' }).click();
-  await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-  await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible();
-  await page.goto(`/${app}/#/`);
-  expect(await tiquete(page).innerText()).toBe(antes);
+  await expect(page.getByText('MisGastos 99.0.0-prueba')).toBeVisible({ timeout: 10_000 });
 });
 
 test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
@@ -426,7 +460,7 @@ const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
   ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['configuracion', 'Configuración'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
-  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['rapido', 'Anotar sin abrir la app'], ['reportar', 'Reportar', ['Una idea', 'Enviar']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
+  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['rapido', 'Anotar sin abrir la app'], ['automatico', 'Que los pagos se anoten solos'], ['reportar', 'Reportar', ['Una idea', 'Enviar']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
   ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Tarjeta', 'Ingresos']],

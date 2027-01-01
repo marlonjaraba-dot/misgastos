@@ -20,7 +20,7 @@ const ACCIONES = {
   },
   async actualizar() {
     const r = await buscarActualizacion();
-    avisar(r === 'al-dia' ? 'Ya tienes la última versión.' : r === 'hay' ? 'Hay una versión nueva.' : 'No se pudo revisar. Conéctate a internet e intenta de nuevo.');
+    avisar(r === 'al-dia' ? 'Ya tienes la última versión.' : r === 'hay' ? 'Hay una versión nueva. Se está instalando.' : 'No se pudo revisar. Conéctate a internet e intenta de nuevo.');
   },
 };
 

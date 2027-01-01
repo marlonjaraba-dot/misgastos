@@ -2,8 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { hoy } from '../src/dominio/fechas';
 import { ENTRE_PROPIAS_DESDE } from '../src/dominio/gmf';
-import { elegirArchivo, guardar, marcar } from './ayudas';
-import { archivoFicticio, copiaFicticia } from './ficticio';
+import { crearRespaldo } from '../src/datos/respaldo';
+import { cargar, elegirArchivo, guardar, marcar } from './ayudas';
+import { archivoFicticio, copiaFicticia, datosFicticios } from './ficticio';
 
 async function preparar(page: Page, app = 'misgastos') {
   await page.goto(`/${app}/#/copias`);
@@ -575,6 +576,39 @@ test('un ingreso en efectivo del Centro de control entra completo', async ({ pag
   await expect(page.getByRole('link', { name: /Veterinaria Inventada/ })).toContainText('Mascotas · Efectivo');
   await page.goto('/misgastos/#/categorias');
   await expect(page.getByRole('button', { name: 'Mascotas', exact: true })).toBeVisible();
+});
+
+test('a quien tiene un atajo anterior la app le dice sola cómo cambiarlo', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Solo Chromium permite dar permiso al portapapeles en la prueba');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const foto = async (n: string) => { if (process.env.CAPTURAS) { await page.waitForTimeout(400); await page.screenshot({ path: `capturas/${n}.png`, fullPage: true }); } };
+  const datos = datosFicticios();
+  datos.ajustes.guia = { paso: 'lista', atajos: ['todo', 'gasto'] };
+  await cargar(page, 'misgastos', JSON.stringify(crearRespaldo(datos)));
+  await page.goto('/misgastos/#/');
+  await page.getByRole('link', { name: /Cambia el atajo «Nuevo movimiento»/ }).click();
+  await expect(page.getByRole('heading', { name: '1. Borra el anterior' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir Atajos' })).toHaveAttribute('href', 'shortcuts://');
+  await page.getByRole('link', { name: 'Agregar', exact: true }).click();
+  // Los números no cambian a mitad de camino.
+  await expect(page.getByRole('heading', { name: '3. Mándale tus categorías' })).toBeVisible();
+  await page.getByRole('link', { name: 'Mandar', exact: true }).click();
+  await foto('79-cambiar-rapido');
+  await page.getByRole('button', { name: 'Ir a Inicio' }).click();
+
+  // Sigue el otro, de a uno.
+  await expect(page.getByText('Cambia el atajo «Nuevo movimiento»')).toBeHidden();
+  await foto('80-inicio-cambiar');
+  await page.getByRole('link', { name: /Cambia el atajo «MisGastos»/ }).click();
+  await foto('81-cambiar-automatico');
+  await page.getByRole('link', { name: 'Agregar', exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('te envió');
+  await page.getByRole('button', { name: 'Ya terminé' }).click();
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+  await expect(page.getByText('Cambia el atajo')).toBeHidden();
+  await page.reload();
+  await expect(page.getByText('Llevas gastado')).toBeVisible();
+  await expect(page.getByText('Cambia el atajo')).toBeHidden();
 });
 
 test('un gasto del Centro de control entra completo, con su cuenta y su 4x1000', async ({ page }) => {

@@ -48,6 +48,7 @@ export const OPCIONES: Opcion[] = [
   { titulo: 'Hallazgos', detalle: 'En qué se te va la plata y cómo ahorrar', icono: Lightbulb, tono: 'ambar', ruta: 'hallazgos', claves: 'consejos sugerencias ahorro' },
   { titulo: 'Día en que empieza tu mes', detalle: 'En Presupuesto', icono: Gauge, tono: 'coral', ruta: 'presupuesto', claves: 'corte quincena fecha pago inicio' },
   { titulo: 'Crear los atajos', detalle: 'En Atajos y SMS', icono: MessageSquareText, tono: 'verde', ruta: 'atajos', claves: 'automatizacion agregar apple pay nequi bbva' },
+  { titulo: 'Que los pagos se anoten solos', detalle: 'El atajo «MisGastos»', icono: Zap, tono: 'ambar', ruta: 'automatico', claves: 'automatizacion banco avisos nequi bbva sms cambiar atajo' },
   { titulo: 'Anotar sin abrir la app', detalle: 'El atajo «Nuevo movimiento»', icono: Zap, tono: 'ambar', ruta: 'rapido', claves: 'centro de control rapido efectivo gasto ingreso' },
   { titulo: 'Cómo importar movimientos', detalle: 'En Atajos y SMS: tocar el archivo o copiar y pegar', icono: MessageSquareText, tono: 'verde', ruta: 'atajos', claves: 'forma modo' },
   { titulo: 'Reglas por banco', detalle: 'En Atajos y SMS', icono: MessageSquareText, tono: 'verde', ruta: 'atajos', claves: 'frases palabras mensaje' },

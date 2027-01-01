@@ -24,7 +24,7 @@ El botón abre una dirección que [Apple documenta](https://support.apple.com/gu
 
 **Si no usas «Nuevo movimiento»**, guarda el archivo a mano: **Más → Configuración → Atajos y SMS → Guardar el archivo a mano → Guardar archivo → Guardar en Archivos → iCloud Drive → Atajos** (o **Shortcuts**). No le cambies el nombre y, si ya existe, elige **Reemplazar**.
 
-> Hasta la versión 2.13 el archivo se llamaba `misgastos-categorias.json`. Los atajos anteriores siguen leyendo ese, sin actualizarse: vuelve a agregarlos desde la app y borra los viejos.
+> Hasta la versión 2.13 el archivo se llamaba `misgastos-categorias.json`. Los atajos anteriores siguen leyendo ese, sin actualizarse: la app lo detecta y te muestra en Inicio cómo cambiar el tuyo.
 
 ## 2. Atajo para SMS
 
@@ -437,7 +437,7 @@ La próxima vez que importes, el movimiento entra completo: con su categoría y 
 | Qué ves | Qué revisar |
 | --- | --- |
 | Llegó el aviso del banco, pero no «Guardado en MisGastos» | La automatización no se ejecutó o falló. Revisa que esté encendida, sin líneas vacías, y que en **ⓘ → Privacidad** se permita con el iPhone bloqueado |
-| Te llegó plata de otro Nequi y no se ejecutó | Al atajo le falta el texto `te envió`. Lo trae desde la versión 2.11.2: actualiza la app, vuelve a agregar el atajo y borra el anterior |
+| Te llegó plata de otro Nequi y no se ejecutó | Al atajo le falta el texto `te envió`. Lo trae desde la versión 2.11.2. Toca **Cambia el atajo «MisGastos»** en Inicio; si no aparece, búscalo en **Más** como «Que los pagos se anoten solos» |
 | «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
 | «Llegó un aviso, pero sin texto» | El atajo trató el SMS como una notificación. En la acción **Texto** que tiene `:` y `.`, agrega al final un punto, un espacio y **Entrada del atajo**. O actualiza la app y vuelve a agregar el atajo |
 | «El archivo no existe» al importar | Todavía no se ha guardado ningún movimiento: el archivo se crea con el primero. Toca **OK** y espera al próximo aviso. Desde la versión 2.11.1, el atajo nuevo ya no muestra ese error |

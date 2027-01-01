@@ -1,18 +1,17 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { BellRing, Check, CircleMinus, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
+import { BellRing, Check, Copy, Download, Plus, Share, ShieldCheck, SquarePlus } from 'lucide-preact';
 import { CLAVES_BANCO, esBilletera, nombreBanco, type Banco } from '../dominio/bancos';
 import { avisosNecesarios, BANCOS_COMUNES, bancosConCuenta, crearCuentas } from '../dominio/guia';
 import { conCambios } from '../dominio/operaciones';
-import { ENLACES, textoTodo } from '../dominio/textosAtajos';
 import type { Ajustes, Cambio, Centavos } from '../dominio/tipos';
 import { aplicar, datosActuales, useDatos } from '../datos/tienda';
 import { copiarEnlace, enlaceApp, enNavegadorDeOtraApp } from '../pwa/instalacion';
-import { abrirAtajo } from '../ui/abrirAtajo';
 import { avisar, cerrarAviso } from '../ui/avisos';
 import { CampoMonto, Encabezado } from '../ui/basicos';
 import { IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
+import { PasosAvisos } from './Automatico';
 import { estadoRapido, PasosRapido } from './Rapido';
 
 type Guia = NonNullable<Ajustes['guia']>;
@@ -44,7 +43,6 @@ export function Empezar() {
   const [elegidos, setElegidos] = useState<Banco[]>([]);
   const [saldos, setSaldos] = useState<Partial<Record<Banco | 'efectivo', Centavos>>>({});
   const [todos, setTodos] = useState(false);
-  const [applePay, setApplePay] = useState(false);
   const hechos = datos.ajustes.guia?.atajos ?? [];
   const ya = bancosConCuenta(datos.cuentas);
   const pedirEfectivo = !datos.movimientos.length && datos.cuentas.some((c) => c.tipo === 'efectivo' && !c.archivada && c.saldoInicial === 0);
@@ -100,36 +98,11 @@ export function Empezar() {
   }
 
   if (paso === 'avisos') {
-    const hecho = hechos.includes('todo');
-    const conEnlace = !!ENLACES.todo;
-    const avisos = avisosNecesarios(datos.cuentas, applePay);
     return (
       <Paso n={3} titulo="Que los pagos se anoten solos" ayuda="Toca Agregar. Se abre la app Atajos y ahí:">
-        <ol class="pasos">
-          {conEnlace
-            ? <li><span>Toca <strong>Agregar atajo</strong>.</span></li>
-            : <li><span>Mantén el dedo en el cuadro de texto, toca <strong>Pegar</strong> y envíalo. Espera a que termine.</span></li>}
-          {!conEnlace && <li><span>Si alguna dice <strong>Configura…</strong>, toca <CircleMinus size={24} aria-label="el círculo con un menos" /> en cada línea vacía.</span></li>}
-          <li><span>Si ves interruptores apagados, <strong>enciéndelos</strong>. Después vuelve a MisGastos.</span></li>
-        </ol>
-        {!conEnlace && (
-          <div class="grupo">
-            <label class="interruptor">
-              <span><strong>Pago acercando el iPhone</strong><small>Con Apple Pay</small></span>
-              <input type="checkbox" role="switch" checked={applePay} onChange={(e) => setApplePay(e.currentTarget.checked)} />
-            </label>
-          </div>
-        )}
-        {!conEnlace && <p class="ayuda">Necesita iOS 27 con Apple Intelligence. Si tu iPhone no lo tiene, sigue sin esto: puedes anotar tú los gastos.</p>}
-        {datos.detectados.length > 0 && !hecho && <p class="ayuda">Cuando veas que funciona, borra los atajos de MisGastos que tenías. Con los dos, cada aviso llega dos veces.</p>}
-        <div class="guia-pie">
-          {avisos.length > 0 && (
-            <a class={`boton ancho ${hecho ? '' : 'principal'}`} {...abrirAtajo('todo', textoTodo(avisos), () => guardarGuia('avisos', [...new Set([...hechos, 'todo'])]))}>
-              {hecho ? 'Volver a agregarlo' : <><Plus size={22} strokeWidth={2.75} /> Agregar</>}
-            </a>
-          )}
-          <button type="button" class={hecho ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('rapido')}>{hecho ? 'Ya terminé' : 'Seguir sin esto'}</button>
-        </div>
+        <PasosAvisos pie={(hecho) => <button type="button" class={hecho ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('rapido')}>{hecho ? 'Ya terminé' : 'Seguir sin esto'}</button>}>
+          {datos.detectados.length > 0 && <p class="ayuda">Cuando veas que funciona, borra los atajos de MisGastos que tenías. Con los dos, cada aviso llega dos veces.</p>}
+        </PasosAvisos>
       </Paso>
     );
   }

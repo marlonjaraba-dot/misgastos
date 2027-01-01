@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { avisosNecesarios, crearCuentas, esNueva, guiaAbierta } from '../src/dominio/guia';
+import { atajosViejos, avisosNecesarios, crearCuentas, esNueva, guiaAbierta } from '../src/dominio/guia';
 import { conCambios } from '../src/dominio/operaciones';
+import { MARCA } from '../src/dominio/textosAtajos';
 import { datosIniciales } from '../src/dominio/semillas';
 import { crearRespaldo, leerRespaldo } from '../src/datos/respaldo';
 
@@ -44,5 +45,30 @@ describe('puesta en marcha', () => {
     const elegido = JSON.stringify(crearRespaldo({ ...d, ajustes: { ...d.ajustes, importar: 'archivo' } }));
     expect(leerRespaldo(elegido)).toMatchObject({ respaldo: { datos: { ajustes: { importar: 'archivo' } } } });
     expect(() => leerRespaldo(elegido.replace('"importar":"archivo"', '"importar":"otro"'))).toThrow(/ajustes/);
+  });
+});
+
+describe('atajos que se quedaron en una versión anterior', () => {
+  const con = (atajos: string[] | null, bancos: Parameters<typeof crearCuentas>[0] = [], detectados: object[] = []) => {
+    const base = datosIniciales();
+    const d = conCambios(base, crearCuentas(bancos, {}, base));
+    return { ...d, detectados, ajustes: { ...d.ajustes, ...(atajos && { guia: { paso: 'lista', atajos } }) } } as unknown as typeof base;
+  };
+
+  it('solo los pide cambiar a quien los tiene', () => {
+    expect(atajosViejos(con(null, ['nequi']))).toEqual([]);
+    expect(atajosViejos(con([]))).toEqual([]);
+    expect(atajosViejos(con(['gasto']))).toEqual(['gasto']);
+    expect(atajosViejos(con(['gasto', MARCA.gasto]))).toEqual([]);
+    // Lo agregó antes de que la app lo recordara: se sabe porque ya trajo un movimiento.
+    expect(atajosViejos(con(null, [], [{ origen: 'manual', texto: '' }]))).toEqual(['gasto']);
+  });
+
+  it('el de los pagos, solo a quien usa Nequi y no se ha visto que ya tenga el nuevo', () => {
+    expect(atajosViejos(con(['todo'], ['bancolombia']))).toEqual([]);
+    expect(atajosViejos(con(['todo'], ['nequi']))).toEqual(['todo']);
+    expect(atajosViejos(con(['todo', MARCA.todo], ['nequi']))).toEqual([]);
+    expect(atajosViejos(con(['todo'], ['nequi'], [{ origen: 'sms', texto: 'Nequi: Envío. PERSONA PRUEBA te envió 100, ¡lo mejor!' }]))).toEqual([]);
+    expect(atajosViejos(con(['todo', 'gasto'], ['nequi']))).toEqual(['gasto', 'todo']);
   });
 });

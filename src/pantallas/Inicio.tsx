@@ -1,10 +1,12 @@
 import { useMemo } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Gauge, Inbox, Scale, Smartphone, Wallet } from 'lucide-preact';
+import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarDays, ChevronRight, Circle, Download, Gauge, Inbox, Scale, Smartphone, Wallet, WandSparkles } from 'lucide-preact';
 import { pendientes } from '../dominio/bandeja';
 import { calcularSaldos, compararRecientes, devueltoPorGasto, dineroEnCuentas, plegarCargos, resumir } from '../dominio/calculos';
 import { etiquetaDia, fechaCorta, hoy, mesDe, nombreMes, semanaDe, sumarDias } from '../dominio/fechas';
+import { atajosViejos } from '../dominio/guia';
 import { faltanEnAtajos } from '../dominio/importacion';
+import { ATAJO_MOVIMIENTO, ATAJO_TODO } from '../dominio/textosAtajos';
 import { formatearPesos } from '../dominio/montos';
 import type { Color } from '../dominio/tipos';
 import { porOrden } from '../dominio/operaciones';
@@ -49,6 +51,7 @@ export function Inicio() {
     proximos: proximas(datos.recurrentes, sumarDias(dia, 7)).filter((o) => o.fecha > dia),
   }), [datos, dia]);
   const porClasificar = pendientes(datos);
+  const [viejo] = atajosViejos(datos);
   // Si pasan días sin avisos nuevos, puede que falte importar o que Atajos se haya apagado.
   const ultimoAviso = datos.detectados.reduce((max, d) => (d.origen !== 'otro' && d.fecha > max ? d.fecha : max), '');
   const { importar, vista } = useImportar(() => {
@@ -83,6 +86,17 @@ export function Inicio() {
           <span>
             <strong>Haz una copia de seguridad</strong>
             <small>{datos.ajustes.ultimaCopia ? `La última fue hace ${diasSinCopia(datos.ajustes)} días.` : 'Todavía no tienes ninguna.'}</small>
+          </span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </a>
+      )}
+
+      {viejo && (
+        <a class="franja" href={viejo === 'gasto' ? '#/rapido' : '#/automatico'}>
+          <WandSparkles size={22} aria-hidden="true" />
+          <span>
+            <strong>Cambia el atajo «{viejo === 'gasto' ? ATAJO_MOVIMIENTO : ATAJO_TODO}»</strong>
+            <small>Hay uno mejor. Toca aquí y sigue los pasos: es una sola vez.</small>
           </span>
           <ChevronRight size={20} aria-hidden="true" />
         </a>

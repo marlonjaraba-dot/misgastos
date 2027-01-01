@@ -1,15 +1,16 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { List, Menu, Plus } from 'lucide-preact';
-import { Avisos, cerrarAviso } from './ui/avisos';
+import { Avisos, avisar, cerrarAviso } from './ui/avisos';
 import { CasaLlena, TarjetaLlena } from './ui/iconos';
 import { useRuta, type Ruta } from './ui/ruta';
-import { activarActualizacion, registrarServicio } from './pwa/actualizacion';
+import { instalarSiNoInterrumpe, recienActualizada, registrarServicio } from './pwa/actualizacion';
 import { Inicio } from './pantallas/Inicio';
 import { Movimientos } from './pantallas/Movimientos';
 import { Clasificar, Formulario } from './pantallas/Formulario';
 import { Pendientes } from './pantallas/Pendientes';
 import { Atajos, ProbarSms } from './pantallas/Atajos';
+import { Automatico } from './pantallas/Automatico';
 import { Cuentas, DetalleCuenta } from './pantallas/Cuentas';
 import { Categorias } from './pantallas/Categorias';
 import { Copias } from './pantallas/Copias';
@@ -49,6 +50,7 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
     case 'pendiente': return <Clasificar key={id} id={id ?? ''} />;
     case 'atajos': return <Atajos />;
     case 'rapido': return <Rapido />;
+    case 'automatico': return <Automatico />;
     case 'reportar': return <Reportar idea={consulta.get('idea')} />;
     case 'probar-sms': return <ProbarSms />;
     case 'mas': return <Mas />;
@@ -65,13 +67,21 @@ const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size
   { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas', 'hallazgos'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta', 'tarjetas'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'configuracion', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'reportar', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'configuracion', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'automatico', 'reportar', 'probar-sms'] },
 ];
+
+/** Aquí no se escribe nada que se pierda al recargar. En las demás, la versión nueva espera. */
+const TRANQUILAS = new Set(['', 'movimientos', 'cuentas', 'tarjetas', 'cuenta', 'pendientes', 'presupuesto', 'recurrentes', 'estadisticas', 'hallazgos', 'categorias', 'etiquetas', 'mas', 'configuracion', 'atajos']);
+const hayAlgoAMedias = (): boolean =>
+  !TRANQUILAS.has(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]!) || !!document.activeElement?.matches('input, textarea, select')
+  || !!document.querySelector('dialog[open], .guia, .aviso button');
 
 export function App() {
   const ruta = useRuta();
-  const [hayNueva, setHayNueva] = useState(false);
-  useEffect(() => { void registrarServicio(() => setHayNueva(true)).catch(console.error); }, []);
+  useEffect(() => {
+    void registrarServicio(hayAlgoAMedias).catch(console.error);
+    if (recienActualizada()) avisar('MisGastos se actualizó.');
+  }, []);
   // Al volver a la app después de medianoche, "hoy" debe recalcularse y puede tocar un recurrente.
   const [, pintar] = useState(0);
   useEffect(() => {
@@ -90,6 +100,8 @@ export function App() {
   const abierta = useDato(guiaAbierta);
   // Quien estrena la app ve una sola cosa a la vez. Lo primero es instalarla: Safari guarda sus datos aparte.
   const enInicio = seccion === undefined;
+  // Quien la deja abierta todo el día también recibe la versión nueva.
+  useEffect(() => { if (enInicio) instalarSiNoInterrumpe(); }, [enInicio]);
   const sinInstalar = enInicio && nueva && esIphone() && !instalada();
   const guiando = seccion === 'empezar' || (enInicio && !sinInstalar && abierta && (esIphone() || instalada()));
   const enFormulario = seccion === 'nuevo' || seccion === 'movimiento' || seccion === 'pendiente';
@@ -100,12 +112,6 @@ export function App() {
   );
   return (
     <>
-      {hayNueva && !enFormulario && (
-        <div class="nueva-version" role="status">
-          <span>Hay una versión nueva de MisGastos.</span>
-          <button type="button" onClick={activarActualizacion}>Actualizar</button>
-        </div>
-      )}
       <Pantalla {...ruta} guiando={guiando} sinInstalar={sinInstalar} />
       {!enFormulario && !guiando && !sinInstalar && (
         <nav class="barra" aria-label="Principal">

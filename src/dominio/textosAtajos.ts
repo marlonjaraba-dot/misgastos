@@ -16,6 +16,15 @@ export const CREAR_ATAJO = 'shortcuts://create-shortcut';
 export const ATAJO_TODO = 'MisGastos';
 export const ejecutarAtajo = (nombre: string): string => `shortcuts://run-shortcut?name=${encodeURIComponent(nombre)}`;
 
+export const ABRIR_ATAJOS = 'shortcuts://';
+
+/**
+ * Marca de la versión actual de cada atajo. iOS no deja cambiarlos desde la app: al corregir los pasos de uno,
+ * ponle aquí una marca nueva y quien tenga el anterior verá en Inicio cómo reemplazarlo, sin que nadie le explique.
+ * Es una molestia para esa persona: si el cambio puede ir en la app, va en la app.
+ */
+export const MARCA = { gasto: 'listas', todo: 'todo-2' } as const;
+
 /** Lo ejecuta y le entrega un texto: es su «Entrada del atajo». */
 export const pasarAlAtajo = (nombre: string, texto: string): string => `${ejecutarAtajo(nombre)}&input=text&text=${encodeURIComponent(texto)}`;
 

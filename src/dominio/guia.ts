@@ -1,6 +1,6 @@
 import { bancoDeCuenta, esBilletera, nombreBanco, type Banco } from './bancos';
 import { nombreRepetido, nuevoId } from './operaciones';
-import type { Aviso } from './textosAtajos';
+import { MARCA, type Aviso } from './textosAtajos';
 import { COLORES, type Cambio, type Centavos, type Cuenta, type Datos } from './tipos';
 
 /** Una instalación sin estrenar: todavía no hay nada propio. */
@@ -9,6 +9,17 @@ export const esNueva = (d: Datos): boolean =>
 
 /** La puesta en marcha no ha terminado: se muestra en vez de Inicio, aunque el iPhone haya cerrado la app. */
 export const guiaAbierta = (d: Datos): boolean => esNueva(d) || (!!d.ajustes.guia && d.ajustes.guia.paso !== 'lista');
+
+/** Atajos que la persona tiene en una versión anterior y vale la pena cambiar. */
+export function atajosViejos(d: Datos): Array<keyof typeof MARCA> {
+  const tiene = new Set(d.ajustes.guia?.atajos);
+  const viejos: Array<keyof typeof MARCA> = [];
+  if ((tiene.has('gasto') || d.detectados.some((x) => x.origen === 'manual')) && !tiene.has(MARCA.gasto)) viejos.push('gasto');
+  // El cambio de «MisGastos» es para «… te envió 100» de Nequi. Si ya llegó uno, tiene el nuevo.
+  if (tiene.has('todo') && !tiene.has(MARCA.todo) && avisosNecesarios(d.cuentas, false).includes('nequi')
+    && !d.detectados.some((x) => /te envi[oó]/i.test(x.texto))) viejos.push('todo');
+  return viejos;
+}
 
 /** Los que más se usan van primero; el resto, detrás de «Ver más». */
 export const BANCOS_COMUNES: Banco[] = ['nequi', 'bancolombia', 'daviplata', 'davivienda', 'bbva', 'nu'];

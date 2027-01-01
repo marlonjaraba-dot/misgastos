@@ -126,6 +126,12 @@ Más → **Extractos** → **Elegir PDF**. Puedes elegir varios meses y varios b
 
 En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tus gastos: cuánto te queda, qué categoría y qué tienda pesan más, qué subió o bajó, cobros que se repiten cada mes, compras pequeñas, y lo que pagas en comisiones y 4x1000. Usa promedios de los últimos meses completos, por eso sirve más después de importar extractos. Es una guía, no asesoría financiera.
 
+## Actualizaciones
+
+La app se actualiza sola. Al abrirla o al volver a ella, baja la versión nueva, la instala y dice «MisGastos se actualizó». Nunca lo hace mientras alguien está registrando algo, y los datos se conservan. También se puede pedir en **Más → Buscar actualización**.
+
+Los atajos son distintos: iOS no deja que una app los cambie ni los borre. Si uno queda en una versión anterior, la app lo detecta y muestra en Inicio **Cambia el atajo…**, con los pasos. Por eso, siempre que se puede, los cambios van en la app y no en los atajos.
+
 ## Copias de seguridad
 
 **Guardar:** Más → Configuración → Copias de seguridad → **Preparar copia** → **Guardar archivo** → **Guardar en Archivos** → iCloud Drive.
