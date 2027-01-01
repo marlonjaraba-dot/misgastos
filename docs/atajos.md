@@ -239,7 +239,7 @@ Los textos de la sección 7 ya incluyen el aviso. Si hiciste el atajo a mano, o 
 
 ### Etiquetas automáticas
 
-Si el pago o el SMS trae el comercio, la app le pone su etiqueta al clasificarlo: `AMZN Mktp US*1A2B` y `AMAZON.COM` quedan como **Amazon**. No tienes que cambiar nada en Atajos. Para ver todo lo de una etiqueta, abre **Más → Etiquetas**.
+Si el pago o el SMS trae el comercio, la app le pone su etiqueta al clasificarlo: `AMZN Mktp US*1A2B` y `AMAZON.COM` quedan como **Amazon**. No tienes que cambiar nada en Atajos. Para ver todo lo de una etiqueta, abre **Estadísticas → Etiqueta → Ver y editar mis etiquetas**.
 
 ## 6. Vaciar el archivo
 
