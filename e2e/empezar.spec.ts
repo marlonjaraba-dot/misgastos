@@ -33,7 +33,7 @@ test('desde el navegador de otra app pide abrirla en Safari', async ({ browser }
   await contexto.close();
 });
 
-test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', async ({ page }) => {
+test('puesta en marcha completa: bancos, saldos, los dos atajos y a usarla', async ({ page }) => {
   await portapapeles(page);
   await comoInstalada(page);
   await page.goto('/misgastos/');
@@ -77,12 +77,29 @@ test('puesta en marcha completa: bancos, saldos, un solo atajo y a usarla', asyn
   expect(texto).not.toContain('BBVA');
   await foto(page, '74-agregado');
   await page.getByRole('button', { name: 'Ya terminé' }).click();
+
+  // Sigue el segundo atajo, para anotar a mano. Primero las listas: sin ellas no tendría qué preguntar.
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
+  await expect(page.getByLabel('Paso 4 de 4')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  await expect(page.getByText('3. Ponlo en el Centro de control')).toHaveCount(0);
+  await foto(page, '74b-rapido');
+  await page.getByRole('button', { name: 'Guardar listas' }).click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar archivo' }).click()]);
+  await agregar.click();
+  await expect(page.getByText('3. Ponlo en el Centro de control')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Crea un atajo llamado "Nuevo movimiento"');
+  // Si el iPhone cerró la app en Atajos, vuelve a este paso con lo hecho marcado.
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Volver a agregarlo' })).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/74c-rapido-listo.png', fullPage: true });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.getByRole('button', { name: 'Ya terminé' }).click();
   await expect(page.getByRole('heading', { name: '¡Listo!' })).toBeVisible();
   await foto(page, '75-listo');
-  // Quien quiera, sigue con el atajo del Centro de control; la puesta en marcha ya no vuelve a salir.
-  await page.getByRole('button', { name: 'Anotar sin abrir la app' }).click();
-  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
-  await page.goto('/misgastos/#/');
+  await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.getByText('Llevas gastado')).toBeVisible();
 
   await expect(page.getByRole('region', { name: /^Resumen de/ })).toContainText('$170.000');
@@ -101,7 +118,9 @@ test('se puede saltar todo y volver a abrirla desde Más', async ({ page }) => {
   await page.goto('/misgastos/');
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByRole('button', { name: 'Seguir' }).click();
-  // Solo con efectivo no hay nada que Atajos pueda guardar.
+  // Solo con efectivo no hay avisos que guardar, pero sí sirve anotar a mano sin abrir la app.
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
+  await page.getByRole('button', { name: 'Seguir sin esto' }).click();
   await expect(page.getByRole('heading', { name: '¡Listo!' })).toBeVisible();
   await expect(page.getByText('Importar movimientos')).toHaveCount(0);
   await page.getByRole('button', { name: 'Empezar' }).click();
@@ -113,6 +132,9 @@ test('se puede saltar todo y volver a abrirla desde Más', async ({ page }) => {
   await page.getByRole('button', { name: 'BBVA' }).click();
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByRole('button', { name: 'Seguir' }).click();
+  await expect(page.getByRole('heading', { name: 'Que los pagos se anoten solos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Seguir sin esto' }).click();
+  await expect(page.getByRole('heading', { name: 'Anotar sin abrir la app' })).toBeVisible();
   await page.getByRole('button', { name: 'Seguir sin esto' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.getByRole('link', { name: /BBVA/ })).toBeVisible();

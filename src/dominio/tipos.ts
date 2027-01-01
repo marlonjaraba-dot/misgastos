@@ -221,7 +221,7 @@ export interface Ajustes {
   /** Día en que empieza el mes del presupuesto, de 1 a 31. */
   diaInicioMes: number;
   /** Puesta en marcha: por dónde va y qué atajos ya se agregaron. No existe si nunca se abrió. */
-  guia?: { paso: 'avisos' | 'final' | 'lista'; atajos: string[] };
+  guia?: { paso: 'avisos' | 'rapido' | 'final' | 'lista'; atajos: string[] };
   /** Cómo trae los movimientos el botón «Importar movimientos». No existe hasta que se elige la primera vez. */
   importar?: 'archivo' | 'atajo';
 }

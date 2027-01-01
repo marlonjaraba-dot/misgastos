@@ -13,6 +13,7 @@ import { avisar, cerrarAviso } from '../ui/avisos';
 import { CampoMonto, Encabezado } from '../ui/basicos';
 import { IconoCuenta } from '../ui/iconos';
 import { ir } from '../ui/ruta';
+import { PasosRapido } from './Rapido';
 
 type Guia = NonNullable<Ajustes['guia']>;
 /** Todo en un solo cambio: si el iPhone cierra la app, sigue justo donde iba. */
@@ -21,10 +22,12 @@ const guardarGuia = (paso: Guia['paso'], atajos: string[], cambios: Cambio[] = [
   return aplicar([...cambios, { almacen: 'ajustes', antes: ajustes, despues: { ...ajustes, guia: { paso, atajos } } }]);
 };
 
+const PASOS = [1, 2, 3, 4];
+
 function Paso({ n, titulo, ayuda, children }: { n?: number; titulo: string; ayuda?: string; children: ComponentChildren }) {
   return (
     <main class="pantalla guia">
-      {n && <p class="guia-paso" aria-label={`Paso ${n} de 3`}>{[1, 2, 3].map((i) => <i key={i} class={i <= n ? 'va' : ''} />)}</p>}
+      {n && <p class="guia-paso" aria-label={`Paso ${n} de ${PASOS.length}`}>{PASOS.map((i) => <i key={i} class={i <= n ? 'va' : ''} />)}</p>}
       <h1>{titulo}</h1>
       {ayuda && <p class="guia-ayuda">{ayuda}</p>}
       {children}
@@ -32,11 +35,11 @@ function Paso({ n, titulo, ayuda, children }: { n?: number; titulo: string; ayud
   );
 }
 
-/** Puesta en marcha: tres preguntas y listo. Se puede dejar a medias y volver a abrir desde Más. */
+/** Puesta en marcha: las cuentas, lo que hay en ellas y los dos atajos. Se puede dejar a medias y volver a abrir desde Más. */
 export function Empezar() {
   const datos = useDatos();
   const guardado = datos.ajustes.guia?.paso;
-  const [inicio, setInicio] = useState<'cuentas' | 'saldos' | null>(guardado === 'avisos' || guardado === 'final' ? null : 'cuentas');
+  const [inicio, setInicio] = useState<'cuentas' | 'saldos' | null>(!guardado || guardado === 'lista' ? 'cuentas' : null);
   const paso = inicio ?? guardado;
   const [elegidos, setElegidos] = useState<Banco[]>([]);
   const [saldos, setSaldos] = useState<Partial<Record<Banco | 'efectivo', Centavos>>>({});
@@ -48,12 +51,12 @@ export function Empezar() {
 
   const arriba = () => { cerrarAviso(); scrollTo(0, 0); };
   const pasar = (p: 'cuentas' | 'saldos') => { setInicio(p); arriba(); };
-  const seguirA = async (p: 'avisos' | 'final', cambios?: Cambio[]) => { if (await guardarGuia(p, hechos, cambios)) { setInicio(null); arriba(); } };
+  const seguirA = async (p: 'avisos' | 'rapido' | 'final', cambios?: Cambio[]) => { if (await guardarGuia(p, hechos, cambios)) { setInicio(null); arriba(); } };
   const terminar = async () => { if (await guardarGuia('lista', hechos)) ir(''); };
   const guardarCuentas = () => {
     const nuevas = crearCuentas(elegidos, saldos, datosActuales());
     const cuentas = conCambios(datosActuales(), nuevas).cuentas;
-    return seguirA(avisosNecesarios(cuentas, false).length ? 'avisos' : 'final', nuevas);
+    return seguirA(avisosNecesarios(cuentas, false).length ? 'avisos' : 'rapido', nuevas);
   };
 
   if (paso === 'cuentas') {
@@ -125,6 +128,18 @@ export function Empezar() {
               {hecho ? 'Volver a agregarlo' : <><Plus size={22} strokeWidth={2.75} /> Agregar</>}
             </a>
           )}
+          <button type="button" class={hecho ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('rapido')}>{hecho ? 'Ya terminé' : 'Seguir sin esto'}</button>
+        </div>
+      </Paso>
+    );
+  }
+
+  if (paso === 'rapido') {
+    const hecho = hechos.includes('gasto');
+    return (
+      <Paso n={4} titulo="Anotar sin abrir la app">
+        <PasosRapido guiado />
+        <div class="guia-pie">
           <button type="button" class={hecho ? 'boton principal ancho' : 'enlace'} onClick={() => seguirA('final')}>{hecho ? 'Ya terminé' : 'Seguir sin esto'}</button>
         </div>
       </Paso>
@@ -137,7 +152,7 @@ export function Empezar() {
         <li><span class="guia-mas" aria-hidden="true"><Plus size={24} strokeWidth={2.75} /></span><span>Para anotar un gasto, toca el <strong>botón amarillo</strong>.</span></li>
         {hechos.length > 0 && (
           <>
-            <li><BellRing size={28} aria-hidden="true" /><span>Cuando el iPhone anote un pago, avisa <strong>«Guardado en MisGastos»</strong>.</span></li>
+            <li><BellRing size={28} aria-hidden="true" /><span>Cuando se anote un movimiento, el iPhone avisa <strong>«Guardado en MisGastos»</strong>.</span></li>
             <li><Download size={28} aria-hidden="true" /><span>Después de ese aviso, toca <strong>Importar movimientos</strong> en Inicio para traerlo.</span></li>
             <li><ShieldCheck size={28} aria-hidden="true" /><span>Si el iPhone pide permiso para Atajos, toca <strong>Permitir siempre</strong>.</span></li>
           </>
@@ -145,7 +160,6 @@ export function Empezar() {
       </ul>
       <div class="guia-pie">
         <button type="button" class="boton principal ancho" onClick={terminar}>Empezar</button>
-        <button type="button" class="enlace" onClick={async () => { if (await guardarGuia('lista', hechos)) ir('rapido'); }}>Anotar sin abrir la app</button>
       </div>
     </Paso>
   );

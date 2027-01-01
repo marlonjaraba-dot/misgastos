@@ -2,7 +2,7 @@
 
 Con esta guía, tu iPhone guarda cada pago de Apple Pay y cada SMS del banco en un archivo de tu iCloud Drive, y te pregunta a qué corresponde. MisGastos lee ese archivo cuando tocas **Importar movimientos**.
 
-**Lo más corto es hacerlo desde la app:** abre **Más → Configuración → Configurar paso a paso**. Elige tus bancos y agrega un solo atajo, que sirve para todo. No necesitas el resto de esta guía.
+**Lo más corto es hacerlo desde la app:** abre **Más → Configuración → Configurar paso a paso**. Elige tus bancos y agrega dos atajos: **MisGastos**, que guarda solo todos los avisos, y **Nuevo movimiento**, para anotar tú sin abrir la app. No necesitas el resto de esta guía.
 
 Lo que sigue es para quien prefiere crear los atajos a mano, acción por acción, o quiere revisar qué hacen. Si ya hiciste [la prueba de la fase 0](fase-0-atajos.md), puedes partir de los que tienes.
 
@@ -412,7 +412,7 @@ Si el enlace se pone en la app, en `ENLACES` de `src/dominio/textosAtajos.ts`, *
 
 El atajo **Nuevo movimiento** te pregunta, uno por uno, si fue gasto o ingreso, cuánto, la categoría, si fue en efectivo o en qué cuenta, y dónde o con quién. No abre MisGastos: guarda la respuesta en el mismo archivo, con la fecha y la hora de ese momento.
 
-En MisGastos, abre **Más → Configuración → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Esa pantalla tiene los tres pasos:
+**Configurar paso a paso** lo incluye al final. Para agregarlo aparte, abre **Más → Configuración → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Son tres pasos:
 
 1. **Guarda tus listas.** Es el archivo de la sección 1. El efectivo sale de primero entre las cuentas.
 2. **Agrega el atajo.** Se copia el texto: pégalo en Atajos. Ejecútalo una vez y acepta los permisos que pida.

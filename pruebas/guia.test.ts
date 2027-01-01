@@ -14,6 +14,7 @@ describe('puesta en marcha', () => {
     // Quien ya tenía cuentas antes de esta versión no la ve.
     expect(guiaAbierta(lista)).toBe(false);
     expect(guiaAbierta(con(lista, { paso: 'avisos', atajos: [] }))).toBe(true);
+    expect(guiaAbierta(con(lista, { paso: 'rapido', atajos: [] }))).toBe(true);
     expect(guiaAbierta(con(lista, { paso: 'lista', atajos: ['todo'] }))).toBe(false);
     expect(guiaAbierta(con(d, { paso: 'lista', atajos: [] }))).toBe(false);
   });

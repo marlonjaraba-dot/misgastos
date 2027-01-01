@@ -26,9 +26,9 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 ## Primeros pasos
 
-La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas un atajo para que los pagos se anoten solos. Todo se puede saltar, y vuelve a abrirse en **Más → Configuración → Configurar paso a paso**.
+La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas dos atajos: **MisGastos**, para que los pagos se anoten solos, y **Nuevo movimiento**, para registrar gastos e ingresos desde el Centro de control, también en efectivo, y crear categorías. Todo se puede saltar, y vuelve a abrirse en **Más → Configuración → Configurar paso a paso**.
 
-**Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto. Al final de la configuración, **Anotar sin abrir la app** le deja listo el atajo **Nuevo movimiento**, para registrar gastos e ingresos, también en efectivo, y crear categorías desde el Centro de control.
+**Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto.
 
 Después:
 
