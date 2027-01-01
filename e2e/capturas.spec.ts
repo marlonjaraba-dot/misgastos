@@ -68,6 +68,8 @@ for (const tema of ['light', 'dark'] as const) {
     await foto('14-copias');
     await page.goto('/misgastos/#/mas');
     await foto('15-mas');
+    await page.goto('/misgastos/#/configuracion');
+    await foto('15b-configuracion');
     await page.goto('/misgastos/#/instalar');
     await foto('16-instalar');
   });

@@ -403,7 +403,7 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 .estado.alerta { background: var(--alerta-fondo); color: var(--alerta); }
 .estado.alerta span { color: inherit; }
 .texto-grupo { padding: 16px; gap: 10px; justify-items: start; }
-.texto-grupo > * + * { border: 0; }
+.grupo.texto-grupo > * + * { border: 0; }
 .texto-grupo svg { color: var(--azul); }
 .texto-grupo .boton { background: var(--fondo); }
 .bien { color: var(--entra); }

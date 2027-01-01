@@ -26,7 +26,7 @@ App personal de gastos e ingresos para iPhone. Se instala desde Safari, funciona
 
 ## Primeros pasos
 
-La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas un atajo para que los pagos se anoten solos. Todo se puede saltar, y vuelve a abrirse en **Más → Configurar paso a paso**.
+La primera vez, la app te lleva paso a paso: eliges tus bancos, escribes cuánto tienes y agregas un atajo para que los pagos se anoten solos. Todo se puede saltar, y vuelve a abrirse en **Más → Configuración → Configurar paso a paso**.
 
 **Para dársela a otra persona**, toca **Más → Compartir MisGastos**. Manda solo el enlace, sin tus datos. En su iPhone, el enlace le muestra cómo instalarla y la app hace el resto. Al final de la configuración, **Anotar sin abrir la app** le deja listo el atajo **Nuevo movimiento**, para registrar gastos e ingresos, también en efectivo, y crear categorías desde el Centro de control.
 
@@ -128,13 +128,13 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 
 ## Copias de seguridad
 
-**Guardar:** Más → Copias de seguridad → **Preparar copia** → **Guardar archivo** → **Guardar en Archivos** → iCloud Drive.
+**Guardar:** Más → Configuración → Copias de seguridad → **Preparar copia** → **Guardar archivo** → **Guardar en Archivos** → iCloud Drive.
 
 - **Proteger con contraseña** viene activado: el archivo se cifra (AES-256). Si olvidas la contraseña, esa copia no se puede recuperar, así que guárdala en la app Contraseñas del iPhone.
 - Si lo apagas, cualquiera que tenga el archivo puede leerlo. El Excel y el CSV nunca llevan contraseña.
 - La app avisa en Inicio cuando pasan más de 14 días sin copia.
 
-**Restaurar:** Más → Copias de seguridad → **Elegir archivo de copia**. Verás qué hay ahora y qué hay en la copia. Nada cambia hasta que toques **Reemplazar todo**, y puedes deshacerlo durante unos segundos.
+**Restaurar:** Más → Configuración → Copias de seguridad → **Elegir archivo de copia**. Verás qué hay ahora y qué hay en la copia. Nada cambia hasta que toques **Reemplazar todo**, y puedes deshacerlo durante unos segundos.
 
 **CSV:** se abre en Numbers o Excel. No sirve para restaurar.
 
@@ -148,6 +148,10 @@ En **Estadísticas**, la tarjeta del bombillo abre lo que la app encontró en tu
 - Abre en **Extractos** solo los PDF que descargues de tu banco.
 - Al publicar, las acciones de GitHub van fijas a un commit y los paquetes se instalan sin ejecutar sus scripts.
 
+## Reportar un problema o una idea
+
+**Más → Reportar un problema o idea.** Se escribe qué pasó, se toca **Enviar** y se elige WhatsApp o Mensajes. Lo recibe solo la persona que se elija: la app no tiene servidor ni guarda ningún contacto. Junto al texto va la versión y si los atajos y la importación están en uso, nunca montos, cuentas ni movimientos.
+
 ## Exportar un extracto a Excel
 
 **Más → Exportar a Excel.** Elige el período (este mes, el anterior, tres meses, el año, todo o tus fechas) y una cuenta o todas. Toca **Crear Excel** y guárdalo o compártelo.
@@ -159,15 +163,15 @@ Los saldos se calculan hacia atrás desde el de hoy con lo anotado en la app. En
 
 ## Automatizaciones de Atajos
 
-Lo más corto es **Más → Configurar paso a paso**, que usa un solo atajo. La guía completa está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto o un ingreso desde el Centro de control.
+Lo más corto es **Más → Configuración → Configurar paso a paso**, que usa un solo atajo. La guía completa está en [docs/atajos.md](docs/atajos.md), acción por acción: SMS, Apple Pay, avisos de BBVA y Nequi, lista de categorías, cómo vaciar el archivo y cómo anotar un gasto o un ingreso desde el Centro de control.
 
 Una app web no puede leer SMS ni pagos de Apple Pay, y Atajos no puede escribir en ella. Por eso Atajos guarda líneas en un archivo de iCloud Drive y la app las importa cuando tú lo pides:
 
 1. Llega un SMS o pagas con Apple Pay. Atajos guarda el movimiento y avisa «Guardado en MisGastos». Si lo prefieres, también pregunta «¿A qué corresponde?».
-2. En Inicio, toca **Importar movimientos** y después tu archivo `misgastos-movimientos.txt`. La app importa lo nuevo, omite los repetidos y te lleva a lo que falta por clasificar. Si prefieres copiar y pegar con un atajo, cámbialo en **Más → Atajos y SMS**.
+2. En Inicio, toca **Importar movimientos** y después tu archivo `misgastos-movimientos.txt`. La app importa lo nuevo, omite los repetidos y te lleva a lo que falta por clasificar. Si prefieres copiar y pegar con un atajo, cámbialo en **Más → Configuración → Atajos y SMS**.
 3. Clasifica, corrige, divide, marca como transferencia propia o descarta lo que quede pendiente. Hasta entonces no cuenta en tus totales.
 
-**Bancos.** La app entiende frases comunes de SMS bancarios, incluidos formatos de Bancolombia, Nequi, Nu y DaviPlata publicados por otros proyectos. Si tu banco escribe distinto, pega un mensaje en **Más → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.
+**Bancos.** La app entiende frases comunes de SMS bancarios, incluidos formatos de Bancolombia, Nequi, Nu y DaviPlata publicados por otros proyectos. Si tu banco escribe distinto, pega un mensaje en **Más → Configuración → Atajos y SMS → Probar un SMS** y enséñale la frase. Los SMS se leen en el teléfono, sin abrir enlaces, y los números largos se ocultan. Un SMS no confirma que el dinero haya llegado.
 
 ## Publicar
 

@@ -10,18 +10,22 @@ export const enlaceApp = (): string => location.origin + location.pathname;
 
 export const copiarEnlace = (): Promise<boolean> => navigator.clipboard.writeText(enlaceApp()).then(() => true, () => false);
 
-/** Manda el enlace de la app por WhatsApp, Mensajes o lo que elija. No lleva ningún dato. */
-export async function compartirApp(): Promise<'compartido' | 'copiado' | 'fallo'> {
+/** Abre el menú de compartir del iPhone. Si no existe, copia el texto. */
+export async function compartir(que: ShareData, copia: string): Promise<'compartido' | 'cancelado' | 'copiado' | 'fallo'> {
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'MisGastos', text: 'MisGastos te muestra en qué se va la plata. Ábrela en tu iPhone y sigue los pasos:', url: enlaceApp() });
+      await navigator.share(que);
       return 'compartido';
     } catch (error) {
-      if ((error as DOMException).name === 'AbortError') return 'compartido';
+      if ((error as DOMException).name === 'AbortError') return 'cancelado';
     }
   }
-  return await copiarEnlace() ? 'copiado' : 'fallo';
+  return navigator.clipboard.writeText(copia).then(() => 'copiado' as const, () => 'fallo' as const);
 }
+
+/** Manda el enlace de la app por WhatsApp, Mensajes o lo que elija. No lleva ningún dato. */
+export const compartirApp = () =>
+  compartir({ title: 'MisGastos', text: 'MisGastos te muestra en qué se va la plata. Ábrela en tu iPhone y sigue los pasos:', url: enlaceApp() }, enlaceApp());
 
 /** Abre la hoja de compartir del iPhone ("Guardar en Archivos"). Si no existe, descarga el archivo. */
 export async function entregarArchivo(archivo: File): Promise<'entregado' | 'cancelado'> {

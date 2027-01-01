@@ -60,7 +60,7 @@ export function Copias() {
 
   return (
     <main class="pantalla">
-      <Encabezado titulo="Copias de seguridad" atras="mas" />
+      <Encabezado titulo="Copias de seguridad" atras="configuracion" />
       <p class={`estado ${dias > DIAS_AVISO_COPIA ? 'alerta' : ''}`}>
         {ultimaCopia
           ? <><strong>Última copia: {fechaLarga(enBogota(new Date(ultimaCopia)).fecha)}</strong><span>{dias === 0 ? 'Hoy' : dias === 1 ? 'Hace 1 día' : `Hace ${dias} días`}</span></>

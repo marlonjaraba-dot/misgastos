@@ -55,7 +55,7 @@ export function Atajos() {
   const cambio = categoriasDesactualizadas(datos);
   return (
     <main class="pantalla">
-      <Encabezado titulo="Atajos y SMS" atras="mas" />
+      <Encabezado titulo="Atajos y SMS" atras="configuracion" />
       <p class="ayuda">Atajos guarda tus pagos de Apple Pay, los avisos del banco y lo que anotes desde el Centro de control en un archivo de tu iCloud Drive. MisGastos los trae cuando tocas Importar movimientos.</p>
       <div class="grupo">
         <a class="fila menu" href="#/empezar">

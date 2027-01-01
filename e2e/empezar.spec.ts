@@ -107,7 +107,8 @@ test('se puede saltar todo y volver a abrirla desde Más', async ({ page }) => {
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.getByText('Llevas gastado')).toBeVisible();
   await page.goto('/misgastos/#/mas');
-  await foto(page, '76-mas');
+  await page.getByRole('link', { name: /^Configuración/ }).click();
+  await foto(page, '76-configuracion');
   await page.getByRole('link', { name: /Configurar paso a paso/ }).click();
   await page.getByRole('button', { name: 'BBVA' }).click();
   await page.getByRole('button', { name: 'Seguir' }).click();
@@ -141,4 +142,31 @@ test('compartir manda solo el enlace', async ({ page }) => {
   await page.goto('/misgastos/#/mas');
   await page.getByRole('button', { name: /Compartir MisGastos/ }).click();
   expect(await page.evaluate(() => (window as { enviado?: ShareData }).enviado?.url)).toBe('http://localhost:4179/misgastos/');
+});
+
+test('reportar un problema: se escribe, se revisa qué va y se manda por el menú de compartir', async ({ page }) => {
+  await comoInstalada(page);
+  await page.addInitScript(() => {
+    const w = window as { enviado?: ShareData; cancelar?: boolean };
+    navigator.share = async (d) => { if (w.cancelar) throw new DOMException('', 'AbortError'); w.enviado = d; };
+  });
+  await page.goto('/misgastos/#/mas');
+  await page.getByRole('link', { name: /Reportar un problema o idea/ }).click();
+  await expect(page.locator('h1')).toHaveText('Reportar');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Escribe qué pasó.');
+  const mensaje = page.getByLabel('Mensaje');
+  await mensaje.fill('Toqué importar y no pasó nada');
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/76-reportar.png' });
+  // Si se arrepiente en el menú de compartir, no pierde lo escrito.
+  await page.evaluate(() => { (window as { cancelar?: boolean }).cancelar = true; });
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(mensaje).toHaveValue('Toqué importar y no pasó nada');
+  await page.evaluate(() => { (window as { cancelar?: boolean }).cancelar = false; });
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText('Si tienes una captura, mándala en el mismo chat.')).toBeVisible();
+  await expect(page.locator('h1')).toHaveText('Más');
+  const enviado = await page.evaluate(() => (window as { enviado?: ShareData }).enviado);
+  expect(Object.keys(enviado!)).toEqual(['text']);
+  expect(enviado!.text).toMatch(/^Problema en MisGastos\n\nToqué importar y no pasó nada\n\nVersión \d+\.\d+\.\d+, instalada\n/);
 });

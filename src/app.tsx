@@ -15,9 +15,10 @@ import { Categorias } from './pantallas/Categorias';
 import { Copias } from './pantallas/Copias';
 import { Exportar } from './pantallas/Exportar';
 import { Empezar, Instalar } from './pantallas/Empezar';
-import { Mas } from './pantallas/Mas';
+import { Configuracion, Mas } from './pantallas/Mas';
 import { Presupuestos } from './pantallas/Presupuestos';
 import { Rapido } from './pantallas/Rapido';
+import { Reportar } from './pantallas/Reportar';
 import { Recurrentes } from './pantallas/Recurrentes';
 import { Estadisticas } from './pantallas/Estadisticas';
 import { Etiquetas } from './pantallas/Etiquetas';
@@ -48,8 +49,10 @@ function Pantalla({ partes: [seccion, id], consulta, guiando, sinInstalar }: Rut
     case 'pendiente': return <Clasificar key={id} id={id ?? ''} />;
     case 'atajos': return <Atajos />;
     case 'rapido': return <Rapido />;
+    case 'reportar': return <Reportar idea={consulta.get('idea')} />;
     case 'probar-sms': return <ProbarSms />;
     case 'mas': return <Mas />;
+    case 'configuracion': return <Configuracion />;
     case 'instalar': return <Instalar />;
     case 'empezar': return <Empezar />;
     case 'nuevo': return <Formulario key="nuevo" consulta={consulta} />;
@@ -62,7 +65,7 @@ const PESTANAS: Array<{ ruta: string; texto: string; icono: ComponentType<{ size
   { ruta: '', texto: 'Inicio', icono: CasaLlena, secciones: [undefined, 'instalar', 'pendientes', 'presupuesto', 'estadisticas', 'hallazgos'] },
   { ruta: 'movimientos', texto: 'Movimientos', icono: List, secciones: ['movimientos'] },
   { ruta: 'cuentas', texto: 'Cuentas', icono: TarjetaLlena, secciones: ['cuentas', 'cuenta', 'tarjetas'] },
-  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'probar-sms'] },
+  { ruta: 'mas', texto: 'Más', icono: Menu, secciones: ['mas', 'configuracion', 'recurrentes', 'etiquetas', 'categorias', 'extractos', 'exportar', 'copias', 'atajos', 'rapido', 'reportar', 'probar-sms'] },
 ];
 
 export function App() {

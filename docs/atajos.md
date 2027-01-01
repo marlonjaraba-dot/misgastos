@@ -2,7 +2,7 @@
 
 Con esta guía, tu iPhone guarda cada pago de Apple Pay y cada SMS del banco en un archivo de tu iCloud Drive, y te pregunta a qué corresponde. MisGastos lee ese archivo cuando tocas **Importar movimientos**.
 
-**Lo más corto es hacerlo desde la app:** abre **Más → Configurar paso a paso**. Elige tus bancos y agrega un solo atajo, que sirve para todo. No necesitas el resto de esta guía.
+**Lo más corto es hacerlo desde la app:** abre **Más → Configuración → Configurar paso a paso**. Elige tus bancos y agrega un solo atajo, que sirve para todo. No necesitas el resto de esta guía.
 
 Lo que sigue es para quien prefiere crear los atajos a mano, acción por acción, o quiere revisar qué hacen. Si ya hiciste [la prueba de la fase 0](fase-0-atajos.md), puedes partir de los que tienes.
 
@@ -15,7 +15,7 @@ Lo que sigue es para quien prefiere crear los atajos a mano, acción por acción
 
 Atajos pregunta con las mismas listas de la app.
 
-1. En MisGastos, abre **Más → Atajos y SMS → Preparar archivo de categorías**.
+1. En MisGastos, abre **Más → Configuración → Atajos y SMS → Preparar archivo de categorías**.
 2. Toca **Guardar archivo → Guardar en Archivos**.
 3. Elige **iCloud Drive → Atajos** (o **Shortcuts**) y guarda. No cambies el nombre: `misgastos-categorias.json`.
 
@@ -140,7 +140,7 @@ La app de BBVA avisa de las compras, de los envíos con llave y del pago de la t
 
 **Antes:** en la app de BBVA, revisa que las notificaciones de tus movimientos estén activadas. En **Configuración → Apps → BBVA → Notificaciones** del iPhone, permítelas.
 
-1. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Avisos de BBVA** y pega el texto en Atajos.
+1. En MisGastos, abre **Más → Configuración → Atajos y SMS → Crear los atajos → Avisos de BBVA** y pega el texto en Atajos.
 2. Revisa el disparador **Notificación** 🍏: la app **BBVA** y los textos `exitosa`, `exitoso`, `Gracias por tu pago` (el de la tarjeta de crédito) y `recibiste`. Atajos puede crear una automatización por cada uno. No lo dejes sin texto: guardaría también los códigos y la publicidad.
 3. En cada una, enciende **Automatización**. Si arriba dice «Configura "Título"» o «Configura "Subtítulo"», no se ejecuta: hay una línea vacía. Quítala con **⊖**. Si la vacía es **Título** y no tiene ese botón, toca la palabra **Título**, cámbiala por **Mensaje** y escribe ahí el texto; después quita la otra línea de **Mensaje**, que queda repetida. Al guardar, el atajo muestra **«Guardado en MisGastos»**. Después, en **ⓘ → Privacidad**, permite ejecutarlo con el iPhone bloqueado.
 4. Espera el siguiente movimiento e importa.
@@ -217,11 +217,11 @@ Si pasas dinero entre dos bancos tuyos, la app te pregunta si fue entre tus cuen
 
 El iPhone no deja que una app web abra un archivo por su cuenta: siempre pide un toque tuyo. Por eso **Importar movimientos** abre Archivos y tú tocas `misgastos-movimientos.txt`, en **iCloud Drive → Atajos**. Se importa de una vez y te lleva a lo que falta por clasificar. Archivos suele abrirse en la última carpeta que usaste ⚠️.
 
-La otra forma es **copiar y pegar**. La eliges en **Más → Atajos y SMS → Al importar movimientos**. El botón ejecuta el atajo, vuelves a MisGastos y tocas **Pegar movimientos** y después el globo **Pegar**. Ese globo es un permiso del iPhone y ninguna app web puede quitarlo. Copiar reemplaza lo que tenías en el portapapeles.
+La otra forma es **copiar y pegar**. La eliges en **Más → Configuración → Atajos y SMS → Al importar movimientos**. El botón ejecuta el atajo, vuelves a MisGastos y tocas **Pegar movimientos** y después el globo **Pegar**. Ese globo es un permiso del iPhone y ninguna app web puede quitarlo. Copiar reemplaza lo que tenías en el portapapeles.
 
 El atajo único **MisGastos** ya sabe copiar. Si creaste los atajos por separado, necesitas uno más, llamado exactamente **Copiar movimientos**:
 
-- Con Apple Intelligence 🍏, toca **Más → Atajos y SMS → Crear los atajos → Copiar movimientos** y pega el texto en Atajos.
+- Con Apple Intelligence 🍏, toca **Más → Configuración → Atajos y SMS → Crear los atajos → Copiar movimientos** y pega el texto en Atajos.
 - Sin Apple Intelligence, créalo con tres acciones: «Obtener archivo», con la ruta `misgastos-movimientos.txt`; «Obtener texto de la entrada», y «Copiar al portapapeles». En las opciones de la última, activa **Solo local** para que no pase a tus otros equipos ⚠️.
 
 ### Saber si se guardó
@@ -241,7 +241,7 @@ Si el pago o el SMS trae el comercio, la app le pone su etiqueta al clasificarlo
 No es obligatorio, porque importar dos veces no duplica nada. Hazlo cada uno o dos meses.
 
 1. Importa el archivo en MisGastos.
-2. Haz una copia en **Más → Copias de seguridad**.
+2. Haz una copia en **Más → Configuración → Copias de seguridad**.
 3. Importa otra vez. Debe decir que no hay nada nuevo.
 4. En **Archivos → iCloud Drive → Atajos**, mantén presionado `misgastos-movimientos.txt` y toca **Eliminar**.
 
@@ -251,7 +251,7 @@ No borres `misgastos-categorias.json`.
 
 ## 7. Crear los atajos con una descripción
 
-Solo con Apple Intelligence e iOS 27 🍏. En MisGastos, abre **Más → Atajos y SMS → Crear los atajos** y toca el que quieras: se copia su texto y se abre Atajos en un atajo nuevo 🍏. Pégalo y compara el resultado con las acciones de arriba, porque puede cambiar detalles.
+Solo con Apple Intelligence e iOS 27 🍏. En MisGastos, abre **Más → Configuración → Atajos y SMS → Crear los atajos** y toca el que quieras: se copia su texto y se abre Atajos en un atajo nuevo 🍏. Pégalo y compara el resultado con las acciones de arriba, porque puede cambiar detalles.
 
 Incluye la pregunta de la categoría solo si activas **Preguntar la categoría**. Para eso necesitas el archivo de la sección 1.
 
@@ -412,7 +412,7 @@ Si el enlace se pone en la app, en `ENLACES` de `src/dominio/textosAtajos.ts`, *
 
 El atajo **Nuevo movimiento** te pregunta, uno por uno, si fue gasto o ingreso, cuánto, la categoría, si fue en efectivo o en qué cuenta, y dónde o con quién. No abre MisGastos: guarda la respuesta en el mismo archivo, con la fecha y la hora de ese momento.
 
-En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Esa pantalla tiene los tres pasos:
+En MisGastos, abre **Más → Configuración → Atajos y SMS → Crear los atajos → Nuevo movimiento**. Esa pantalla tiene los tres pasos:
 
 1. **Guarda tus listas.** Es el archivo de la sección 1. El efectivo sale de primero entre las cuentas.
 2. **Agrega el atajo.** Se copia el texto: pégalo en Atajos. Ejecútalo una vez y acepta los permisos que pida.
@@ -420,7 +420,7 @@ En MisGastos, abre **Más → Atajos y SMS → Crear los atajos → Nuevo movimi
 
 La próxima vez que importes, el movimiento entra completo: con su categoría y su cuenta. Un gasto lleva además el 4x1000 si esa cuenta lo cobra; un ingreso nunca. Si falta un dato, queda en **Por clasificar**. Si además llega el SMS de ese movimiento, la app te pregunta si son el mismo.
 
-- **Para crear una categoría**, elige **+ Crear categoría** y escribe el nombre. La app la crea al importar, con un ícono genérico que puedes cambiar en **Más → Categorías**. Después guarda otra vez tus listas, para que también salga en el atajo.
+- **Para crear una categoría**, elige **+ Crear categoría** y escribe el nombre. La app la crea al importar, con un ícono genérico que puedes cambiar en **Más → Configuración → Categorías**. Después guarda otra vez tus listas, para que también salga en el atajo.
 - **Si tenías «Nuevo gasto»**, de una versión anterior a la 2.11, sigue funcionando, pero solo anota gastos. Agrega el nuevo, pruébalo y borra el anterior.
 - Con el iPhone bloqueado puede pedirte Face ID antes de preguntar ⚠️.
 - El mismo atajo sirve en el **botón de acción**, en la pantalla de inicio o con «Oye Siri, Nuevo movimiento» ⚠️.
@@ -434,12 +434,12 @@ La próxima vez que importes, el movimiento entra completo: con su categoría y 
 | «Error de conversión» o «no pudo convertir de Texto a Diccionario» | Lo creó una versión anterior a la 2.9.6. Actualiza la app, vuelve a agregar el atajo y borra el que falla. Ese aviso no se guardó: anótalo a mano |
 | «Llegó un aviso, pero sin texto» | El atajo trató el SMS como una notificación. En la acción **Texto** que tiene `:` y `.`, agrega al final un punto, un espacio y **Entrada del atajo**. O actualiza la app y vuelve a agregar el atajo |
 | «El archivo no existe» al importar | Todavía no se ha guardado ningún movimiento: el archivo se crea con el primero. Toca **OK** y espera al próximo aviso. Desde la versión 2.11.1, el atajo nuevo ya no muestra ese error |
-| **Importar movimientos** abre la app Atajos y se queda ahí | Está elegido copiar y pegar. En **Más → Atajos y SMS → Al importar movimientos**, toca **Tocar el archivo** |
+| **Importar movimientos** abre la app Atajos y se queda ahí | Está elegido copiar y pegar. En **Más → Configuración → Atajos y SMS → Al importar movimientos**, toca **Tocar el archivo** |
 | La app no encuentra nada en el archivo | Elegiste otro archivo, o la automatización está desactivada |
 | «Configura "Título"» o «Configura "Subtítulo"» para activar esta automatización | Hay un filtro vacío. Toca **⊖** en esa línea, o mira la sección 2E si no tiene ese botón |
 | La pregunta sale vacía o da error | Falta `misgastos-categorias.json` en la carpeta **Atajos**, o tiene otro nombre |
 | Todo queda por clasificar aunque respondiste | En la acción 10, `id` debe usar el mismo **Texto** que la acción 4 |
-| «No entendí este mensaje» | Pega el SMS en **Más → Atajos y SMS → Probar un SMS** y ajusta la frase |
+| «No entendí este mensaje» | Pega el SMS en **Más → Configuración → Atajos y SMS → Probar un SMS** y ajusta la frase |
 | Una línea no se entiende | El archivo quedó cortado o con otro texto. Actualiza la app e importa otra vez: si ahora la entiende, reemplaza la anterior. Si no, decide tú |
 | «Apple Pay avisó de un pago, pero sin datos» | Ejecutaste el atajo a mano, o `monto`, `comercio` y `tarjeta` no salen de **Entrada del atajo** (acción 2 de la sección 3). También puede pasar de vez en cuando con pagos reales ⚠️: completa los datos a mano |
 | Un pago rechazado aparece | Atajos también avisa de esos ⚠️. Descártalo |

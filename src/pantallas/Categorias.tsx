@@ -25,7 +25,7 @@ export function Categorias() {
   );
   return (
     <main class="pantalla">
-      <Encabezado titulo="Categorías" atras="mas" />
+      <Encabezado titulo="Categorías" atras="configuracion" />
       {categoriasDesactualizadas(datos) && <p class="ayuda">Atajos todavía usa la lista anterior. <a href="#/atajos">Actualizarla</a></p>}
       <Segmentado etiqueta="Tipo de categoría" valor={tipo} onCambio={(t) => { tipoGuardado = t; setTipo(t); }}
         opciones={[{ valor: 'gasto', texto: 'Gastos' }, { valor: 'ingreso', texto: 'Ingresos' }]} />

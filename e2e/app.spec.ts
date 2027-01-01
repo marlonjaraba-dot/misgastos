@@ -424,9 +424,9 @@ test('avisa si pasan más de 14 días sin copia', async ({ page }) => {
 const RUTAS: Array<[ruta: string, titulo: string, abrir?: string[]]> = [
   ['', 'MisGastos'], ['movimientos', 'Movimientos', ['Filtros']], ['cuentas', 'Cuentas', ['Agregar cuenta']], ['tarjetas', 'Cuentas', ['Agregar tarjeta']],
   ['cuenta/credito', 'Tarjeta Ejemplo', ['Ajustar saldo']], ['categorias', 'Categorías', ['Nueva categoría']],
-  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
+  ['copias', 'Copias de seguridad', ['Preparar copia']], ['mas', 'Más'], ['configuracion', 'Configuración'], ['exportar', 'Exportar a Excel', ['Crear Excel']], ['empezar', '¿Dónde tienes tu plata?'], ['instalar', 'Instalar en el iPhone'],
   ['pendientes', 'Por clasificar', ['Importar movimientos']], ['pendiente/prueba-2', 'Clasificar', ['Dividir en varias categorías', 'Otra parte', 'Es entre mis cuentas']],
-  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['rapido', 'Anotar sin abrir la app'], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
+  ['pendiente/prueba-6', 'Clasificar'], ['atajos', 'Atajos y SMS', ['Agregar banco']], ['rapido', 'Anotar sin abrir la app'], ['reportar', 'Reportar', ['Una idea', 'Enviar']], ['probar-sms', 'Probar un SMS', ['Ejemplo inventado', 'Ajustar la frase']],
   ['nuevo', 'Nuevo movimiento', ['Listo', 'Ver todas', 'Gasto fijo, nota, comisión o 4x1000', 'Transferir', 'Otro', 'Elegir gasto']],
   ['presupuesto', 'Presupuesto', ['Agregar categoría']], ['recurrentes', 'Recurrentes', ['Agregar recurrente']],
   ['estadisticas', 'Estadísticas', ['Meses', 'Comercio', 'Etiqueta', 'Mes anterior', 'Tarjeta', 'Ingresos']],
@@ -493,6 +493,38 @@ test('la hora se guarda, se corrige y ordena los movimientos del día', async ({
   const orden = (await filas.allInnerTexts()).filter((t) => /Tienda Ficticia|Café Ficticio/.test(t));
   expect(orden[0]).toContain('Café Ficticio');
   if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/35-lista-hora.png' });
+});
+
+test('Más: lo de configurar está aparte y el buscador encuentra cualquier opción', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/misgastos/#/mas');
+  const buscar = page.getByLabel('Buscar una opción');
+  const resultados = page.getByRole('navigation', { name: 'Resultados' });
+  for (const nombre of [/Atajos y SMS/, /Categorías Nombre/, /Copias de seguridad/, /Configurar paso a paso/]) await expect(page.getByRole('link', { name: nombre })).toHaveCount(0);
+  await buscar.fill('respaldo');
+  await expect(resultados.getByRole('link')).toHaveCount(1);
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/78-buscar.png' });
+  await resultados.getByRole('link', { name: /Copias de seguridad/ }).click();
+  await expect(page.locator('h1')).toHaveText('Copias de seguridad');
+
+  // Si no existe, no deja a nadie en un callejón: se busca en los movimientos o se pide.
+  await page.goBack();
+  await buscar.fill('Café & té');
+  await expect(page.getByText('No hay ninguna opción con «Café & té».')).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: 'capturas/79-sin-resultado.png' });
+  await page.getByRole('link', { name: 'Pedir esta opción' }).click();
+  await expect(page.getByLabel('Mensaje')).toHaveValue('Busqué «Café & té» y no lo encontré. ');
+  await page.goBack();
+  await buscar.fill('Café & té');
+  await page.getByRole('link', { name: 'Buscarlo en mis movimientos' }).click();
+  await expect(page.getByLabel('Buscar movimientos')).toHaveValue('Café & té');
+
+  await page.goto('/misgastos/#/mas');
+  await page.getByRole('link', { name: /^Configuración/ }).click();
+  await expect(page.getByText('Si borras el ícono de la app, se borran sus datos.')).toBeVisible();
+  await page.getByRole('link', { name: /Atajos y SMS/ }).click();
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('h1')).toHaveText('Configuración');
 });
 
 test('la firma aparece al final de Más y cabe en pantallas angostas', async ({ page }) => {
