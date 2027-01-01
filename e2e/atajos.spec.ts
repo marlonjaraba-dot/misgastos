@@ -61,6 +61,9 @@ test('el botón de importar abre siempre lo mismo: la primera vez explica dónde
   await importar.click();
   await hoja.getByRole('button', { name: 'Ya la vi, importar' }).click();
   await expect(hoja).toContainText('misgastos-movimientos.txt');
+  await expect(hoja).toContainText('Si no ves ese archivo, tu iPhone todavía no ha guardado ningún pago.');
+  // Atajos solo se ofrece a quien lo eligió en la configuración.
+  await expect(hoja.getByRole('button')).toHaveText(['', 'Abrir Archivos']);
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/34-archivo.png' }); }
   const archivo = { name: 'misgastos-movimientos.txt', mimeType: 'text/plain', buffer: Buffer.from(archivoFicticio()) };
   const abrir = async (toque: () => Promise<void>) => (await Promise.all([page.waitForEvent('filechooser'), toque()]))[0];
@@ -242,8 +245,12 @@ test('quien prefiere copiar y pegar también tiene siempre los mismos pasos', as
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/36-primera.png' }); }
   await hoja.getByRole('button', { name: 'Todavía no' }).click();
   await expect(hoja).toBeHidden();
+  // La primera vez ofrece el archivo, aunque esté elegido Atajos: así nadie queda en otra app sin saber qué hacer.
   await importar.click();
   await yaGuardo.click();
+  await expect(hoja.getByRole('heading', { name: 'Toca tu archivo' })).toBeVisible();
+  await expect(pegar).toHaveCount(0);
+  await hoja.getByRole('button', { name: 'Copiar y pegar con Atajos' }).click();
   await expect(hoja).toContainText('el atajo Copiar movimientos termine');
   if (process.env.CAPTURAS) { await page.waitForTimeout(500); await page.screenshot({ path: 'capturas/33-pegar.png' }); }
   await pegar.click();

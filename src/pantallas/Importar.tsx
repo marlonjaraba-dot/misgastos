@@ -18,7 +18,8 @@ export async function recordarModo(importar: NonNullable<Ajustes['importar']>): 
 
 /**
  * Traer los movimientos de Atajos. iOS no deja que una app web lo haga sola: pide tocar el archivo
- * o el globo «Pegar». El botón usa siempre la misma de las dos, para que nunca sorprenda.
+ * o el globo «Pegar». El botón usa siempre la misma de las dos, para que nunca sorprenda: Archivos,
+ * salvo que en la configuración se elija copiar con Atajos.
  * `vista` va al final de la pantalla. `alTerminar` se llama al acabar.
  */
 export function useImportar(alTerminar?: () => void) {
@@ -64,7 +65,6 @@ export function useImportar(alTerminar?: () => void) {
 
   /** El atajo copia el archivo. Al volver hace falta otro toque: iOS lo exige para leer lo copiado. */
   const copiarConAtajo = () => {
-    void recordarModo('atajo');
     setError('');
     setHoja('pegar');
     location.href = ejecutarAtajo(atajo);
@@ -83,7 +83,10 @@ export function useImportar(alTerminar?: () => void) {
     else if (ajustes.importar === 'atajo') copiarConAtajo();
     else setHoja('archivo');
   };
-  /** El archivo nace con el primer aviso. Antes de eso, buscarlo solo mostraría un error del iPhone. */
+  /**
+   * El archivo nace con el primer aviso. Antes de eso, buscarlo solo mostraría un error del iPhone.
+   * La primera vez se elige el archivo: hasta la 2.11.2, probar Atajos una vez lo dejaba fijo aunque fallara.
+   */
   const importar = () => (datosActuales().detectados.length ? seguir() : setHoja('primera'));
 
   const vista = (
@@ -98,7 +101,7 @@ export function useImportar(alTerminar?: () => void) {
             <p>Si todavía no la has visto, no hay nada que importar. Espera a tu próximo pago o aviso del banco.</p>
           </div>
           <div class="acciones">
-            <button type="button" class="boton principal" onClick={() => { setHoja(null); seguir(); }}>Ya la vi, importar</button>
+            <button type="button" class="boton principal" onClick={() => setHoja('archivo')}>Ya la vi, importar</button>
             <button type="button" class="boton" onClick={() => setHoja(null)}>Todavía no</button>
           </div>
         </Hoja>
@@ -110,10 +113,10 @@ export function useImportar(alTerminar?: () => void) {
             <li><span>Entra a <strong>iCloud Drive</strong> y a la carpeta <strong>Atajos</strong>.</span></li>
             <li><span>Toca <strong>{ARCHIVO_MOVIMIENTOS}</strong>.</span></li>
           </ol>
-          <p class="ayuda">Se importa de una vez. Las próximas veces, Importar movimientos abre Archivos directamente.</p>
+          <p class="ayuda">Si no ves ese archivo, tu iPhone todavía no ha guardado ningún pago. Las próximas veces, el botón abre Archivos directamente.</p>
           <div class="acciones">
             <button type="button" class="boton principal" onClick={abrirArchivos}><FolderOpen size={18} /> Abrir Archivos</button>
-            <button type="button" class="enlace" onClick={copiarConAtajo}>Prefiero copiar y pegar con Atajos</button>
+            {ajustes.importar === 'atajo' && <button type="button" class="enlace" onClick={copiarConAtajo}>Copiar y pegar con Atajos</button>}
           </div>
         </Hoja>
       )}
